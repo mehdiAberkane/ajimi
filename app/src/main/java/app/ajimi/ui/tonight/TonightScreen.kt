@@ -1,0 +1,176 @@
+package app.ajimi.ui.tonight
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ajimi.R
+import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.domain.tonight.Candidate
+import app.ajimi.domain.tonight.Status
+import app.ajimi.domain.tonight.TonightFilter
+import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.restaurant.priceLabel
+
+/** « Où on mange ce soir ? » : des filtres, les restos qui conviennent, et un tirage au sort. */
+@Composable
+fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    if (state.total == 0) {
+        EmptyState(stringResource(R.string.tonight_empty_title), stringResource(R.string.tonight_empty_body))
+        return
+    }
+
+    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { Filters(state, viewModel) }
+        item {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = viewModel::pick, enabled = state.results.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (state.picked == null) R.string.tonight_random else R.string.tonight_random_again))
+                }
+                state.picked?.let { Picked(it, onOpen) }
+                Text(
+                    pluralStringResource(R.plurals.tonight_results, state.results.size, state.results.size),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+        }
+        items(state.results, key = { it.id }) { c ->
+            ListItem(
+                headlineContent = { Text(c.name) },
+                supportingContent = { details(c).takeIf { it.isNotEmpty() }?.let { Text(it) } },
+                trailingContent = { c.average?.let { Text(stringResource(R.string.average_out_of_ten, Ranking.format(it))) } },
+                modifier = Modifier.clickable { onOpen(c.id) },
+            )
+            HorizontalDivider()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Filters(state: TonightState, viewModel: TonightViewModel) {
+    val f = state.filter
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.tonight_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (f != TonightFilter()) {
+                TextButton(onClick = viewModel::reset) { Text(stringResource(R.string.tonight_reset)) }
+            }
+        }
+
+        Label(R.string.tonight_status)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Status.entries.forEach { status ->
+                FilterChip(
+                    selected = f.status == status,
+                    onClick = { viewModel.status(status) },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (status) {
+                                    Status.ALL -> R.string.tonight_status_all
+                                    Status.TO_TRY -> R.string.tab_to_try
+                                    Status.SAFE_BET -> R.string.tonight_status_safe
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+
+        Label(R.string.tonight_budget)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = f.maxPrice == null, onClick = { viewModel.maxPrice(null) }, label = { Text(stringResource(R.string.tonight_any)) })
+            (1..4).forEach { level ->
+                FilterChip(
+                    selected = f.maxPrice == level,
+                    onClick = { viewModel.maxPrice(level) },
+                    label = { Text(stringResource(R.string.tonight_up_to, priceLabel(level))) },
+                )
+            }
+        }
+
+        if (state.districts.isNotEmpty()) {
+            Label(R.string.restaurant_district)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.districts.forEach { d ->
+                    FilterChip(selected = d in f.districts, onClick = { viewModel.toggleDistrict(d) }, label = { Text(d) })
+                }
+            }
+        }
+        if (state.cuisines.isNotEmpty()) {
+            Label(R.string.restaurant_cuisine)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.cuisines.forEach { c ->
+                    FilterChip(selected = c in f.cuisines, onClick = { viewModel.toggleCuisine(c) }, label = { Text(c) })
+                }
+            }
+        }
+        if (state.people.isNotEmpty()) {
+            Label(R.string.visit_people)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.people.forEach { p ->
+                    FilterChip(
+                        selected = f.withPerson == p.id,
+                        onClick = { viewModel.withPerson(if (f.withPerson == p.id) null else p.id) },
+                        label = { Text(p.name) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Label(text: Int) {
+    Text(stringResource(text), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun Picked(c: Candidate, onOpen: (String) -> Unit) {
+    Card(
+        onClick = { onOpen(c.id) },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.tonight_picked), style = MaterialTheme.typography.labelLarge)
+            Text(c.name, style = MaterialTheme.typography.headlineSmall)
+            details(c).takeIf { it.isNotEmpty() }?.let { Text(it) }
+            c.average?.let { Text(stringResource(R.string.average_out_of_ten, Ranking.format(it))) }
+        }
+    }
+}
+
+private fun details(c: Candidate) = listOfNotNull(
+    c.cuisine.takeIf { it.isNotEmpty() },
+    c.district.takeIf { it.isNotEmpty() },
+    c.priceLevel?.let(::priceLabel),
+).joinToString(" · ")

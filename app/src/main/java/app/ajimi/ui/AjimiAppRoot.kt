@@ -51,7 +51,7 @@ import app.ajimi.ui.restaurant.RestaurantEditScreen
 import app.ajimi.ui.restaurant.RestaurantListScreen
 import app.ajimi.ui.restaurant.VisitEditScreen
 import app.ajimi.ui.screens.SettingsScreen
-import app.ajimi.ui.screens.TonightScreen
+import app.ajimi.ui.tonight.TonightScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,7 +125,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             val open = { id: String -> navController.navigate(RestaurantRoute(id)) }
             composable<ToTryRoute> { RestaurantListScreen(tried = false, onOpen = open) }
             composable<TriedRoute> { RestaurantListScreen(tried = true, onOpen = open) }
-            composable<TonightRoute> { TonightScreen() }
+            composable<TonightRoute> { TonightScreen(onOpen = open) }
             composable<SettingsRoute> { SettingsScreen(onPeople = { navController.navigate(PeopleRoute) }) }
             composable<PeopleRoute> { PeopleScreen(onOpen = { id -> navController.navigate(PersonRoute(id)) }) }
             composable<PersonRoute> { PersonScreen(onOpenRestaurant = open, onGone = { navController.popBackStack() }) }

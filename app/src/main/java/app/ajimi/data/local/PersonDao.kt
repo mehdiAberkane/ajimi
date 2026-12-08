@@ -10,6 +10,9 @@ data class PersonSummary(val id: String, val name: String, val visitCount: Int)
 /** Une personne présente à une visite. */
 data class VisitPersonName(val visitId: String, val personId: String, val name: String)
 
+/** Une personne avec qui on est allés dans un resto. */
+data class RestaurantPerson(val restaurantId: String, val personId: String)
+
 /** Une visite faite avec une personne, avec le resto. */
 data class PersonVisit(val visitId: String, val restaurantId: String, val restaurantName: String, val dateEpochDay: Long)
 
@@ -73,4 +76,13 @@ interface PersonDao {
         """,
     )
     fun observeRestaurantIds(personId: String): Flow<List<String>>
+
+    @Query(
+        """
+        SELECT DISTINCT v.restaurantId, vp.personId FROM visit_person vp
+        JOIN visit v ON vp.visitId = v.id JOIN person p ON vp.personId = p.id
+        WHERE vp.deletedAt IS NULL AND v.deletedAt IS NULL AND p.deletedAt IS NULL
+        """,
+    )
+    fun observeRestaurantPeople(): Flow<List<RestaurantPerson>>
 }

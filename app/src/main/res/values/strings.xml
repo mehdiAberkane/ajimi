@@ -11,7 +11,7 @@
     <string name="tried_empty_title">Aucun resto testé</string>
     <string name="tried_empty_body">Un resto passe ici dès sa première visite.</string>
     <string name="tonight_empty_title">Où on mange ce soir ?</string>
-    <string name="tonight_empty_body">Les filtres et le tirage au sort arriveront avec vos premiers restos.</string>
+    <string name="tonight_empty_body">Ajoutez quelques restos : les filtres et le tirage au sort s\'en serviront.</string>
 
     <string name="settings">Réglages</string>
     <string name="back">Retour</string>
@@ -153,6 +153,22 @@
     <string name="location_locating">Localisation approximative…</string>
     <string name="location_found">Position approximative enregistrée sur la fiche.</string>
     <string name="location_unavailable">Position indisponible (localisation coupée ou refusée).</string>
+    <string name="tonight_title">Où on mange ce soir ?</string>
+    <string name="tonight_reset">Effacer</string>
+    <string name="tonight_status">Envie de</string>
+    <string name="tonight_status_all">Tout</string>
+    <string name="tonight_status_safe">Valeur sûre</string>
+    <string name="tonight_budget">Budget</string>
+    <string name="tonight_any">Peu importe</string>
+    <string name="tonight_up_to">Jusqu\'à %1$s</string>
+    <string name="tonight_random">Au hasard !</string>
+    <string name="tonight_random_again">Un autre !</string>
+    <string name="tonight_picked">Ce soir, ce sera…</string>
+    <plurals name="tonight_results">
+        <item quantity="one">%1$d resto</item>
+        <item quantity="many">%1$d restos</item>
+        <item quantity="other">%1$d restos</item>
+    </plurals>
     <plurals name="visit_count">
         <item quantity="one">%1$d visite</item>
         <item quantity="many">%1$d visites</item>

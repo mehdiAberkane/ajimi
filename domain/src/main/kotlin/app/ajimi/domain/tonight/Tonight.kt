@@ -1,0 +1,63 @@
+package app.ajimi.domain.tonight
+
+import app.ajimi.domain.text.TextKey
+import kotlin.random.Random
+
+/** Un resto vu par « Où on mange ce soir ? ». */
+data class Candidate(
+    val id: String,
+    val name: String,
+    val district: String,
+    val cuisine: String,
+    val priceLevel: Int?,
+    val visitCount: Int,
+    val average: Double?,
+    /** Les personnes avec qui on y est déjà allés. */
+    val personIds: Set<String> = emptySet(),
+)
+
+enum class Status {
+    ALL,
+    /** Jamais testé. */
+    TO_TRY,
+    /** Testé et bien noté : on sait que ce sera bon. */
+    SAFE_BET,
+}
+
+data class TonightFilter(
+    val districts: Set<String> = emptySet(),
+    val cuisines: Set<String> = emptySet(),
+    /** Budget maximal (1 à 4) ; un resto sans gamme de prix connue reste proposé. */
+    val maxPrice: Int? = null,
+    val status: Status = Status.ALL,
+    val withPerson: String? = null,
+)
+
+object Tonight {
+    /** Une « valeur sûre » : au moins cette moyenne sur 10. */
+    const val SAFE_BET_AVERAGE = 7.0
+
+    fun matches(c: Candidate, f: TonightFilter): Boolean {
+        if (f.districts.isNotEmpty() && TextKey.of(c.district) !in f.districts.map(TextKey::of)) return false
+        if (f.cuisines.isNotEmpty() && TextKey.of(c.cuisine) !in f.cuisines.map(TextKey::of)) return false
+        if (f.maxPrice != null && c.priceLevel != null && c.priceLevel > f.maxPrice) return false
+        if (f.withPerson != null && f.withPerson !in c.personIds) return false
+        return when (f.status) {
+            Status.ALL -> true
+            Status.TO_TRY -> c.visitCount == 0
+            Status.SAFE_BET -> c.visitCount > 0 && (c.average ?: 0.0) >= SAFE_BET_AVERAGE
+        }
+    }
+
+    fun filter(candidates: List<Candidate>, f: TonightFilter): List<Candidate> = candidates.filter { matches(it, f) }
+
+    /** Les valeurs proposées pour un filtre (quartiers, cuisines) : sans doublon ni vide, triées. */
+    fun choices(values: List<String>): List<String> =
+        values.filter { it.isNotBlank() }.distinctBy(TextKey::of).sortedBy(TextKey::of)
+
+    /** Un resto au hasard parmi les résultats, si possible différent du précédent. */
+    fun pick(results: List<Candidate>, previous: String? = null, random: Random = Random.Default): Candidate? {
+        val pool = results.filter { it.id != previous }.ifEmpty { results }
+        return pool.randomOrNull(random)
+    }
+}
