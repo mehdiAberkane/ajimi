@@ -29,6 +29,10 @@ data class RestaurantRoute(val id: String)
 @Serializable
 data class RestaurantEditRoute(val id: String? = null)
 
+/** Création (visitId nul) ou modification d'une visite d'un resto. */
+@Serializable
+data class VisitEditRoute(val restaurantId: String, val visitId: String? = null)
+
 /** Les onglets de la barre du bas, dans leur ordre d'affichage. */
 enum class TopLevelTab(
     val route: Any,

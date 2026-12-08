@@ -61,11 +61,11 @@ object RestaurantForm {
     }
 
     /** Une ligne : sans caractères de contrôle, espaces regroupés. */
-    internal fun line(raw: String): String =
+    fun line(raw: String): String =
         raw.replace(Regex("\\s+"), " ").filterNot(Char::isISOControl).trim()
 
     /** Un texte libre : les retours à la ligne restent, les autres caractères de contrôle partent. */
-    internal fun text(raw: String): String =
+    fun text(raw: String): String =
         raw.replace("\r\n", "\n").filter { it == '\n' || !it.isISOControl() }.trim()
 }
 
