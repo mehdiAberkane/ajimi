@@ -33,6 +33,18 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     companion object {
         private const val NOW = "sync-now"
         private const val PERIODIC = "sync-periodic"
+        private const val AFTER_EDIT = "sync-after-edit"
+
+        /** Délai qui regroupe une rafale de modifications (une fiche, puis sa note…) en une seule synchro. */
+        private const val AFTER_EDIT_DELAY_SECONDS = 15L
+
+        fun requestSoon(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                AFTER_EDIT,
+                ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<SyncWorker>().setInitialDelay(AFTER_EDIT_DELAY_SECONDS, TimeUnit.SECONDS).build(),
+            )
+        }
 
         fun schedule(context: Context) {
             val work = WorkManager.getInstance(context)

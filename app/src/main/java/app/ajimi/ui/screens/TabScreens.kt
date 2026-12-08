@@ -5,17 +5,7 @@ import androidx.compose.ui.res.stringResource
 import app.ajimi.R
 import app.ajimi.ui.components.EmptyState
 
-// Écrans vides du socle : AJI-5 (restos) et AJI-12 (« ce soir ? ») les remplissent.
-
-@Composable
-fun ToTryScreen() {
-    EmptyState(stringResource(R.string.to_try_empty_title), stringResource(R.string.to_try_empty_body))
-}
-
-@Composable
-fun TriedScreen() {
-    EmptyState(stringResource(R.string.tried_empty_title), stringResource(R.string.tried_empty_body))
-}
+// Écran vide du socle : AJI-12 (« ce soir ? ») le remplit.
 
 @Composable
 fun TonightScreen() {

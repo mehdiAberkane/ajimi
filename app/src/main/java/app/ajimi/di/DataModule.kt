@@ -6,6 +6,9 @@ import app.ajimi.data.RoomAppMetaRepository
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.MemberDao
+import app.ajimi.data.local.RestaurantDao
+import app.ajimi.data.sync.SyncTrigger
+import app.ajimi.data.sync.WorkManagerSyncTrigger
 import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import dagger.Binds
@@ -30,6 +33,9 @@ object DatabaseModule {
 
     @Provides
     fun memberDao(db: AjimiDatabase): MemberDao = db.memberDao()
+
+    @Provides
+    fun restaurantDao(db: AjimiDatabase): RestaurantDao = db.restaurantDao()
 }
 
 @Module
@@ -39,6 +45,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun appMetaRepository(impl: RoomAppMetaRepository): AppMetaRepository
+
+    @Binds
+    abstract fun syncTrigger(impl: WorkManagerSyncTrigger): SyncTrigger
 }
 
 /** Les cas d'usage du domaine sont du Kotlin pur : on les construit ici plutôt que de les annoter. */

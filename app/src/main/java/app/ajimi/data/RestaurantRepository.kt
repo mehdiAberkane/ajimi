@@ -1,0 +1,67 @@
+package app.ajimi.data
+
+import app.ajimi.data.journal.NotebookSession
+import app.ajimi.data.local.RestaurantDao
+import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.data.local.RestaurantSummary
+import app.ajimi.domain.journal.EntityType
+import app.ajimi.domain.journal.JournalEntry
+import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.domain.restaurant.RestaurantFields
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonPrimitive
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Les deux listes : un resto est « testé » dès sa première visite, et redevient « à tester » si on les supprime toutes. */
+data class RestaurantLists(
+    val toTry: List<RestaurantSummary> = emptyList(),
+    val tried: List<RestaurantSummary> = emptyList(),
+) {
+    companion object {
+        fun from(summaries: List<RestaurantSummary>): RestaurantLists {
+            val (tried, toTry) = summaries.partition { it.visitCount > 0 }
+            return RestaurantLists(
+                toTry = toTry,
+                tried = Ranking.byAverage(tried, { it.averageScore }, { it.restaurant.name }),
+            )
+        }
+    }
+}
+
+@Singleton
+class RestaurantRepository @Inject constructor(
+    private val dao: RestaurantDao,
+    private val session: NotebookSession,
+) {
+    fun observeLists(): Flow<RestaurantLists> = dao.observeSummaries().map(RestaurantLists::from)
+
+    fun observe(id: String): Flow<RestaurantEntity?> = dao.observe(id)
+
+    suspend fun get(id: String): RestaurantEntity? = dao.get(id)
+
+    /** Crée un resto ([id] nul) ou modifie le sien. @return son id. */
+    suspend fun save(id: String?, fields: RestaurantFields, now: Long = System.currentTimeMillis()): String {
+        val before = id?.let { dao.get(it) }
+        val base = before ?: RestaurantEntity(id = UuidV7.generate(now), createdAt = now)
+        val after = base.copy(
+            name = fields.name,
+            address = fields.address,
+            district = fields.district,
+            cuisine = fields.cuisine,
+            priceLevel = fields.priceLevel,
+            tags = fields.tags,
+            recommendedBy = fields.recommendedBy,
+            note = fields.note,
+        )
+        session.save(EntityType.RESTAURANT, after.id, before, after, RestaurantEntity.serializer())
+        return after.id
+    }
+
+    /** Suppression douce : le resto disparaît des deux téléphones, mais reste dans le journal. */
+    suspend fun delete(id: String, now: Long = System.currentTimeMillis()) {
+        session.patch(EntityType.RESTAURANT, id, mapOf(JournalEntry.FIELD_DELETED_AT to JsonPrimitive(now)))
+    }
+}

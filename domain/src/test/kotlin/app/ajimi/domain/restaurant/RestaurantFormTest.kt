@@ -1,0 +1,50 @@
+package app.ajimi.domain.restaurant
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class RestaurantFormTest {
+
+    @Test
+    fun `a draft is cleaned`() {
+        val result = RestaurantForm.validate(
+            RestaurantDraft(
+                name = "  Chez\tLu ",
+                cuisine = "Thaï",
+                priceLevel = 2,
+                tags = "ramen, Terrasse ,, RAMEN",
+                note = " Prendre le curry.\r\nRéserver. ",
+            ),
+        )
+        val fields = assertIs<RestaurantForm.Result.Valid>(result).fields
+        assertEquals("Chez Lu", fields.name)
+        assertEquals(listOf("ramen", "Terrasse"), fields.tags)
+        assertEquals("Prendre le curry.\nRéserver.", fields.note)
+        assertEquals(2, fields.priceLevel)
+    }
+
+    @Test
+    fun `invalid drafts are refused`() {
+        fun errors(draft: RestaurantDraft) = assertIs<RestaurantForm.Result.Invalid>(RestaurantForm.validate(draft)).errors
+        assertEquals(setOf(RestaurantError.NAME_REQUIRED), errors(RestaurantDraft(name = "   ")))
+        assertEquals(setOf(RestaurantError.TOO_LONG), errors(RestaurantDraft(name = "x".repeat(101))))
+        assertEquals(setOf(RestaurantError.INVALID_PRICE), errors(RestaurantDraft(name = "A", priceLevel = 5)))
+    }
+
+    @Test
+    fun `tags are bounded`() {
+        val many = (1..30).joinToString(",") { "tag$it" }
+        assertEquals(Tags.MAX_COUNT, Tags.parse(many).size)
+        assertEquals(Tags.MAX_LENGTH, Tags.parse("y".repeat(50)).single().length)
+        assertEquals("a, b", Tags.format(listOf("a", "b")))
+    }
+
+    @Test
+    fun `tried restaurants are ranked by average`() {
+        val items = listOf("B" to 7.0, "a" to null, "C" to 9.5, "A" to 7.0)
+        assertEquals(listOf("C", "A", "B", "a"), Ranking.byAverage(items, { it.second }, { it.first }).map { it.first })
+        assertEquals("7,5", Ranking.format(7.46))
+        assertEquals("8", Ranking.format(8.0))
+    }
+}
