@@ -5,38 +5,93 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.data.VisitRepository
+import app.ajimi.data.VisitWithRatings
+import app.ajimi.data.local.MemberDao
+import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.data.local.VisitEntity
+import app.ajimi.domain.notebook.NotebookStatus
+import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.domain.visit.Score
 import app.ajimi.ui.navigation.RestaurantRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** La note d'un autre membre, avec son prénom. */
+data class MemberScore(val name: String, val score: Int)
+
+data class VisitUi(
+    val visit: VisitEntity,
+    val myScore: Int?,
+    val others: List<MemberScore>,
+    val average: Double?,
+)
 
 sealed interface RestaurantDetailState {
     data object Loading : RestaurantDetailState
     /** Supprimé, ici ou sur l'autre téléphone. */
     data object Gone : RestaurantDetailState
-    data class Loaded(val restaurant: RestaurantEntity) : RestaurantDetailState
+    data class Loaded(val restaurant: RestaurantEntity, val visits: List<VisitUi>, val average: Double?) : RestaurantDetailState
+}
+
+internal fun detailState(
+    restaurant: RestaurantEntity?,
+    visits: List<VisitWithRatings>,
+    members: List<MemberEntity>,
+    me: String?,
+): RestaurantDetailState {
+    restaurant ?: return RestaurantDetailState.Gone
+    val names = members.associate { it.id to it.name }
+    val ui = visits.map { v ->
+        VisitUi(
+            visit = v.visit,
+            myScore = me?.let { v.scores[it] },
+            // Un membre inconnu (pas encore synchronisé) garde sa note : on l'affiche sans prénom.
+            others = v.scores.filterKeys { it != me }.map { (id, score) -> MemberScore(names[id].orEmpty(), score) }
+                .sortedBy { it.name.lowercase() },
+            average = v.average,
+        )
+    }
+    return RestaurantDetailState.Loaded(restaurant, ui, Score.average(visits.flatMap { it.scores.values }))
 }
 
 @HiltViewModel
 class RestaurantDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RestaurantRepository,
+    private val visits: VisitRepository,
+    memberDao: MemberDao,
+    observeNotebookStatus: ObserveNotebookStatus,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<RestaurantRoute>().id
 
-    val state: StateFlow<RestaurantDetailState> = repository.observe(id)
-        .map { it?.let(RestaurantDetailState::Loaded) ?: RestaurantDetailState.Gone }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
+    val state: StateFlow<RestaurantDetailState> = combine(
+        repository.observe(id),
+        visits.observeForRestaurant(id),
+        memberDao.observeActive(),
+        observeNotebookStatus(),
+    ) { restaurant, visitList, members, status ->
+        detailState(restaurant, visitList, members, (status as? NotebookStatus.Configured)?.memberId)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
 
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             repository.delete(id)
             onDone()
         }
+    }
+
+    fun rate(visitId: String, score: Int?) {
+        viewModelScope.launch { visits.rate(visitId, score) }
+    }
+
+    fun deleteVisit(visitId: String) {
+        viewModelScope.launch { visits.delete(visitId) }
     }
 }

@@ -1,0 +1,126 @@
+package app.ajimi.ui.restaurant
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ajimi.R
+import app.ajimi.domain.visit.VisitError
+import app.ajimi.domain.visit.VisitForm
+import app.ajimi.ui.components.ScoreRow
+
+@Composable
+fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    if (!state.loaded) return
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+
+    Column(
+        Modifier
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.visit_date), style = MaterialTheme.typography.labelLarge)
+        OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(formatDay(state.draft.dateEpochDay))
+        }
+        if (VisitError.FUTURE_DATE in state.errors) {
+            Text(stringResource(R.string.visit_future), color = MaterialTheme.colorScheme.error)
+        }
+
+        OutlinedTextField(
+            value = state.draft.price,
+            onValueChange = { v -> viewModel.edit { it.copy(price = v.take(20)) } },
+            label = { Text(stringResource(R.string.visit_price)) },
+            supportingText = { Text(stringResource(if (VisitError.INVALID_PRICE in state.errors) R.string.visit_price_error else R.string.visit_price_help)) },
+            isError = VisitError.INVALID_PRICE in state.errors,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = state.draft.comment,
+            onValueChange = { v -> viewModel.edit { it.copy(comment = v.take(VisitForm.COMMENT_MAX + 20)) } },
+            label = { Text(stringResource(R.string.visit_comment)) },
+            isError = VisitError.TOO_LONG in state.errors,
+            minLines = 3,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (viewModel.isNew) {
+            Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelLarge)
+            ScoreRow(selected = state.score, onSelect = viewModel::score)
+            Text(
+                stringResource(R.string.visit_score_later),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Button(onClick = { viewModel.save(onSaved) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.save))
+        }
+    }
+
+    if (pickingDate) {
+        DateDialog(
+            initial = state.draft.dateEpochDay,
+            onPicked = { day ->
+                pickingDate = false
+                viewModel.edit { it.copy(dateEpochDay = day) }
+            },
+            onDismiss = { pickingDate = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateDialog(initial: Long, onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
+    val maxMillis = epochDayToUtcMillis(today())
+    val pickerState = rememberDatePickerState(
+        initialSelectedDateMillis = epochDayToUtcMillis(initial),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= maxMillis
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { pickerState.selectedDateMillis?.let { onPicked(utcMillisToEpochDay(it)) } ?: onDismiss() }) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) { DatePicker(pickerState) }
+}

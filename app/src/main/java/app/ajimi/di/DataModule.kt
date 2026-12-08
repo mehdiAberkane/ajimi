@@ -7,6 +7,7 @@ import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.RestaurantDao
+import app.ajimi.data.local.VisitDao
 import app.ajimi.data.sync.SyncTrigger
 import app.ajimi.data.sync.WorkManagerSyncTrigger
 import app.ajimi.domain.meta.AppMetaRepository
@@ -36,6 +37,9 @@ object DatabaseModule {
 
     @Provides
     fun restaurantDao(db: AjimiDatabase): RestaurantDao = db.restaurantDao()
+
+    @Provides
+    fun visitDao(db: AjimiDatabase): VisitDao = db.visitDao()
 }
 
 @Module

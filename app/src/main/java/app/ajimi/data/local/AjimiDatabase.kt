@@ -36,6 +36,7 @@ abstract class AjimiDatabase : RoomDatabase() {
     abstract fun entityDao(): EntityDao
     abstract fun memberDao(): MemberDao
     abstract fun restaurantDao(): RestaurantDao
+    abstract fun visitDao(): VisitDao
 
     companion object {
         const val NAME = "ajimi.db"
