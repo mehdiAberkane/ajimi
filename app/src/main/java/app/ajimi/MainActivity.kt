@@ -15,17 +15,22 @@ import app.ajimi.ui.RootState
 import app.ajimi.ui.RootViewModel
 import app.ajimi.ui.onboarding.OnboardingScreen
 import app.ajimi.ui.theme.AjimiTheme
+import app.ajimi.data.ShareInbox
+import app.ajimi.domain.restaurant.SharedLink
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val root: RootViewModel by viewModels()
 
+    @Inject lateinit var shareInbox: ShareInbox
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) handleInvitation(intent)
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             AjimiTheme {
                 val state by root.state.collectAsStateWithLifecycle()
@@ -47,7 +52,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleInvitation(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        when (intent?.action) {
+            Intent.ACTION_VIEW -> handleInvitation(intent)
+            Intent.ACTION_SEND -> handleShare(intent)
+        }
+    }
+
+    /**
+     * Un lien partagé depuis une autre appli (Maps, Instagram, navigateur…) : il devient une fiche
+     * « à tester » préremplie, que l'utilisateur valide. Rien n'est téléchargé.
+     * Sans carnet, le partage attend la fin de l'accueil.
+     */
+    private fun handleShare(intent: Intent) {
+        if (intent.type?.startsWith("text/") != true) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        shareInbox.offer(SharedLink.parse(text, intent.getStringExtra(Intent.EXTRA_SUBJECT)))
     }
 
     /** Lien `ajimi://join?notebook=…` : ouvert depuis le QR code d'invitation. */

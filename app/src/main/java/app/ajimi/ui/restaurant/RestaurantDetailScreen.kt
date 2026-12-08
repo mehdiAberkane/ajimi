@@ -1,5 +1,6 @@
 package app.ajimi.ui.restaurant
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -53,6 +54,7 @@ import app.ajimi.R
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.domain.visit.Money
 import app.ajimi.ui.components.ScoreRow
@@ -197,6 +199,17 @@ private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?) {
         Field(R.string.restaurant_tags, Tags.format(restaurant.tags))
         Field(R.string.restaurant_recommended_by, restaurant.recommendedBy)
         Field(R.string.restaurant_note, restaurant.note)
+        if (restaurant.sourceUrl.isNotEmpty() && SharedLink.isSafeUrl(restaurant.sourceUrl)) {
+            val context = LocalContext.current
+            Column {
+                Field(R.string.restaurant_link, restaurant.sourceUrl)
+                // Le lien n'est ouvert (et donc la page téléchargée) que sur demande.
+                TextButton(onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, restaurant.sourceUrl.toUri())) }
+                        .onFailure { Toast.makeText(context, R.string.restaurant_link_no_app, Toast.LENGTH_SHORT).show() }
+                }) { Text(stringResource(R.string.restaurant_link_open)) }
+            }
+        }
     }
 }
 

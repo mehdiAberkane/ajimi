@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
+import app.ajimi.domain.restaurant.SharedLink
 
 @Composable
 fun RestaurantEditScreen(
@@ -79,6 +80,18 @@ fun RestaurantEditScreen(
             draft.note, { v -> viewModel.edit { it.copy(note = v) } }, R.string.restaurant_note, RestaurantForm.NOTE_MAX,
             singleLine = false,
         )
+
+        TextInput(
+            draft.sourceUrl, { v -> viewModel.edit { it.copy(sourceUrl = v.trim()) } }, R.string.restaurant_link, SharedLink.URL_MAX,
+            error = if (RestaurantError.INVALID_LINK in state.errors) R.string.restaurant_link_error else null,
+        )
+        if (draft.latitude != null && draft.longitude != null) {
+            Text(
+                stringResource(R.string.restaurant_position_known),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         if (RestaurantError.TOO_LONG in state.errors) {
             Text(stringResource(R.string.restaurant_too_long), color = MaterialTheme.colorScheme.error)

@@ -15,7 +15,10 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination
@@ -52,8 +55,12 @@ import app.ajimi.ui.screens.TonightScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AjimiAppRoot() {
+fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
     val navController = rememberNavController()
+    val sharedPlace by shareViewModel.place.collectAsStateWithLifecycle()
+    LaunchedEffect(sharedPlace) {
+        if (sharedPlace != null) navController.navigate(RestaurantEditRoute(fromShare = true)) { launchSingleTop = true }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val currentTab = TopLevelTab.entries.firstOrNull { destination.isOn(it) }

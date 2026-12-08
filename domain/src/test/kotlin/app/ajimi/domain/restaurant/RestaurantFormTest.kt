@@ -33,6 +33,17 @@ class RestaurantFormTest {
     }
 
     @Test
+    fun `the link and position are kept when valid`() {
+        fun valid(draft: RestaurantDraft) = assertIs<RestaurantForm.Result.Valid>(RestaurantForm.validate(draft)).fields
+        val fields = valid(RestaurantDraft(name = "Lu", sourceUrl = " https://chezlu.fr ", latitude = 48.8, longitude = 2.3))
+        assertEquals("https://chezlu.fr", fields.sourceUrl)
+        assertEquals(48.8, fields.latitude)
+        assertEquals(null, valid(RestaurantDraft(name = "Lu", latitude = 48.8)).latitude)
+        val errors = assertIs<RestaurantForm.Result.Invalid>(RestaurantForm.validate(RestaurantDraft(name = "Lu", sourceUrl = "ftp://x"))).errors
+        assertEquals(setOf(RestaurantError.INVALID_LINK), errors)
+    }
+
+    @Test
     fun `tags are bounded`() {
         val many = (1..30).joinToString(",") { "tag$it" }
         assertEquals(Tags.MAX_COUNT, Tags.parse(many).size)
