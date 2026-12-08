@@ -35,12 +35,14 @@ import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.RestaurantEditRoute
+import app.ajimi.ui.navigation.DishEditRoute
 import app.ajimi.ui.navigation.PeopleRoute
 import app.ajimi.ui.navigation.PersonRoute
 import app.ajimi.ui.navigation.RestaurantRoute
 import app.ajimi.ui.navigation.VisitEditRoute
 import app.ajimi.ui.person.PeopleScreen
 import app.ajimi.ui.person.PersonScreen
+import app.ajimi.ui.restaurant.DishEditScreen
 import app.ajimi.ui.restaurant.RestaurantDetailScreen
 import app.ajimi.ui.restaurant.RestaurantEditScreen
 import app.ajimi.ui.restaurant.RestaurantListScreen
@@ -61,6 +63,7 @@ fun AjimiAppRoot() {
         destination.has(RestaurantEditRoute::class) -> R.string.restaurant_edit_title
         destination.has(VisitEditRoute::class) -> R.string.visit_title
         destination.has(PeopleRoute::class) -> R.string.people_title
+        destination.has(DishEditRoute::class) -> R.string.dish_title
         destination.has(PersonRoute::class) -> R.string.person_title
         else -> R.string.app_name
     }
@@ -124,9 +127,11 @@ fun AjimiAppRoot() {
                     onEdit = { id -> navController.navigate(RestaurantEditRoute(id)) },
                     onAddVisit = { id -> navController.navigate(VisitEditRoute(id)) },
                     onEditVisit = { id, visitId -> navController.navigate(VisitEditRoute(id, visitId)) },
+                    onDish = { visitId, dishId -> navController.navigate(DishEditRoute(visitId, dishId)) },
                     onGone = { navController.popBackStack() },
                 )
             }
+            composable<DishEditRoute> { DishEditScreen(onDone = { navController.popBackStack() }) }
             composable<VisitEditRoute> { VisitEditScreen(onSaved = { navController.popBackStack() }) }
             composable<RestaurantEditRoute> { entry ->
                 val editing = entry.toRoute<RestaurantEditRoute>().id != null

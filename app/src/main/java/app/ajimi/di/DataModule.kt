@@ -5,6 +5,7 @@ import androidx.room.Room
 import app.ajimi.data.RoomAppMetaRepository
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
+import app.ajimi.data.local.DishDao
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.PersonDao
 import app.ajimi.data.local.RestaurantDao
@@ -44,6 +45,9 @@ object DatabaseModule {
 
     @Provides
     fun personDao(db: AjimiDatabase): PersonDao = db.personDao()
+
+    @Provides
+    fun dishDao(db: AjimiDatabase): DishDao = db.dishDao()
 }
 
 @Module

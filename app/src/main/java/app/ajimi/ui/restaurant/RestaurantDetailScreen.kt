@@ -1,5 +1,6 @@
 package app.ajimi.ui.restaurant
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -23,12 +26,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.domain.visit.Money
@@ -39,6 +44,7 @@ fun RestaurantDetailScreen(
     onEdit: (String) -> Unit,
     onAddVisit: (String) -> Unit,
     onEditVisit: (restaurantId: String, visitId: String) -> Unit,
+    onDish: (visitId: String, dishId: String?) -> Unit,
     onGone: () -> Unit,
     viewModel: RestaurantDetailViewModel = hiltViewModel(),
 ) {
@@ -58,6 +64,7 @@ fun RestaurantDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 RestaurantInfo(current.restaurant, current.average)
+                if (current.tastedDishes.isNotEmpty()) TastedDishesSection(current.tastedDishes)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onEdit(id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.edit)) }
                     OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) {
@@ -77,6 +84,7 @@ fun RestaurantDetailScreen(
                         visit,
                         onRate = { score -> viewModel.rate(visit.visit.id, score) },
                         onEdit = { onEditVisit(id, visit.visit.id) },
+                        onDish = { dishId -> onDish(visit.visit.id, dishId) },
                         onDelete = { visitToDelete = visit.visit.id },
                     )
                 }
@@ -132,7 +140,13 @@ private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?) {
 }
 
 @Composable
-private fun VisitCard(visit: VisitUi, onRate: (Int?) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun VisitCard(
+    visit: VisitUi,
+    onRate: (Int?) -> Unit,
+    onEdit: () -> Unit,
+    onDish: (String?) -> Unit,
+    onDelete: () -> Unit,
+) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -155,19 +169,62 @@ private fun VisitCard(visit: VisitUi, onRate: (Int?) -> Unit, onEdit: () -> Unit
             }
             if (visit.visit.comment.isNotEmpty()) Text(visit.visit.comment)
 
-            // « toi 9, Sarah 6 »
-            val scores = buildList {
-                visit.myScore?.let { add(stringResource(R.string.score_you, it)) }
-                visit.others.forEach { add(stringResource(R.string.score_member, it.name.ifEmpty { "?" }, it.score)) }
-            }
-            if (scores.isNotEmpty()) Text(scores.joinToString(", "), style = MaterialTheme.typography.bodyMedium)
+            val scores = scoresText(visit.myScore, visit.others)
+            if (scores.isNotEmpty()) Text(scores, style = MaterialTheme.typography.bodyMedium)
 
             Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelMedium)
             ScoreRow(selected = visit.myScore, onSelect = onRate)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (visit.dishes.isNotEmpty()) {
+                Text(stringResource(R.string.dishes), style = MaterialTheme.typography.labelMedium)
+                visit.dishes.forEach { dish -> DishRow(dish, onClick = { onDish(dish.dish.id) }) }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { onDish(null) }) { Text(stringResource(R.string.dish_add)) }
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
                 TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
+            }
+        }
+    }
+}
+
+/** « toi 9, Sarah 6 » */
+@Composable
+private fun scoresText(myScore: Int?, others: List<MemberScore>): String = buildList {
+    myScore?.let { add(stringResource(R.string.score_you, it)) }
+    others.forEach { add(stringResource(R.string.score_member, it.name.ifEmpty { "?" }, it.score)) }
+}.joinToString(", ")
+
+@Composable
+private fun DishRow(dish: DishUi, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(dish.dish.name) },
+        supportingContent = {
+            val line = listOf(scoresText(dish.myScore, dish.others), dish.dish.comment).filter { it.isNotEmpty() }.joinToString(" — ")
+            if (line.isNotEmpty()) Text(line)
+        },
+        trailingContent = {
+            dish.average?.let { Text(stringResource(R.string.average_out_of_ten, Ranking.format(it)), color = MaterialTheme.colorScheme.primary) }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/** Les plats déjà goûtés, toutes visites confondues : ce qu'on reprendra (ou pas). */
+@Composable
+private fun TastedDishesSection(dishes: List<TastedDish>) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.dishes_tasted), style = MaterialTheme.typography.titleMedium)
+        dishes.forEach { dish ->
+            Row {
+                val times = if (dish.times > 1) " ×${dish.times}" else ""
+                Text(dish.name + times, modifier = Modifier.weight(1f))
+                Text(
+                    dish.average?.let { stringResource(R.string.average_out_of_ten, Ranking.format(it)) } ?: "–",
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }

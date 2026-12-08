@@ -31,6 +31,7 @@ internal fun visitsWithRatings(visits: List<VisitEntity>, ratings: List<RatingEn
 class VisitRepository @Inject constructor(
     private val dao: VisitDao,
     private val session: NotebookSession,
+    private val ratings: RatingWriter,
 ) {
     fun observeForRestaurant(restaurantId: String): Flow<List<VisitWithRatings>> =
         combine(dao.observeForRestaurant(restaurantId), dao.observeVisitRatings(restaurantId), ::visitsWithRatings)
@@ -50,22 +51,6 @@ class VisitRepository @Inject constructor(
         session.patch(EntityType.VISIT, id, mapOf(JournalEntry.FIELD_DELETED_AT to JsonPrimitive(now)))
     }
 
-    /**
-     * Ma note pour une visite ; `null` la retire. Chaque membre ne touche qu'à sa propre note :
-     * son id est déduit de (visite, membre), donc les deux téléphones écrivent la même ligne.
-     */
-    suspend fun rate(visitId: String, score: Int?, now: Long = System.currentTimeMillis()) {
-        require(score == null || Score.isValid(score)) { "Note hors de 1..10" }
-        val me = session.memberId()
-        val id = RatingEntity.idFor(RatingEntity.TARGET_VISIT, visitId, me)
-        val before = dao.rating(id)
-        val base = before ?: RatingEntity(id = id, targetType = RatingEntity.TARGET_VISIT, targetId = visitId, memberId = me)
-        val after = if (score == null) {
-            if (before == null || before.deletedAt != null) return
-            base.copy(deletedAt = now)
-        } else {
-            base.copy(score = score, deletedAt = null)
-        }
-        session.save(EntityType.RATING, id, before, after, RatingEntity.serializer())
-    }
+    /** Ma note pour une visite ; `null` la retire. */
+    suspend fun rate(visitId: String, score: Int?) = ratings.rate(RatingEntity.TARGET_VISIT, visitId, score)
 }

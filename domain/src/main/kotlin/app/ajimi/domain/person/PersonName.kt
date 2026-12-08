@@ -1,7 +1,7 @@
 package app.ajimi.domain.person
 
 import app.ajimi.domain.restaurant.RestaurantForm
-import java.text.Normalizer
+import app.ajimi.domain.text.TextKey
 
 /**
  * Les personnes du carnet (« avec qui ») : de simples prénoms, propres au carnet,
@@ -10,14 +10,12 @@ import java.text.Normalizer
 object PersonName {
     const val MAX_LENGTH = 40
     private const val ID_PREFIX = "person:"
-    private val marks = Regex("\\p{M}+")
 
     /** Le nom nettoyé, ou `null` s'il est vide ou trop long. */
     fun clean(raw: String): String? = RestaurantForm.line(raw).takeIf { it.isNotEmpty() && it.length <= MAX_LENGTH }
 
     /** « Zoé  Martin » et « zoe martin » ont la même clé : c'est la même personne. */
-    fun key(name: String): String =
-        Normalizer.normalize(RestaurantForm.line(name), Normalizer.Form.NFD).replace(marks, "").lowercase()
+    fun key(name: String): String = TextKey.of(name)
 
     /**
      * L'id d'une personne est déduit de son nom : si les deux téléphones créent « Julie » chacun
