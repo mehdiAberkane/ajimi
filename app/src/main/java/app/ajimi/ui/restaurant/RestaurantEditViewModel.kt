@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.data.ShareInbox
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.restaurant.RestaurantDraft
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
+import app.ajimi.domain.restaurant.SharedPlace
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.ui.navigation.RestaurantEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -35,17 +37,27 @@ internal fun RestaurantEntity.toDraft() = RestaurantDraft(
     tags = Tags.format(tags),
     recommendedBy = recommendedBy,
     note = note,
+    sourceUrl = sourceUrl,
+    latitude = latitude,
+    longitude = longitude,
 )
+
+internal fun SharedPlace.toDraft() = RestaurantDraft(name = name, address = address, sourceUrl = url, latitude = latitude, longitude = longitude)
 
 @HiltViewModel
 class RestaurantEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RestaurantRepository,
+    shareInbox: ShareInbox,
 ) : ViewModel() {
-    private val id = savedStateHandle.toRoute<RestaurantEditRoute>().id
+    private val route = savedStateHandle.toRoute<RestaurantEditRoute>()
+    private val id = route.id
     val isNew = id == null
 
-    private val mutable = MutableStateFlow(RestaurantEditState(loaded = isNew))
+    // Un lien partagé depuis une autre appli préremplit la fiche, à valider avant enregistrement.
+    private val shared = if (route.fromShare) shareInbox.consume() else null
+
+    private val mutable = MutableStateFlow(RestaurantEditState(loaded = isNew, draft = shared?.toDraft() ?: RestaurantDraft()))
     val state: StateFlow<RestaurantEditState> = mutable.asStateFlow()
 
     init {

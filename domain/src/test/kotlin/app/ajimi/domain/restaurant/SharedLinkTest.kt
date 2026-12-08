@@ -1,0 +1,62 @@
+package app.ajimi.domain.restaurant
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class SharedLinkTest {
+
+    @Test
+    fun `a Google Maps share gives name, address and link`() {
+        val place = SharedLink.parse("Chez Lu\n12 Rue Oberkampf, 75011 Paris\nhttps://maps.app.goo.gl/AbCdEf123")
+        assertEquals(SharedPlace("Chez Lu", "12 Rue Oberkampf, 75011 Paris", "https://maps.app.goo.gl/AbCdEf123"), place)
+    }
+
+    @Test
+    fun `a full Google Maps link gives the place name and its coordinates`() {
+        val place = SharedLink.parse(
+            "https://www.google.com/maps/place/Chez+Lu/@48.8650,2.3770,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d48.8651!4d2.3772",
+        )
+        assertEquals("Chez Lu", place.name)
+        assertEquals(48.8651, place.latitude)
+        assertEquals(2.3772, place.longitude)
+    }
+
+    @Test
+    fun `OpenStreetMap and geo links give coordinates`() {
+        val osm = SharedLink.parse("https://www.openstreetmap.org/?mlat=48.85&mlon=2.35#map=19/48.85/2.35")
+        assertEquals(48.85 to 2.35, osm.latitude to osm.longitude)
+        val osmMap = SharedLink.parse("https://www.openstreetmap.org/node/123#map=18/45.76/4.83")
+        assertEquals(45.76 to 4.83, osmMap.latitude to osmMap.longitude)
+        val geo = SharedLink.parse("geo:45.7600,4.8300?q=45.7600,4.8300(Le+Bouchon)")
+        assertEquals("Le Bouchon", geo.name)
+        assertEquals(45.76, geo.latitude)
+    }
+
+    @Test
+    fun `an Instagram profile gives its account name`() {
+        assertEquals("chezlu.paris", SharedLink.parse("https://www.instagram.com/chezlu.paris/?igsh=abc").name)
+        assertEquals("", SharedLink.parse("https://www.instagram.com/p/Cxyz/").name)
+    }
+
+    @Test
+    fun `a website keeps its link and the subject as name`() {
+        val place = SharedLink.parse("Regarde ça : https://chezlu.fr/menu.", subject = "Chez Lu — bistrot")
+        assertEquals("Regarde ça :", place.name)
+        assertEquals("https://chezlu.fr/menu", place.url)
+        assertEquals("Chez Lu — bistrot", SharedLink.parse("https://chezlu.fr", subject = "Chez Lu — bistrot").name)
+    }
+
+    @Test
+    fun `unsafe or absurd links are dropped`() {
+        assertEquals("", SharedLink.parse("javascript:alert(1)").url)
+        assertFalse(SharedLink.isSafeUrl("file:///etc/passwd"))
+        assertFalse(SharedLink.isSafeUrl("https://" + "a".repeat(SharedLink.URL_MAX)))
+        assertTrue(SharedLink.isSafeUrl("https://chezlu.fr"))
+        val zero = SharedLink.parse("geo:0,0?q=Chez+Lu")
+        assertEquals(null, zero.latitude)
+        assertEquals("Chez Lu", zero.name)
+        assertEquals(null, SharedLink.parse("https://www.openstreetmap.org/?mlat=123.0&mlon=2.0").latitude)
+    }
+}

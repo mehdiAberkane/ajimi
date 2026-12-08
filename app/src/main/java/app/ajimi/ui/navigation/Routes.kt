@@ -25,9 +25,9 @@ data object SettingsRoute
 @Serializable
 data class RestaurantRoute(val id: String)
 
-/** Création (id nul) ou modification d'un resto. */
+/** Création (id nul) ou modification d'un resto ; [fromShare] : préremplie par un lien partagé. */
 @Serializable
-data class RestaurantEditRoute(val id: String? = null)
+data class RestaurantEditRoute(val id: String? = null, val fromShare: Boolean = false)
 
 /** Le carnet de personnes (« avec qui »). */
 @Serializable

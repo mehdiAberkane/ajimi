@@ -10,6 +10,10 @@ data class RestaurantDraft(
     val tags: String = "",
     val recommendedBy: String = "",
     val note: String = "",
+    /** Le lien d'origine (partage, site) ; jamais téléchargé sans que l'utilisateur l'ouvre. */
+    val sourceUrl: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )
 
 /** Une fiche nettoyée et bornée, prête à être écrite dans le journal. */
@@ -22,9 +26,12 @@ data class RestaurantFields(
     val tags: List<String>,
     val recommendedBy: String,
     val note: String,
+    val sourceUrl: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
 )
 
-enum class RestaurantError { NAME_REQUIRED, TOO_LONG, INVALID_PRICE }
+enum class RestaurantError { NAME_REQUIRED, TOO_LONG, INVALID_PRICE, INVALID_LINK }
 
 object RestaurantForm {
     const val NAME_MAX = 100
@@ -54,9 +61,22 @@ object RestaurantForm {
             errors += RestaurantError.TOO_LONG
         }
         if (draft.priceLevel != null && draft.priceLevel !in PRICE_MIN..PRICE_MAX) errors += RestaurantError.INVALID_PRICE
+        val url = draft.sourceUrl.trim()
+        if (url.isNotEmpty() && !SharedLink.isSafeUrl(url)) errors += RestaurantError.INVALID_LINK
         if (errors.isNotEmpty()) return Result.Invalid(errors)
+        // Des coordonnées incomplètes ou hors limites ne valent rien : on les oublie.
+        val position = if (draft.latitude != null && draft.longitude != null &&
+            draft.latitude in -90.0..90.0 && draft.longitude in -180.0..180.0
+        ) {
+            draft.latitude to draft.longitude
+        } else {
+            null
+        }
         return Result.Valid(
-            RestaurantFields(name, address, district, cuisine, draft.priceLevel, Tags.parse(draft.tags), recommendedBy, note),
+            RestaurantFields(
+                name, address, district, cuisine, draft.priceLevel, Tags.parse(draft.tags), recommendedBy, note,
+                sourceUrl = url, latitude = position?.first, longitude = position?.second,
+            ),
         )
     }
 

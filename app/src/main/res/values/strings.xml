@@ -138,6 +138,11 @@
     <string name="photo_camera">Prendre une photo</string>
     <string name="photo_unreadable">Cette image n\'a pas pu être lue.</string>
     <string name="photo_remove">Retirer la photo</string>
+    <string name="restaurant_link">Lien</string>
+    <string name="restaurant_link_error">Seuls les liens web (https://…) sont acceptés.</string>
+    <string name="restaurant_link_open">Ouvrir le lien</string>
+    <string name="restaurant_link_no_app">Aucune appli pour ouvrir ce lien.</string>
+    <string name="restaurant_position_known">Position connue : elle servira pour la carte.</string>
     <plurals name="visit_count">
         <item quantity="one">%1$d visite</item>
         <item quantity="many">%1$d visites</item>
