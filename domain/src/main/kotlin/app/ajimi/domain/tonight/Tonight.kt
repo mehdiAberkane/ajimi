@@ -1,6 +1,8 @@
 package app.ajimi.domain.tonight
 
+import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.text.TextKey
+import java.time.LocalDateTime
 import kotlin.random.Random
 
 /** Un resto vu par « Où on mange ce soir ? ». */
@@ -14,6 +16,8 @@ data class Candidate(
     val average: Double?,
     /** Les personnes avec qui on y est déjà allés. */
     val personIds: Set<String> = emptySet(),
+    /** Horaires lisibles ; `null` s'ils sont inconnus. */
+    val hours: OpeningHours? = null,
 )
 
 enum class Status {
@@ -31,13 +35,16 @@ data class TonightFilter(
     val maxPrice: Int? = null,
     val status: Status = Status.ALL,
     val withPerson: String? = null,
+    /** Écarter les restos qu'on sait fermés à cette heure ; ceux sans horaires connus restent proposés. */
+    val openNow: Boolean = false,
 )
 
 object Tonight {
     /** Une « valeur sûre » : au moins cette moyenne sur 10. */
     const val SAFE_BET_AVERAGE = 7.0
 
-    fun matches(c: Candidate, f: TonightFilter): Boolean {
+    fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): Boolean {
+        if (f.openNow && c.hours != null && !c.hours.isOpen(now)) return false
         if (f.districts.isNotEmpty() && TextKey.of(c.district) !in f.districts.map(TextKey::of)) return false
         if (f.cuisines.isNotEmpty() && TextKey.of(c.cuisine) !in f.cuisines.map(TextKey::of)) return false
         if (f.maxPrice != null && c.priceLevel != null && c.priceLevel > f.maxPrice) return false
@@ -49,7 +56,8 @@ object Tonight {
         }
     }
 
-    fun filter(candidates: List<Candidate>, f: TonightFilter): List<Candidate> = candidates.filter { matches(it, f) }
+    fun filter(candidates: List<Candidate>, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): List<Candidate> =
+        candidates.filter { matches(it, f, now) }
 
     /** Les valeurs proposées pour un filtre (quartiers, cuisines) : sans doublon ni vide, triées. */
     fun choices(values: List<String>): List<String> =

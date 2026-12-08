@@ -226,4 +226,11 @@
     <string name="takeout_failed">L\'import s\'est arrêté. Ce qui a déjà été importé est gardé : relance l\'import, il ne créera pas de doublons.</string>
     <string name="takeout_again">Importer d\'autres listes</string>
     <string name="visit_date_unknown">Date inconnue</string>
+    <string name="restaurant_hours">Horaires</string>
+    <string name="restaurant_hours_help">Ex. : Lu-Ve 12h-14h30, 19h-22h30 ; Sa 19h-23h</string>
+    <string name="restaurant_hours_unreadable">Format non reconnu : gardé tel quel, sans « ouvert maintenant ».</string>
+    <string name="restaurant_open_now">Ouvert maintenant</string>
+    <string name="restaurant_closed_now">Fermé maintenant</string>
+    <string name="restaurant_closed_day">fermé</string>
+    <string name="tonight_open_now">Ouvert maintenant</string>
 </resources>

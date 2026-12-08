@@ -3,6 +3,7 @@ package app.ajimi.domain.restaurant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class RestaurantFormTest {
 
@@ -57,5 +58,14 @@ class RestaurantFormTest {
         assertEquals(listOf("C", "A", "B", "a"), Ranking.byAverage(items, { it.second }, { it.first }).map { it.first })
         assertEquals("7,5", Ranking.format(7.46))
         assertEquals("8", Ranking.format(8.0))
+    }
+
+    @Test
+    fun `readable hours are written as OSM, others are kept as typed`() {
+        fun hours(text: String) = (RestaurantForm.validate(RestaurantDraft(name = "A", openingHours = text)) as RestaurantForm.Result.Valid).fields.openingHours
+        assertEquals("Mo-Fr 12:00-14:30", hours("lu-ve 12h-14h30"))
+        assertEquals("Fermé en août", hours("  Fermé en août "))
+        assertEquals("", hours(""))
+        assertTrue(RestaurantForm.validate(RestaurantDraft(name = "A", openingHours = "x".repeat(201))) is RestaurantForm.Result.Invalid)
     }
 }

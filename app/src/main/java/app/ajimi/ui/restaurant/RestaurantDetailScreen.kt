@@ -51,6 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.domain.hours.OpeningHours
+import java.time.DayOfWeek
+import java.time.LocalDateTime
+import java.time.format.TextStyle
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.width
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.restaurant.Ranking
@@ -196,6 +202,7 @@ private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?) {
         Field(R.string.restaurant_district, restaurant.district)
         Field(R.string.restaurant_cuisine, restaurant.cuisine)
         Field(R.string.restaurant_price, restaurant.priceLevel?.let(::priceLabel).orEmpty())
+        HoursField(restaurant.openingHours)
         Field(R.string.restaurant_tags, Tags.format(restaurant.tags))
         Field(R.string.restaurant_recommended_by, restaurant.recommendedBy)
         Field(R.string.restaurant_note, restaurant.note)
@@ -279,6 +286,43 @@ private fun VisitCard(
 }
 
 /** « toi 9, Sarah 6 » */
+/** Les horaires jour par jour et « ouvert / fermé maintenant » ; un texte non reconnu est montré tel quel. */
+@Composable
+private fun HoursField(raw: String) {
+    if (raw.isBlank()) return
+    val hours = OpeningHours.parse(raw)
+    if (hours == null) {
+        Field(R.string.restaurant_hours, raw)
+        return
+    }
+    val open = hours.isOpen(LocalDateTime.now())
+    Column {
+        Text(stringResource(R.string.restaurant_hours), style = MaterialTheme.typography.labelLarge)
+        Text(
+            stringResource(if (open) R.string.restaurant_open_now else R.string.restaurant_closed_now),
+            color = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        val closed = stringResource(R.string.restaurant_closed_day)
+        val locale = LocalConfiguration.current.locales[0]
+        DayOfWeek.entries.forEach { day ->
+            val ranges = hours.week[day].orEmpty()
+            Row {
+                Text(
+                    day.getDisplayName(TextStyle.SHORT, locale),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.width(56.dp),
+                )
+                Text(
+                    if (ranges.isEmpty()) closed else ranges.joinToString(", ") { it.format().replace("-", " – ") },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (ranges.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun scoresText(myScore: Int?, others: List<MemberScore>): String = buildList {
     myScore?.let { add(stringResource(R.string.score_you, it)) }

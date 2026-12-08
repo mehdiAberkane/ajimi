@@ -37,4 +37,13 @@ class NominatimTest {
     fun `an unexpected answer is an error`() {
         assertFailsWith<IllegalArgumentException> { Nominatim.parse("{\"error\":\"x\"}") }
     }
+
+    @Test
+    fun `OSM opening hours come with the place`() {
+        assertTrue("extratags=1" in Nominatim.searchUrl("Chez Lu")!!)
+        val body = """[{"lat":"48.8","lon":"2.3","name":"Chez Lu","display_name":"Chez Lu, Paris",
+            "extratags":{"opening_hours":"Mo-Fr 12:00-14:30","website":null}}]"""
+        assertEquals("Mo-Fr 12:00-14:30", Nominatim.parse(body).single().openingHours)
+        assertEquals("", Nominatim.parse("""[{"lat":"1","lon":"1"}]""").single().openingHours)
+    }
 }

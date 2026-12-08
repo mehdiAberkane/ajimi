@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
@@ -126,6 +127,11 @@ fun RestaurantEditScreen(
         TextInput(
             draft.tags, { v -> viewModel.edit { it.copy(tags = v) } }, R.string.restaurant_tags, 400,
             help = R.string.restaurant_tags_help,
+        )
+        TextInput(
+            draft.openingHours, { v -> viewModel.edit { it.copy(openingHours = v) } }, R.string.restaurant_hours, OpeningHours.MAX_LENGTH,
+            help = if (draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null) R.string.restaurant_hours_help
+            else R.string.restaurant_hours_unreadable,
         )
         TextInput(draft.recommendedBy, { v -> viewModel.edit { it.copy(recommendedBy = v) } }, R.string.restaurant_recommended_by, RestaurantForm.SHORT_MAX)
         TextInput(
