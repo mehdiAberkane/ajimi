@@ -67,6 +67,8 @@ fun SettingsScreen(
             }
         }
         HorizontalDivider(Modifier.padding(top = 8.dp))
+        SyncSection()
+        HorizontalDivider(Modifier.padding(top = 8.dp))
         ListItem(supportingContent = { Text(state.versionName) }) {
             Text(stringResource(R.string.settings_version))
         }

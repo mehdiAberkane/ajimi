@@ -53,4 +53,18 @@
     <string name="save">Enregistrer</string>
     <string name="cancel">Annuler</string>
     <string name="close">Fermer</string>
+
+    <string name="sync_folder">Dossier de synchro</string>
+    <string name="sync_no_folder">Aucun dossier choisi</string>
+    <string name="sync_explain">Choisis un dossier synchronisé entre vos deux téléphones (Syncthing, Nextcloud…). Ajimi n\'aura accès qu\'à ce dossier.</string>
+    <string name="sync_choose">Choisir le dossier</string>
+    <string name="sync_change">Changer de dossier</string>
+    <string name="sync_now">Synchroniser</string>
+    <string name="sync_last">Dernière synchro : %1$s</string>
+    <string name="sync_folder_unavailable">Le dossier n\'est plus accessible : choisis-le à nouveau.</string>
+    <plurals name="sync_rejected">
+        <item quantity="one">%1$d changement reçu a été ignoré car illisible.</item>
+        <item quantity="many">%1$d changements reçus ont été ignorés car illisibles.</item>
+        <item quantity="other">%1$d changements reçus ont été ignorés car illisibles.</item>
+    </plurals>
 </resources>

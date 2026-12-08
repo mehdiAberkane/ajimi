@@ -2,6 +2,7 @@
 // Le transport (dossier partagé en V1, serveur ensuite) est une implémentation de cette interface.
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -18,6 +19,7 @@ java {
 
 dependencies {
     api(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)

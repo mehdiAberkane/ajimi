@@ -1,0 +1,108 @@
+package app.ajimi.sync.folder
+
+import app.ajimi.sync.Sha256
+import app.ajimi.sync.SyncEnvelope
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class FolderSyncBackendTest {
+
+    private val notebook = "0190f1a2-0000-7000-8000-000000000001"
+    private val dir: File = Files.createTempDirectory("ajimi-sync").toFile()
+    private val phoneA = FolderSyncBackend(DirectoryFileStore(dir), notebook)
+    private val phoneB = FolderSyncBackend(DirectoryFileStore(dir), notebook)
+
+    private fun envelope(id: String, author: String, wall: Long) = SyncEnvelope(
+        id = id,
+        notebookId = notebook,
+        authorId = author,
+        hlc = "%015d-%05d-%s".format(wall, 0, author),
+        schemaVersion = 1,
+        body = """{"n":"$id"}""",
+    )
+
+    private fun authorDir(author: String) = File(dir, "ajimi/$notebook/journal/$author")
+
+    @Test
+    fun `each member writes in its own folder and reads both`() = runTest {
+        phoneA.push(listOf(envelope("a1", "member-a", 1), envelope("a2", "member-a", 2)))
+        phoneB.push(listOf(envelope("b1", "member-b", 3)))
+
+        assertEquals(1, authorDir("member-a").list()!!.size)
+        assertEquals(1, authorDir("member-b").list()!!.size)
+        assertEquals(listOf("a1", "a2", "b1"), phoneB.pull(null).envelopes.map { it.id })
+    }
+
+    @Test
+    fun `the cursor skips files already read but not files that arrive late`() = runTest {
+        phoneA.push(listOf(envelope("a2", "member-a", 20)))
+        val first = phoneB.pull(null)
+        assertEquals(listOf("a2"), first.envelopes.map { it.id })
+        assertEquals(emptyList(), phoneB.pull(first.cursor).envelopes)
+
+        // Un lot plus ancien arrive après coup (l'outil de synchro ne garantit pas l'ordre).
+        phoneA.push(listOf(envelope("a1", "member-a", 10)))
+        assertEquals(listOf("a1"), phoneB.pull(first.cursor).envelopes.map { it.id })
+    }
+
+    @Test
+    fun `conflict copies are read like other batches`() = runTest {
+        phoneA.push(listOf(envelope("a1", "member-a", 1)))
+        val original = authorDir("member-a").listFiles()!!.single()
+        original.copyTo(File(original.parentFile, original.nameWithoutExtension + ".sync-conflict-20261208-ABC.json"))
+
+        // Les doublons sont rendus tels quels : le journal les ignore par leur identifiant.
+        assertEquals(listOf("a1", "a1"), phoneB.pull(null).envelopes.map { it.id })
+    }
+
+    @Test
+    fun `a damaged batch is retried on the next pull`() = runTest {
+        authorDir("member-a").mkdirs()
+        val file = File(authorDir("member-a"), "000000000000001-00000-member-a.json")
+        file.writeText("[{\"id\":")
+        val first = phoneB.pull(null)
+        assertEquals(emptyList(), first.envelopes)
+
+        file.delete()
+        phoneA.push(listOf(envelope("a1", "member-a", 1)))
+        assertEquals(listOf("a1"), phoneB.pull(first.cursor).envelopes.map { it.id })
+    }
+
+    @Test
+    fun `entries of another notebook and unsafe names are ignored`() = runTest {
+        phoneA.push(listOf(envelope("a1", "member-a", 1).copy(notebookId = "autre")))
+        File(dir, "ajimi/$notebook/journal/.hidden").mkdirs()
+        File(dir, "ajimi/$notebook/journal/.hidden/x.json").writeText("[]")
+        assertEquals(emptyList(), phoneB.pull(null).envelopes)
+        assertFailsWith<IllegalArgumentException> { phoneA.push(listOf(envelope("x", "../evil", 1))) }
+    }
+
+    @Test
+    fun `photos are shared by their hash and checked when read`() = runTest {
+        val bytes = "webp".encodeToByteArray()
+        val hash = Sha256.of(bytes)
+        phoneA.putPhoto(hash, bytes)
+        assertContentEquals(bytes, phoneB.getPhoto(hash))
+
+        File(dir, "ajimi/$notebook/photos/$hash.webp").writeText("remplacée")
+        assertNull(phoneB.getPhoto(hash))
+        assertNull(phoneB.getPhoto("../../etc/passwd"))
+        assertFailsWith<IllegalArgumentException> { phoneA.putPhoto(hash, "autre".encodeToByteArray()) }
+    }
+
+    @Test
+    fun `pushing the same batch twice overwrites the same file`() = runTest {
+        val batch = listOf(envelope("a1", "member-a", 1))
+        phoneA.push(batch)
+        phoneA.push(batch)
+        assertEquals(1, authorDir("member-a").list()!!.size)
+        assertTrue(phoneB.pull(null).envelopes.size == 1)
+    }
+}

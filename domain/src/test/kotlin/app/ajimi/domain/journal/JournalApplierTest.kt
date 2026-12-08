@@ -11,30 +11,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Un carnet en mémoire : la même logique que Room, sans Android. */
-class InMemoryJournalPersistence : JournalPersistence {
-    val states = mutableMapOf<Pair<EntityType, String>, JsonObject>()
-    val clocks = mutableMapOf<Pair<EntityType, String>, Map<String, String>>()
-    val entries = linkedMapOf<String, Triple<JournalEntry, Boolean, Boolean>>()
-    var rejectState: (JsonObject) -> Boolean = { false }
-
-    override suspend fun <R> transaction(block: suspend () -> R): R = block()
-    override suspend fun hasEntry(id: String) = id in entries
-    override suspend fun loadState(type: EntityType, id: String) = states[type to id]
-    override suspend fun loadClocks(type: EntityType, id: String) = clocks[type to id].orEmpty()
-    override suspend fun saveState(type: EntityType, id: String, state: JsonObject): Boolean {
-        if (rejectState(state)) return false
-        states[type to id] = state
-        return true
-    }
-    override suspend fun saveClocks(type: EntityType, id: String, clocks: Map<String, String>) {
-        this.clocks[type to id] = clocks
-    }
-    override suspend fun recordEntry(entry: JournalEntry, pushed: Boolean, applied: Boolean) {
-        entries[entry.id] = Triple(entry, pushed, applied)
-    }
-}
-
 class JournalApplierTest {
 
     private fun phone(member: String, store: InMemoryJournalPersistence, wall: () -> Long): JournalWriter {
