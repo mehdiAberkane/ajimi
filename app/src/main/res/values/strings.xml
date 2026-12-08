@@ -19,4 +19,17 @@
     <string name="settings_notebook_not_configured">Pas encore configuré</string>
     <string name="settings_notebook_configured">Configuré</string>
     <string name="settings_version">Version</string>
+
+    <string name="update_check">Vérifier les mises à jour</string>
+    <string name="update_up_to_date">Ajimi est à jour.</string>
+    <string name="update_available">Version %1$s disponible</string>
+    <string name="update_install">Télécharger et installer</string>
+    <string name="update_needs_permission">Pour installer la mise à jour, autorise Ajimi à installer des applis. Android ne le demande qu\'une fois.</string>
+    <string name="update_open_permission">Ouvrir l\'autorisation</string>
+    <string name="update_downloading">Téléchargement…</string>
+    <string name="update_waiting_for_user">Confirme l\'installation dans la fenêtre d\'Android.</string>
+    <string name="update_error_network">Impossible de joindre GitHub. Réessaie plus tard.</string>
+    <string name="update_error_manifest">La release publiée est mal formée : rien n\'a été téléchargé.</string>
+    <string name="update_error_checksum">Le fichier téléchargé ne correspond pas à son empreinte : il a été supprimé sans être installé.</string>
+    <string name="update_error_install">L\'installation a échoué.</string>
 </resources>

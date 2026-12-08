@@ -1,0 +1,47 @@
+# Publier une release
+
+## Une fois : la clé de signature
+
+Android n'installe une mise à jour que si elle est signée avec **la même clé** que la version installée.
+Perdre cette clé oblige à désinstaller l'app (et donc à perdre les données locales non synchronisées).
+
+1. Créer le keystore sur ta machine (jamais dans le dépôt) :
+
+   ```bash
+   keytool -genkeypair -v -keystore ajimi-release.jks -alias ajimi -keyalg RSA -keysize 4096 -validity 36500
+   ```
+
+2. **Le sauvegarder hors de GitHub**, avec ses deux mots de passe, dans ton gestionnaire de mots de passe.
+
+3. Sur GitHub, créer l'environnement **`release`** (Settings → Environments) :
+   - *Deployment branches and tags* : seulement les tags `v*.*.*` ;
+   - secrets de l'environnement :
+     - `ANDROID_KEYSTORE_BASE64` : le contenu de `base64 -i ajimi-release.jks` ;
+     - `ANDROID_KEYSTORE_PASSWORD` : le mot de passe du keystore ;
+     - `ANDROID_KEY_ALIAS` : `ajimi` ;
+     - `ANDROID_KEY_PASSWORD` : le mot de passe de la clé.
+
+4. Protéger les tags `v*` (Settings → Rules → Rulesets, cible *Tag*) pour que personne d'autre ne puisse déclencher une release.
+
+## À chaque version
+
+```bash
+git switch main && git pull --ff-only
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Le workflow `Release` relance la CI, construit l'APK **sans** les secrets, le signe dans l'environnement `release`
+puis publie la release avec :
+
+- `ajimi-X.Y.Z.apk` ;
+- `ajimi-X.Y.Z.apk.sha256` ;
+- `latest.json` (version, `versionCode`, SHA-256, adresse de l'APK, notes) que lit le bouton
+  « Vérifier les mises à jour » de l'app.
+
+`versionCode = X*10000 + Y*100 + Z` : Y et Z restent sous 100, et chaque tag doit être plus grand que le précédent.
+
+## Première installation
+
+Télécharger l'APK depuis la page de la release, l'ouvrir sur le téléphone et autoriser l'installation.
+Les versions suivantes s'installent depuis Réglages → « Vérifier les mises à jour ».

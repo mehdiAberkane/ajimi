@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Aucune permission pour l'instant : chaque permission arrive avec le ticket qui en a besoin
-  (position pour « je suis ici », réseau pour la recherche d'adresse et les mises à jour…).
+  Chaque permission arrive avec le ticket qui en a besoin, et sert au moment de l'usage seulement.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- AJI-26 : « Vérifier les mises à jour » (GitHub, à la demande) et installation de l'APK vérifié. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".AjimiApplication"
@@ -25,5 +28,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".update.InstallResultReceiver"
+            android:exported="false" />
     </application>
 </manifest>
