@@ -1,0 +1,61 @@
+package app.ajimi.data.journal
+
+import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.domain.journal.EntityType
+import app.ajimi.domain.journal.Hlc
+import app.ajimi.domain.journal.HlcClock
+import app.ajimi.domain.journal.JournalApplier
+import app.ajimi.domain.journal.JournalEntry
+import app.ajimi.domain.journal.JournalWriter
+import app.ajimi.domain.notebook.NotebookStatus
+import app.ajimi.domain.notebook.ObserveNotebookStatus
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Point d'entrée unique pour modifier le carnet : chaque modification devient une entrée du journal.
+ * Les dépôts de l'UI ne font jamais d'upsert direct dans les tables du carnet.
+ */
+@Singleton
+class NotebookSession @Inject constructor(
+    private val db: AjimiDatabase,
+    private val persistence: RoomJournalPersistence,
+    private val observeStatus: ObserveNotebookStatus,
+) {
+    private val mutex = Mutex()
+    private var cached: Pair<NotebookStatus.Configured, Parts>? = null
+
+    class Parts(val clock: HlcClock, val applier: JournalApplier, val writer: JournalWriter)
+
+    /** @throws IllegalStateException si le carnet n'est pas encore créé ou rejoint sur ce téléphone. */
+    suspend fun parts(): Parts = mutex.withLock {
+        val status = observeStatus().first() as? NotebookStatus.Configured
+            ?: error("Carnet pas encore configuré")
+        cached?.takeIf { it.first == status }?.let { return it.second }
+        val last = db.journalDao().maxHlc()?.let(Hlc::parse)
+        val clock = HlcClock(status.memberId, initial = last?.let { Hlc(it.wallMillis, it.counter, status.memberId) })
+        val applier = JournalApplier(persistence, status.notebookId)
+        Parts(clock, applier, JournalWriter(applier, clock, status.notebookId, status.memberId))
+            .also { cached = status to it }
+    }
+
+    suspend fun memberId(): String = (observeStatus().first() as? NotebookStatus.Configured)?.memberId
+        ?: error("Carnet pas encore configuré")
+
+    /** Crée ou remplace toute l'entité (tous ses champs). */
+    suspend fun <T> put(type: EntityType, id: String, entity: T, serializer: KSerializer<T>): JournalEntry {
+        val fields = RoomJournalPersistence.JSON.encodeToJsonElement(serializer, entity).jsonObject - JournalEntry.FIELD_ID
+        return parts().writer.write(type, id, JsonObject(fields))
+    }
+
+    /** Change seulement les champs donnés. */
+    suspend fun patch(type: EntityType, id: String, fields: Map<String, JsonElement>): JournalEntry =
+        parts().writer.write(type, id, JsonObject(fields))
+}

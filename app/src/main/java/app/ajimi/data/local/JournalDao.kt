@@ -1,0 +1,64 @@
+package app.ajimi.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+
+@Dao
+interface JournalDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM journal WHERE id = :id)")
+    suspend fun exists(id: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(entry: JournalEntryEntity)
+
+    @Query("SELECT * FROM journal WHERE pushed = 0 ORDER BY hlc LIMIT :limit")
+    suspend fun pending(limit: Int): List<JournalEntryEntity>
+
+    @Query("UPDATE journal SET pushed = 1 WHERE id IN (:ids)")
+    suspend fun markPushed(ids: List<String>)
+
+    @Query("SELECT * FROM journal WHERE applied = 0 ORDER BY hlc")
+    suspend fun deferred(): List<JournalEntryEntity>
+
+    @Query("SELECT MAX(hlc) FROM journal")
+    suspend fun maxHlc(): String?
+
+    @Query("SELECT field, hlc FROM field_clock WHERE entityType = :type AND entityId = :id")
+    suspend fun clocks(type: String, id: String): List<FieldClockRow>
+
+    @Upsert
+    suspend fun upsertClocks(clocks: List<FieldClockEntity>)
+}
+
+data class FieldClockRow(val field: String, val hlc: String)
+
+/** Lecture et écriture brutes des entités, utilisées seulement par le journal. */
+@Dao
+interface EntityDao {
+    @Query("SELECT * FROM member WHERE id = :id") suspend fun member(id: String): MemberEntity?
+    @Upsert suspend fun upsert(entity: MemberEntity)
+
+    @Query("SELECT * FROM restaurant WHERE id = :id") suspend fun restaurant(id: String): RestaurantEntity?
+    @Upsert suspend fun upsert(entity: RestaurantEntity)
+
+    @Query("SELECT * FROM visit WHERE id = :id") suspend fun visit(id: String): VisitEntity?
+    @Upsert suspend fun upsert(entity: VisitEntity)
+
+    @Query("SELECT * FROM dish WHERE id = :id") suspend fun dish(id: String): DishEntity?
+    @Upsert suspend fun upsert(entity: DishEntity)
+
+    @Query("SELECT * FROM rating WHERE id = :id") suspend fun rating(id: String): RatingEntity?
+    @Upsert suspend fun upsert(entity: RatingEntity)
+
+    @Query("SELECT * FROM person WHERE id = :id") suspend fun person(id: String): PersonEntity?
+    @Upsert suspend fun upsert(entity: PersonEntity)
+
+    @Query("SELECT * FROM visit_person WHERE id = :id") suspend fun visitPerson(id: String): VisitPersonEntity?
+    @Upsert suspend fun upsert(entity: VisitPersonEntity)
+
+    @Query("SELECT * FROM photo WHERE id = :id") suspend fun photo(id: String): PhotoEntity?
+    @Upsert suspend fun upsert(entity: PhotoEntity)
+}

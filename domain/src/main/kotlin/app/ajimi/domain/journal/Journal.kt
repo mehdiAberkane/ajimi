@@ -1,0 +1,78 @@
+package app.ajimi.domain.journal
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** Les entités du carnet, sous le nom qu'elles portent dans le journal (et donc sur le serveur). */
+enum class EntityType(val wire: String) {
+    MEMBER("member"),
+    RESTAURANT("restaurant"),
+    VISIT("visit"),
+    DISH("dish"),
+    RATING("rating"),
+    PERSON("person"),
+    VISIT_PERSON("visit_person"),
+    PHOTO("photo"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String): EntityType? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/**
+ * Une entrée du journal : un changement d'une entité, sur un ou plusieurs champs.
+ *
+ * Toute écriture, locale ou reçue de l'autre membre, passe par une entrée : rejouer le journal
+ * redonne donc toujours le même carnet. Une suppression est un changement du champ `deletedAt`.
+ */
+@Serializable
+data class JournalEntry(
+    val id: String,
+    val notebookId: String,
+    val authorId: String,
+    val hlc: String,
+    val schemaVersion: Int,
+    val entityType: String,
+    val entityId: String,
+    val fields: JsonObject,
+) {
+    companion object {
+        const val SCHEMA_VERSION = 1
+        const val FIELD_ID = "id"
+        const val FIELD_DELETED_AT = "deletedAt"
+    }
+}
+
+/** L'état d'une entité et l'horloge du dernier changement retenu pour chacun de ses champs. */
+data class MergeResult(val state: JsonObject, val clocks: Map<String, String>, val changed: Boolean)
+
+/**
+ * Fusion « dernière écriture gagnante, champ par champ ».
+ *
+ * Un champ prend la valeur de [entry] seulement si l'horloge de l'entrée est plus récente que celle
+ * du dernier changement retenu pour ce champ. Le résultat ne dépend donc pas de l'ordre d'arrivée des
+ * entrées, et appliquer deux fois la même entrée ne change rien.
+ */
+object JournalMerge {
+    fun merge(current: JsonObject?, clocks: Map<String, String>, entry: JournalEntry): MergeResult {
+        val state = (current ?: JsonObject(emptyMap())).toMutableMap()
+        val newClocks = clocks.toMutableMap()
+        var changed = false
+        for ((field, value) in entry.fields) {
+            if (field == JournalEntry.FIELD_ID) continue
+            val previous = newClocks[field]
+            if (previous == null || entry.hlc > previous) {
+                newClocks[field] = entry.hlc
+                if (state[field] != value) changed = true
+                state[field] = value
+            }
+        }
+        if (state[JournalEntry.FIELD_ID] == null) {
+            state[JournalEntry.FIELD_ID] = JsonPrimitive(entry.entityId)
+            changed = true
+        }
+        return MergeResult(JsonObject(state), newClocks, changed || newClocks != clocks)
+    }
+}
