@@ -19,6 +19,7 @@ import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.data.local.VisitPersonName
+import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.dish.TastedDishes
 import app.ajimi.domain.notebook.NotebookStatus
@@ -64,6 +65,7 @@ sealed interface RestaurantDetailState {
         val visits: List<VisitUi>,
         val average: Double?,
         val tastedDishes: List<TastedDish> = emptyList(),
+        val recommended: List<RecommendedDish> = emptyList(),
     ) : RestaurantDetailState
 }
 
@@ -102,6 +104,7 @@ internal fun detailState(
         ui,
         Score.average(visits.flatMap { it.scores.values }),
         TastedDishes.summarize(dishes.map { it.dish.name to it.scores.values }),
+        TastedDishes.recommend(dishes.map { it.dish.name to it.scores }),
     )
 }
 
