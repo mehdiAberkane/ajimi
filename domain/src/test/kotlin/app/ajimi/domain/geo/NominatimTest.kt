@@ -1,0 +1,40 @@
+package app.ajimi.domain.geo
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class NominatimTest {
+
+    @Test
+    fun `only the searched text is sent`() {
+        val url = Nominatim.searchUrl("  Chez Lu  Paris 11 ")!!
+        assertTrue(url.startsWith("https://nominatim.openstreetmap.org/search?"))
+        assertTrue(url.endsWith("&q=Chez+Lu+Paris+11"))
+        assertTrue("email" !in url)
+        assertNull(Nominatim.searchUrl("  "))
+        assertNull(Nominatim.searchUrl("x".repeat(201)))
+    }
+
+    @Test
+    fun `results become places`() {
+        val body = """
+            [{"lat":"48.8651","lon":"2.3772","name":"Chez Lu","display_name":"Chez Lu, 12, Rue Oberkampf, Paris",
+              "address":{"house_number":"12","road":"Rue Oberkampf","suburb":"Folie-Méricourt","postcode":"75011","city":"Paris"},
+              "extra":1},
+             {"lat":"999","lon":"2","name":"absurde"},
+             {"lat":"45.76","lon":"4.83","display_name":"Lyon, France","address":{}}]
+        """.trimIndent()
+        val places = Nominatim.parse(body)
+        assertEquals(2, places.size)
+        assertEquals(Place("Chez Lu", "12 Rue Oberkampf, 75011 Paris", "Folie-Méricourt", 48.8651, 2.3772, "Chez Lu, 12, Rue Oberkampf, Paris"), places[0])
+        assertEquals("Lyon, France", places[1].address)
+    }
+
+    @Test
+    fun `an unexpected answer is an error`() {
+        assertFailsWith<IllegalArgumentException> { Nominatim.parse("{\"error\":\"x\"}") }
+    }
+}

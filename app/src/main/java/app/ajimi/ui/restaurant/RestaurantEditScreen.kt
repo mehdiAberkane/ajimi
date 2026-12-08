@@ -1,6 +1,25 @@
 package app.ajimi.ui.restaurant
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.core.content.ContextCompat
+import app.ajimi.domain.geo.Place
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -34,8 +53,22 @@ fun RestaurantEditScreen(
     viewModel: RestaurantEditViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // La permission de localisation approximative est demandée au premier « Je suis ici », pas avant.
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.locate() else viewModel.locationDenied()
+    }
     if (!state.loaded) return
     val draft = state.draft
+    state.search?.let { search ->
+        AddressSearchDialog(
+            search,
+            onQuery = viewModel::searchQuery,
+            onSearch = viewModel::search,
+            onChoose = viewModel::choose,
+            onDismiss = viewModel::closeSearch,
+        )
+    }
 
     Column(
         Modifier
@@ -55,6 +88,25 @@ fun RestaurantEditScreen(
             },
         )
         TextInput(draft.address, { v -> viewModel.edit { it.copy(address = v) } }, R.string.restaurant_address, RestaurantForm.ADDRESS_MAX)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = viewModel::openSearch) { Text(stringResource(R.string.address_search)) }
+            OutlinedButton(
+                onClick = {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                        viewModel.locate()
+                    } else {
+                        locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    }
+                },
+                enabled = state.location != LocationState.LOCATING,
+            ) { Text(stringResource(R.string.location_here)) }
+        }
+        when (state.location) {
+            LocationState.IDLE -> Unit
+            LocationState.LOCATING -> Hint(R.string.location_locating)
+            LocationState.FOUND -> Hint(R.string.location_found)
+            LocationState.UNAVAILABLE -> Hint(R.string.location_unavailable)
+        }
         TextInput(draft.district, { v -> viewModel.edit { it.copy(district = v) } }, R.string.restaurant_district, RestaurantForm.SHORT_MAX)
         TextInput(draft.cuisine, { v -> viewModel.edit { it.copy(cuisine = v) } }, R.string.restaurant_cuisine, RestaurantForm.SHORT_MAX)
 
@@ -85,12 +137,8 @@ fun RestaurantEditScreen(
             draft.sourceUrl, { v -> viewModel.edit { it.copy(sourceUrl = v.trim()) } }, R.string.restaurant_link, SharedLink.URL_MAX,
             error = if (RestaurantError.INVALID_LINK in state.errors) R.string.restaurant_link_error else null,
         )
-        if (draft.latitude != null && draft.longitude != null) {
-            Text(
-                stringResource(R.string.restaurant_position_known),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (draft.latitude != null && draft.longitude != null && state.location == LocationState.IDLE) {
+            Hint(R.string.restaurant_position_known)
         }
 
         if (RestaurantError.TOO_LONG in state.errors) {
@@ -101,6 +149,56 @@ fun RestaurantEditScreen(
             Text(stringResource(R.string.save))
         }
     }
+}
+
+@Composable
+private fun Hint(text: Int) {
+    Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun AddressSearchDialog(
+    search: AddressSearchState,
+    onQuery: (String) -> Unit,
+    onSearch: () -> Unit,
+    onChoose: (Place) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.address_search)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = search.query,
+                    onValueChange = onQuery,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.address_search_hint)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                when {
+                    search.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    search.failed -> Text(stringResource(R.string.address_search_failed), color = MaterialTheme.colorScheme.error)
+                    search.results?.isEmpty() == true -> Text(stringResource(R.string.address_search_none))
+                }
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(search.results.orEmpty()) { place ->
+                        ListItem(
+                            headlineContent = { Text(place.name.ifBlank { place.address }) },
+                            supportingContent = { Text(place.label, maxLines = 2) },
+                            modifier = Modifier.clickable { onChoose(place) },
+                        )
+                    }
+                }
+                // Attribution demandée par OpenStreetMap.
+                Text(stringResource(R.string.address_search_attribution), style = MaterialTheme.typography.labelSmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onSearch, enabled = !search.busy) { Text(stringResource(R.string.address_search_go)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
