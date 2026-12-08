@@ -1,6 +1,24 @@
 package app.ajimi.ui.restaurant
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.net.toUri
+import app.ajimi.ui.components.CameraCapture
+import app.ajimi.ui.components.PhotoThumbnail
+import app.ajimi.ui.components.rememberPhoto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +67,26 @@ fun RestaurantDetailScreen(
     viewModel: RestaurantDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // La visite pour laquelle on a ouvert la galerie ou l'appareil photo, et le fichier de la prise de vue.
+    var photoVisit by rememberSaveable { mutableStateOf<String?>(null) }
+    var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val onPhotoDone: (Boolean) -> Unit = { ok ->
+        CameraCapture.clear(context)
+        if (!ok) Toast.makeText(context, R.string.photo_unreadable, Toast.LENGTH_SHORT).show()
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val visitId = photoVisit
+        if (uri != null && visitId != null) viewModel.addPhoto(visitId, uri, onPhotoDone)
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        val visitId = photoVisit
+        val uri = cameraUri
+        if (taken && visitId != null && uri != null) viewModel.addPhoto(visitId, uri.toUri(), onPhotoDone) else CameraCapture.clear(context)
+    }
     var visitToDelete by rememberSaveable { mutableStateOf<String?>(null) }
 
     when (val current = state) {
@@ -85,11 +122,35 @@ fun RestaurantDetailScreen(
                         onRate = { score -> viewModel.rate(visit.visit.id, score) },
                         onEdit = { onEditVisit(id, visit.visit.id) },
                         onDish = { dishId -> onDish(visit.visit.id, dishId) },
+                        onGallery = {
+                            photoVisit = visit.visit.id
+                            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                        onCamera = {
+                            photoVisit = visit.visit.id
+                            val uri = CameraCapture.newUri(context)
+                            cameraUri = uri.toString()
+                            camera.launch(uri)
+                        },
+                        onPhoto = { viewing = it },
                         onDelete = { visitToDelete = visit.visit.id },
                     )
                 }
             }
         }
+    }
+
+    val loaded = state as? RestaurantDetailState.Loaded
+    val viewed = viewing?.let { id -> loaded?.visits?.flatMap { it.photos }?.firstOrNull { it.id == id } }
+    if (viewed != null) {
+        PhotoViewer(
+            sha256 = viewed.sha256,
+            onDelete = {
+                viewing = null
+                viewModel.deletePhoto(viewed.id)
+            },
+            onDismiss = { viewing = null },
+        )
     }
 
     if (confirmDelete) {
@@ -145,6 +206,9 @@ private fun VisitCard(
     onRate: (Int?) -> Unit,
     onEdit: () -> Unit,
     onDish: (String?) -> Unit,
+    onGallery: () -> Unit,
+    onCamera: () -> Unit,
+    onPhoto: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
@@ -178,6 +242,18 @@ private fun VisitCard(
             if (visit.dishes.isNotEmpty()) {
                 Text(stringResource(R.string.dishes), style = MaterialTheme.typography.labelMedium)
                 visit.dishes.forEach { dish -> DishRow(dish, onClick = { onDish(dish.dish.id) }) }
+            }
+
+            if (visit.photos.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(visit.photos, key = { it.id }) { photo ->
+                        PhotoThumbnail(photo.sha256, 88.dp, Modifier.clickable { onPhoto(photo.id) })
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onGallery) { Text(stringResource(R.string.photo_gallery)) }
+                TextButton(onClick = onCamera) { Text(stringResource(R.string.photo_camera)) }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -225,6 +301,33 @@ private fun TastedDishesSection(dishes: List<TastedDish>) {
                     dish.average?.let { stringResource(R.string.average_out_of_ten, Ranking.format(it)) } ?: "–",
                     color = MaterialTheme.colorScheme.primary,
                 )
+            }
+        }
+    }
+}
+
+/** Une photo en grand, avec de quoi la retirer de la visite. */
+@Composable
+private fun PhotoViewer(sha256: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val image = rememberPhoto(sha256, targetPx = 1600)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (image != null) {
+                    Image(image, contentDescription = stringResource(R.string.photo), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                } else {
+                    Text(stringResource(R.string.photo_pending), color = Color.White)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.photo_remove)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
             }
         }
     }

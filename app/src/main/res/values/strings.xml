@@ -132,6 +132,12 @@
     <string name="dish_comment">Commentaire court</string>
     <string name="dish_delete_title">Supprimer ce plat ?</string>
     <string name="dish_delete_body">Il disparaîtra aussi chez l\'autre membre, avec ses notes.</string>
+    <string name="photo">Photo</string>
+    <string name="photo_pending">Photo pas encore arrivée : elle viendra avec la prochaine synchro.</string>
+    <string name="photo_gallery">Ajouter une photo</string>
+    <string name="photo_camera">Prendre une photo</string>
+    <string name="photo_unreadable">Cette image n\'a pas pu être lue.</string>
+    <string name="photo_remove">Retirer la photo</string>
     <plurals name="visit_count">
         <item quantity="one">%1$d visite</item>
         <item quantity="many">%1$d visites</item>

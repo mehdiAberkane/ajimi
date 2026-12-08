@@ -1,5 +1,6 @@
 package app.ajimi.ui.restaurant
 
+import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -7,9 +8,11 @@ import androidx.navigation.toRoute
 import app.ajimi.data.DishRepository
 import app.ajimi.data.DishWithRatings
 import app.ajimi.data.PersonRepository
+import app.ajimi.data.PhotoRepository
+import app.ajimi.data.VisitWithRatings
+import app.ajimi.data.local.PhotoEntity
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.VisitRepository
-import app.ajimi.data.VisitWithRatings
 import app.ajimi.data.local.DishEntity
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
@@ -49,6 +52,7 @@ data class VisitUi(
     /** « Avec qui ». */
     val people: List<String> = emptyList(),
     val dishes: List<DishUi> = emptyList(),
+    val photos: List<PhotoEntity> = emptyList(),
 )
 
 sealed interface RestaurantDetailState {
@@ -70,6 +74,7 @@ internal fun detailState(
     me: String?,
     people: List<VisitPersonName> = emptyList(),
     dishes: List<DishWithRatings> = emptyList(),
+    photos: List<PhotoEntity> = emptyList(),
 ): RestaurantDetailState {
     restaurant ?: return RestaurantDetailState.Gone
     val names = members.associate { it.id to it.name }
@@ -78,6 +83,7 @@ internal fun detailState(
         scores.filterKeys { it != me }.map { (id, score) -> MemberScore(names[id].orEmpty(), score) }.sortedBy { it.name.lowercase() }
     val peopleByVisit = people.groupBy({ it.visitId }, { it.name })
     val dishesByVisit = dishes.groupBy { it.dish.visitId }
+    val photosByVisit = photos.groupBy { it.visitId }
     val ui = visits.map { v ->
         VisitUi(
             visit = v.visit,
@@ -88,6 +94,7 @@ internal fun detailState(
             dishes = dishesByVisit[v.visit.id].orEmpty().map { d ->
                 DishUi(d.dish, me?.let { d.scores[it] }, others(d.scores), Score.average(d.scores.values))
             },
+            photos = photosByVisit[v.visit.id].orEmpty(),
         )
     }
     return RestaurantDetailState.Loaded(
@@ -105,16 +112,25 @@ class RestaurantDetailViewModel @Inject constructor(
     private val visits: VisitRepository,
     persons: PersonRepository,
     dishes: DishRepository,
+    private val photos: PhotoRepository,
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<RestaurantRoute>().id
 
+    private data class VisitParts(
+        val visits: List<VisitWithRatings>,
+        val people: List<VisitPersonName>,
+        val dishes: List<DishWithRatings>,
+        val photos: List<PhotoEntity>,
+    )
+
     private val visitParts = combine(
         visits.observeForRestaurant(id),
         persons.observeForRestaurant(id),
         dishes.observeForRestaurant(id),
-        ::Triple,
+        photos.observeForRestaurant(id),
+        ::VisitParts,
     )
 
     val state: StateFlow<RestaurantDetailState> = combine(
@@ -122,8 +138,11 @@ class RestaurantDetailViewModel @Inject constructor(
         visitParts,
         memberDao.observeActive(),
         observeNotebookStatus(),
-    ) { restaurant, (visitList, people, dishList), members, status ->
-        detailState(restaurant, visitList, members, (status as? NotebookStatus.Configured)?.memberId, people, dishList)
+    ) { restaurant, parts, members, status ->
+        detailState(
+            restaurant, parts.visits, members, (status as? NotebookStatus.Configured)?.memberId,
+            parts.people, parts.dishes, parts.photos,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
 
     fun delete(onDone: () -> Unit) {
@@ -135,6 +154,15 @@ class RestaurantDetailViewModel @Inject constructor(
 
     fun rate(visitId: String, score: Int?) {
         viewModelScope.launch { visits.rate(visitId, score) }
+    }
+
+    /** @param onDone reçoit faux si l'image n'a pas pu être lue. */
+    fun addPhoto(visitId: String, uri: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch { onDone(photos.add(visitId, uri)) }
+    }
+
+    fun deletePhoto(photoId: String) {
+        viewModelScope.launch { photos.delete(photoId) }
     }
 
     fun deleteVisit(visitId: String) {

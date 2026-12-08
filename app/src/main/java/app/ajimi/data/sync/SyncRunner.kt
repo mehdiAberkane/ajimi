@@ -7,6 +7,10 @@ import androidx.core.net.toUri
 import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.journal.RoomJournalPersistence
 import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.data.local.PhotoUploadEntity
+import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.photo.PhotoIndex
+import app.ajimi.data.photo.PhotoSync
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.meta.MetaKey
@@ -43,6 +47,7 @@ class SyncRunner @Inject constructor(
     private val meta: AppMetaRepository,
     private val session: NotebookSession,
     private val observeStatus: ObserveNotebookStatus,
+    private val photoFiles: LocalPhotoFiles,
 ) {
     private val mutex = Mutex()
     private val mutableStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
@@ -75,6 +80,8 @@ class SyncRunner @Inject constructor(
             val backend = FolderSyncBackend(SafFileStore(context, folder.toUri()), notebook.notebookId)
             val parts = session.parts()
             val report = SyncEngine(backend, parts.applier, parts.clock, RoomOutbox(), MetaCursors()).run()
+            // Les photos après le journal : on sait alors lesquelles l'autre membre a ajoutées.
+            PhotoSync(backend, photoFiles, RoomPhotoIndex()).run()
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())
             mutableStatus.value = SyncStatus.Done(report)
             true
@@ -98,6 +105,12 @@ class SyncRunner @Inject constructor(
         }
 
         override suspend fun markPushed(ids: List<String>) = db.journalDao().markPushed(ids)
+    }
+
+    private inner class RoomPhotoIndex : PhotoIndex {
+        override suspend fun referenced() = db.photoDao().referencedHashes()
+        override suspend fun uploaded() = db.photoDao().uploaded().toSet()
+        override suspend fun markUploaded(sha256: String) = db.photoDao().markUploaded(PhotoUploadEntity(sha256))
     }
 
     private inner class MetaCursors : SyncCursorStore {

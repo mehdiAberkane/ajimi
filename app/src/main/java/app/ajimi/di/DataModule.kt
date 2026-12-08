@@ -8,6 +8,8 @@ import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.DishDao
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.PersonDao
+import app.ajimi.data.local.PhotoDao
+import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.local.VisitDao
 import app.ajimi.data.sync.SyncTrigger
@@ -48,6 +50,13 @@ object DatabaseModule {
 
     @Provides
     fun dishDao(db: AjimiDatabase): DishDao = db.dishDao()
+
+    @Provides
+    fun photoDao(db: AjimiDatabase): PhotoDao = db.photoDao()
+
+    @Provides
+    @Singleton
+    fun localPhotoFiles(@ApplicationContext context: Context): LocalPhotoFiles = LocalPhotoFiles.of(context)
 }
 
 @Module
