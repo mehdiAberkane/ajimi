@@ -1,0 +1,87 @@
+# Sécurité et vie privée (V1)
+
+Revue faite pour AJI-13, sur l'ensemble de la V1 (AJI-1 à AJI-12). À relire à chaque nouvelle
+fonctionnalité qui touche aux permissions, au réseau, aux fichiers ou à la synchro.
+
+## Permissions
+
+| Permission | Pourquoi | Quand |
+|---|---|---|
+| `INTERNET` | Mises à jour depuis GitHub (AJI-26), recherche d'adresse Nominatim (AJI-11) | Sur action de l'utilisateur seulement |
+| `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) | Demandée au premier appui, jamais au lancement ; jamais la position précise |
+| `REQUEST_INSTALL_PACKAGES` | Installer une mise à jour téléchargée et vérifiée | Android la fait accorder dans ses réglages, une fois |
+| `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` | Ajoutées par WorkManager pour la synchro en arrière-plan | Permissions « normales », sans demande à l'utilisateur |
+
+Retirées ou évitées :
+- `FOREGROUND_SERVICE` (ajoutée par WorkManager, inutilisée) : retirée du manifeste fusionné.
+- Pas de permission de stockage : photos via le sélecteur de photos d'Android ; appareil photo via un fichier temporaire partagé par `FileProvider`, sans permission `CAMERA`.
+- Pas d'accès aux contacts : le carnet de personnes ne contient que des prénoms saisis à la main.
+
+Composants exposés : `MainActivity` (lanceur, lien `ajimi://join`, partage de texte), et ceux de
+WorkManager et ProfileInstaller, protégés par des permissions système (`BIND_JOB_SERVICE`, `DUMP`).
+Le `FileProvider` et le récepteur d'installation ne sont pas exportés. HTTP en clair interdit
+(`usesCleartextTraffic="false"`).
+
+## Ce qui sort du téléphone
+
+Rien d'autre que :
+1. **Le dossier de synchro** choisi par l'utilisateur (SAF : Ajimi n'a accès qu'à ce dossier).
+   On y écrit le journal des changements du carnet et les photos.
+2. **La recherche d'adresse** : le texte cherché seulement, envoyé à Nominatim en HTTPS, avec le
+   User-Agent générique `Ajimi-Android`, sans position, identifiant ni e-mail ; au plus une
+   requête par seconde, sur appui d'un bouton. Pas de géocodage inverse : la position de
+   « Je suis ici » reste sur le téléphone.
+3. **La vérification des mises à jour** : lecture de `latest.json` et de l'APK sur GitHub, en HTTPS.
+
+Un lien partagé (AJI-10) est lu hors ligne : la page n'est ouverte que si l'utilisateur touche
+« Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.
+
+Aucun journal (`Log`), aucun outil d'analyse, aucune publicité.
+
+## Sauvegarde Android
+
+`allowBackup="false"`, `fullBackupContent="false"` et des règles d'extraction qui excluent tout,
+pour la sauvegarde Google comme pour le transfert d'appareil. Décision : le carnet ne part pas
+dans un nuage que l'utilisateur n'a pas choisi. L'autre membre en garde une copie complète ;
+l'export JSON/CSV (AJI-19) donnera une sauvegarde explicite.
+
+## Photos
+
+La photo choisie est décodée puis réencodée en WebP (plus grand côté à 1600 px) : la copie gardée
+et synchronisée ne contient aucune métadonnée EXIF, dont la position GPS. L'original n'est pas
+touché. Le fichier est nommé par son SHA-256, vérifié à l'écriture, à l'envoi et à la réception.
+Une photo reçue de dimensions aberrantes (plus de 6 400 px de côté) n'est pas décodée.
+
+## Ce qu'on lit dans le dossier de synchro
+
+Le dossier peut être modifié de l'extérieur (outil de synchro, autre appareil, logiciel malveillant
+ayant accès au dossier). Tout ce qui y est lu est donc validé :
+
+- **Fichiers** : noms filtrés (pas de `..`, caractères restreints) ; un lot fait au plus 4 Mo et
+  5 000 entrées ; une photo au plus 20 Mo et doit correspondre à son empreinte.
+- **Entrées du journal** :
+  - le corps fait au plus 64 Kio ;
+  - il faut le bon carnet, un id UUIDv7 et un id d'entité d'au plus 200 caractères ;
+  - l'horloge doit être signée par l'auteur ;
+  - une entrée d'une version plus récente de l'app (`schemaVersion`, type inconnu) est gardée de côté sans être appliquée.
+- **Champs** :
+  - seulement des valeurs simples ou des listes de valeurs simples ;
+  - au plus 50 champs, des noms de champ sûrs, 10 000 caractères par texte et 100 éléments par liste ;
+  - un état qui ne correspond pas au modèle est refusé en entier.
+- **Propriété** : un membre ne peut modifier que son propre nom et ses propres notes.
+- **Liens** : un lien reçu n'est ouvert que s'il est `http(s)` ou `geo:`.
+
+Ces règles sont dans `JournalApplier` (module `domain`), par lequel passent aussi les changements
+faits sur le téléphone ; elles sont couvertes par `JournalApplierTest`, `FolderSyncBackendTest` et
+`PhotoSyncTest`.
+
+## Risques restants
+
+- **Le journal est en clair dans le dossier partagé.** Noms, notes, commentaires et photos y sont
+  lisibles par quiconque accède au dossier : l'hébergeur s'il s'agit d'un nuage (Nextcloud, Drive…),
+  ou un autre appareil synchronisé. À préférer : Syncthing entre les deux téléphones, ou un dossier
+  chiffré. Le serveur auto-hébergé (AJI-20, option B) devra chiffrer et authentifier.
+- **Qui peut écrire dans le dossier peut se faire passer pour un membre** : rien n'est signé
+  cryptographiquement en V1. Les validations ci-dessus limitent les dégâts (tailles, forme,
+  chacun ses notes) mais ne remplacent pas une authentification, prévue avec l'option B.
+- **Décodage d'images reçues** : confié au décodeur d'Android, avec bornes de taille et de dimensions.

@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
+private const val MAX_DECODE_SIDE = 4 * PhotoSize.MAX_SIDE
+
 /** Charge une photo du carnet, sous-échantillonnée pour [targetPx] ; `null` si elle n'est pas (encore) là. */
 @Composable
 fun rememberPhoto(sha256: String, targetPx: Int): ImageBitmap? {
@@ -51,7 +53,9 @@ private fun loadPhoto(context: Context, sha256: String, targetPx: Int): Bitmap? 
     val path = files.file(sha256).path
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    // Une photo reçue par la synchro peut avoir été déposée par n'importe qui dans le dossier :
+    // on refuse les dimensions qui n'ont rien à voir avec nos copies de 1600 px.
+    if (bounds.outWidth !in 1..MAX_DECODE_SIDE || bounds.outHeight !in 1..MAX_DECODE_SIDE) return null
     val options = BitmapFactory.Options().apply { inSampleSize = PhotoSize.sampleSize(bounds.outWidth, bounds.outHeight, targetPx) }
     return BitmapFactory.decodeFile(path, options)
 }
