@@ -143,6 +143,16 @@
     <string name="restaurant_link_open">Ouvrir le lien</string>
     <string name="restaurant_link_no_app">Aucune appli pour ouvrir ce lien.</string>
     <string name="restaurant_position_known">Position connue : elle servira pour la carte.</string>
+    <string name="address_search">Chercher l\'adresse</string>
+    <string name="address_search_hint">Nom, adresse, ville</string>
+    <string name="address_search_go">Chercher</string>
+    <string name="address_search_failed">Recherche impossible pour l\'instant. Réessaie plus tard.</string>
+    <string name="address_search_none">Aucun résultat.</string>
+    <string name="address_search_attribution">Recherche Nominatim · © les contributeurs d\'OpenStreetMap. Seul le texte cherché est envoyé.</string>
+    <string name="location_here">Je suis ici</string>
+    <string name="location_locating">Localisation approximative…</string>
+    <string name="location_found">Position approximative enregistrée sur la fiche.</string>
+    <string name="location_unavailable">Position indisponible (localisation coupée ou refusée).</string>
     <plurals name="visit_count">
         <item quantity="one">%1$d visite</item>
         <item quantity="many">%1$d visites</item>

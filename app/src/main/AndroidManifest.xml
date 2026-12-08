@@ -6,6 +6,10 @@
 
     <!-- AJI-26 : « Vérifier les mises à jour » (GitHub, à la demande) et installation de l'APK vérifié. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- AJI-11 : « Je suis ici », position approximative demandée au moment du clic. Jamais la position précise. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
