@@ -3,9 +3,11 @@ package app.ajimi.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -25,16 +27,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import app.ajimi.R
 import app.ajimi.ui.navigation.SettingsRoute
 import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TriedRoute
+import app.ajimi.ui.navigation.RestaurantEditRoute
+import app.ajimi.ui.navigation.RestaurantRoute
+import app.ajimi.ui.restaurant.RestaurantDetailScreen
+import app.ajimi.ui.restaurant.RestaurantEditScreen
+import app.ajimi.ui.restaurant.RestaurantListScreen
 import app.ajimi.ui.screens.SettingsScreen
 import app.ajimi.ui.screens.TonightScreen
-import app.ajimi.ui.screens.ToTryScreen
-import app.ajimi.ui.screens.TriedScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,21 +49,26 @@ fun AjimiAppRoot() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val currentTab = TopLevelTab.entries.firstOrNull { destination.isOn(it) }
-    val onSettings = destination?.hierarchy?.any { it.hasRoute(SettingsRoute::class) } == true
+    val title = when {
+        destination.has(SettingsRoute::class) -> R.string.settings
+        destination.has(RestaurantRoute::class) -> R.string.restaurant_title
+        destination.has(RestaurantEditRoute::class) -> R.string.restaurant_edit_title
+        else -> R.string.app_name
+    }
 
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(if (onSettings) R.string.settings else R.string.app_name)) },
+                title = { Text(stringResource(title)) },
                 navigationIcon = {
-                    if (onSettings) {
+                    if (currentTab == null) {
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     }
                 },
                 actions = {
-                    if (!onSettings) {
+                    if (currentTab != null) {
                         IconButton(onClick = { navController.navigate(SettingsRoute) { launchSingleTop = true } }) {
                             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
                         }
@@ -79,19 +90,46 @@ fun AjimiAppRoot() {
                 }
             }
         },
+        floatingActionButton = {
+            if (currentTab == TopLevelTab.TO_TRY || currentTab == TopLevelTab.TRIED) {
+                FloatingActionButton(onClick = { navController.navigate(RestaurantEditRoute()) }) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.restaurant_add))
+                }
+            }
+        },
     ) { padding ->
         NavHost(
             navController = navController,
             startDestination = ToTryRoute,
             modifier = Modifier.padding(padding),
         ) {
-            composable<ToTryRoute> { ToTryScreen() }
-            composable<TriedRoute> { TriedScreen() }
+            val open = { id: String -> navController.navigate(RestaurantRoute(id)) }
+            composable<ToTryRoute> { RestaurantListScreen(tried = false, onOpen = open) }
+            composable<TriedRoute> { RestaurantListScreen(tried = true, onOpen = open) }
             composable<TonightRoute> { TonightScreen() }
             composable<SettingsRoute> { SettingsScreen() }
+            composable<RestaurantRoute> {
+                RestaurantDetailScreen(
+                    onEdit = { id -> navController.navigate(RestaurantEditRoute(id)) },
+                    onGone = { navController.popBackStack() },
+                )
+            }
+            composable<RestaurantEditRoute> { entry ->
+                val editing = entry.toRoute<RestaurantEditRoute>().id != null
+                RestaurantEditScreen(
+                    onSaved = { id ->
+                        // Après une création, on arrive sur la fiche ; après une modification, on y revient.
+                        navController.popBackStack()
+                        if (!editing) navController.navigate(RestaurantRoute(id))
+                    },
+                )
+            }
         }
     }
 }
+
+private fun NavDestination?.has(route: kotlin.reflect.KClass<*>): Boolean =
+    this?.hierarchy?.any { it.hasRoute(route) } == true
 
 private fun NavDestination?.isOn(tab: TopLevelTab): Boolean =
     this?.hierarchy?.any { it.hasRoute(tab.route::class) } == true

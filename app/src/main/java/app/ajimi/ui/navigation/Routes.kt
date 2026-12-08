@@ -21,6 +21,14 @@ data object TonightRoute
 @Serializable
 data object SettingsRoute
 
+/** La fiche d'un resto. */
+@Serializable
+data class RestaurantRoute(val id: String)
+
+/** Création (id nul) ou modification d'un resto. */
+@Serializable
+data class RestaurantEditRoute(val id: String? = null)
+
 /** Les onglets de la barre du bas, dans leur ordre d'affichage. */
 enum class TopLevelTab(
     val route: Any,

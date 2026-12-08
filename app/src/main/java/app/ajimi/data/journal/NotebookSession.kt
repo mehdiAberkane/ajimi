@@ -1,6 +1,7 @@
 package app.ajimi.data.journal
 
 import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.data.sync.SyncTrigger
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.HlcClock
@@ -28,6 +29,7 @@ class NotebookSession @Inject constructor(
     private val db: AjimiDatabase,
     private val persistence: RoomJournalPersistence,
     private val observeStatus: ObserveNotebookStatus,
+    private val syncTrigger: SyncTrigger,
 ) {
     private val mutex = Mutex()
     private var cached: Pair<NotebookStatus.Configured, Parts>? = null
@@ -50,12 +52,32 @@ class NotebookSession @Inject constructor(
         ?: error("Carnet pas encore configuré")
 
     /** Crée ou remplace toute l'entité (tous ses champs). */
-    suspend fun <T> put(type: EntityType, id: String, entity: T, serializer: KSerializer<T>): JournalEntry {
-        val fields = RoomJournalPersistence.JSON.encodeToJsonElement(serializer, entity).jsonObject - JournalEntry.FIELD_ID
-        return parts().writer.write(type, id, JsonObject(fields))
+    suspend fun <T> put(type: EntityType, id: String, entity: T, serializer: KSerializer<T>): JournalEntry =
+        write(type, id, changedFields(null, entity, serializer))
+
+    /**
+     * Écrit seulement les champs qui diffèrent de [before] : une modification faite en même temps
+     * sur l'autre téléphone, sur un autre champ, n'est pas écrasée.
+     * @return `null` si rien n'a changé.
+     */
+    suspend fun <T> save(type: EntityType, id: String, before: T?, after: T, serializer: KSerializer<T>): JournalEntry? {
+        val fields = changedFields(before, after, serializer)
+        return if (fields.isEmpty()) null else write(type, id, fields)
     }
 
     /** Change seulement les champs donnés. */
     suspend fun patch(type: EntityType, id: String, fields: Map<String, JsonElement>): JournalEntry =
-        parts().writer.write(type, id, JsonObject(fields))
+        write(type, id, fields)
+
+    private suspend fun write(type: EntityType, id: String, fields: Map<String, JsonElement>): JournalEntry =
+        parts().writer.write(type, id, JsonObject(fields)).also { syncTrigger.requestSoon() }
+
+    companion object {
+        /** Les champs de [after] (sans l'id) dont la valeur JSON diffère de celle de [before]. */
+        fun <T> changedFields(before: T?, after: T, serializer: KSerializer<T>): Map<String, JsonElement> {
+            fun encode(value: T) = RoomJournalPersistence.JSON.encodeToJsonElement(serializer, value).jsonObject
+            val old = before?.let(::encode).orEmpty()
+            return encode(after).filter { (key, value) -> key != JournalEntry.FIELD_ID && old[key] != value }
+        }
+    }
 }

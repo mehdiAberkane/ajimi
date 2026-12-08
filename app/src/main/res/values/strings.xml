@@ -7,7 +7,7 @@
     <string name="tab_tonight">Ce soir ?</string>
 
     <string name="to_try_empty_title">Aucun resto à tester</string>
-    <string name="to_try_empty_body">Les adresses repérées arriveront ici.</string>
+    <string name="to_try_empty_body">Touche + pour noter un resto repéré.</string>
     <string name="tried_empty_title">Aucun resto testé</string>
     <string name="tried_empty_body">Un resto passe ici dès sa première visite.</string>
     <string name="tonight_empty_title">Où on mange ce soir ?</string>
@@ -66,5 +66,30 @@
         <item quantity="one">%1$d changement reçu a été ignoré car illisible.</item>
         <item quantity="many">%1$d changements reçus ont été ignorés car illisibles.</item>
         <item quantity="other">%1$d changements reçus ont été ignorés car illisibles.</item>
+    </plurals>
+
+    <string name="restaurant_title">Fiche resto</string>
+    <string name="restaurant_edit_title">Resto</string>
+    <string name="restaurant_add">Ajouter un resto</string>
+    <string name="restaurant_name">Nom</string>
+    <string name="restaurant_name_required">Le nom est obligatoire.</string>
+    <string name="restaurant_address">Adresse</string>
+    <string name="restaurant_district">Quartier</string>
+    <string name="restaurant_cuisine">Type de cuisine</string>
+    <string name="restaurant_price">Gamme de prix</string>
+    <string name="restaurant_tags">Tags</string>
+    <string name="restaurant_tags_help">Séparés par des virgules : terrasse, végé, brunch…</string>
+    <string name="restaurant_recommended_by">Recommandé par</string>
+    <string name="restaurant_note">Note libre</string>
+    <string name="restaurant_too_long">Un des champs est trop long.</string>
+    <string name="restaurant_delete_title">Supprimer ce resto ?</string>
+    <string name="restaurant_delete_body">Il disparaîtra aussi du téléphone de l\'autre membre.</string>
+    <string name="edit">Modifier</string>
+    <string name="delete">Supprimer</string>
+    <string name="average_out_of_ten">%1$s/10</string>
+    <plurals name="visit_count">
+        <item quantity="one">%1$d visite</item>
+        <item quantity="many">%1$d visites</item>
+        <item quantity="other">%1$d visites</item>
     </plurals>
 </resources>
