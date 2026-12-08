@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ajimi.data.sync.SyncWorker
 import app.ajimi.ui.AjimiAppRoot
 import app.ajimi.ui.RootState
 import app.ajimi.ui.RootViewModel
@@ -36,6 +37,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Synchro au lancement et à chaque retour au premier plan. */
+    override fun onStart() {
+        super.onStart()
+        SyncWorker.schedule(this)
     }
 
     override fun onNewIntent(intent: Intent) {
