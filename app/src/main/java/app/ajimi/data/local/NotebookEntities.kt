@@ -1,5 +1,6 @@
 package app.ajimi.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -35,6 +36,8 @@ data class RestaurantEntity(
     val sourceUrl: String = "",
     val latitude: Double? = null,
     val longitude: Double? = null,
+    /** Horaires au format OpenStreetMap `opening_hours`, ou un texte libre si on ne sait pas le lire. */
+    @ColumnInfo(defaultValue = "") val openingHours: String = "",
     val createdAt: Long = 0,
     val deletedAt: Long? = null,
 )

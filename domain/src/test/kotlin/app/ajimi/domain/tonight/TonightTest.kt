@@ -38,4 +38,19 @@ class TonightTest {
         assertEquals("lu", Tonight.pick(listOf(lu), previous = "lu")?.id)
         assertNull(Tonight.pick(emptyList()))
     }
+
+    @Test
+    fun `open now keeps open places and those with unknown hours`() {
+        val monday1pm = java.time.LocalDateTime.of(2026, 12, 7, 13, 0)
+        val lunch = app.ajimi.domain.hours.OpeningHours.parse("Mo-Fr 12:00-14:00")
+        val dinner = app.ajimi.domain.hours.OpeningHours.parse("Mo-Fr 19:00-22:00")
+        val all = listOf(
+            Candidate("1", "Midi", "", "", null, 0, null, hours = lunch),
+            Candidate("2", "Soir", "", "", null, 0, null, hours = dinner),
+            Candidate("3", "Inconnu", "", "", null, 0, null),
+        )
+        val open = Tonight.filter(all, TonightFilter(openNow = true), monday1pm).map { it.id }
+        kotlin.test.assertEquals(listOf("1", "3"), open)
+        kotlin.test.assertEquals(3, Tonight.filter(all, TonightFilter(), monday1pm).size)
+    }
 }

@@ -1,5 +1,6 @@
 package app.ajimi.domain.geo
 
+import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.RestaurantForm
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -15,6 +16,8 @@ data class Place(
     val longitude: Double,
     /** Le libellé complet, pour choisir parmi les résultats. */
     val label: String,
+    /** Les horaires saisis dans OpenStreetMap (`opening_hours`), s'il y en a. */
+    val openingHours: String = "",
 )
 
 /**
@@ -38,7 +41,7 @@ object Nominatim {
         val q = RestaurantForm.line(query)
         if (q.isEmpty() || q.length > QUERY_MAX) return null
         val encoded = URLEncoder.encode(q, StandardCharsets.UTF_8)
-        return "$BASE?format=jsonv2&addressdetails=1&limit=${limit.coerceIn(1, 10)}&accept-language=fr&q=$encoded"
+        return "$BASE?format=jsonv2&addressdetails=1&extratags=1&limit=${limit.coerceIn(1, 10)}&accept-language=fr&q=$encoded"
     }
 
     @Serializable
@@ -48,6 +51,7 @@ object Nominatim {
         val name: String = "",
         @kotlinx.serialization.SerialName("display_name") val displayName: String = "",
         val address: Map<String, String> = emptyMap(),
+        val extratags: Map<String, String?>? = null,
     )
 
     /** @throws kotlinx.serialization.SerializationException si la réponse n'est pas celle attendue. */
@@ -66,6 +70,7 @@ object Nominatim {
             latitude = lat,
             longitude = lon,
             label = clean(r.displayName, 300),
+            openingHours = clean(r.extratags?.get("opening_hours").orEmpty(), OpeningHours.MAX_LENGTH),
         )
     }
 

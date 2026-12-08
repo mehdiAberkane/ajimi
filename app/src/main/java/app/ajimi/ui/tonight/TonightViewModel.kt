@@ -11,6 +11,7 @@ import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
+import app.ajimi.domain.hours.OpeningHours
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,7 +36,10 @@ internal fun candidates(lists: RestaurantLists, links: List<RestaurantPerson>): 
     val people = links.groupBy({ it.restaurantId }, { it.personId })
     return (lists.toTry + lists.tried).map { s ->
         val r = s.restaurant
-        Candidate(r.id, r.name, r.district, r.cuisine, r.priceLevel, s.visitCount, s.averageScore, people[r.id].orEmpty().toSet())
+        Candidate(
+            r.id, r.name, r.district, r.cuisine, r.priceLevel, s.visitCount, s.averageScore, people[r.id].orEmpty().toSet(),
+            hours = OpeningHours.parse(r.openingHours),
+        )
     }
 }
 
@@ -72,6 +76,7 @@ class TonightViewModel @Inject constructor(
     fun maxPrice(value: Int?) = change { it.copy(maxPrice = value) }
     fun status(value: Status) = change { it.copy(status = value) }
     fun withPerson(id: String?) = change { it.copy(withPerson = id) }
+    fun toggleOpenNow() = change { it.copy(openNow = !it.openNow) }
     fun reset() = change { TonightFilter() }
 
     /** « Au hasard » : un autre resto à chaque appui, tant qu'il y a le choix. */

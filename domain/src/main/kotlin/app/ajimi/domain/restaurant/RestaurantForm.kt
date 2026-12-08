@@ -1,5 +1,7 @@
 package app.ajimi.domain.restaurant
 
+import app.ajimi.domain.hours.OpeningHours
+
 /** Ce que l'utilisateur a saisi dans la fiche d'un resto, tel quel. */
 data class RestaurantDraft(
     val name: String = "",
@@ -14,6 +16,8 @@ data class RestaurantDraft(
     val sourceUrl: String = "",
     val latitude: Double? = null,
     val longitude: Double? = null,
+    /** Horaires, de préférence au format OpenStreetMap (« Mo-Fr 12:00-14:30 ») ; le français est accepté. */
+    val openingHours: String = "",
 )
 
 /** Une fiche nettoyée et bornée, prête à être écrite dans le journal. */
@@ -29,6 +33,7 @@ data class RestaurantFields(
     val sourceUrl: String = "",
     val latitude: Double? = null,
     val longitude: Double? = null,
+    val openingHours: String = "",
 )
 
 enum class RestaurantError { NAME_REQUIRED, TOO_LONG, INVALID_PRICE, INVALID_LINK }
@@ -55,7 +60,11 @@ object RestaurantForm {
         val cuisine = line(draft.cuisine)
         val recommendedBy = line(draft.recommendedBy)
         val note = text(draft.note)
+        // Des horaires lisibles sont réécrits au format OSM ; les autres sont gardés tels quels, sans « ouvert maintenant ».
+        val hoursText = line(draft.openingHours)
+        val openingHours = OpeningHours.parse(hoursText)?.toOsm() ?: hoursText
         if (name.length > NAME_MAX || address.length > ADDRESS_MAX || note.length > NOTE_MAX ||
+            hoursText.length > OpeningHours.MAX_LENGTH ||
             listOf(district, cuisine, recommendedBy).any { it.length > SHORT_MAX }
         ) {
             errors += RestaurantError.TOO_LONG
@@ -76,6 +85,7 @@ object RestaurantForm {
             RestaurantFields(
                 name, address, district, cuisine, draft.priceLevel, Tags.parse(draft.tags), recommendedBy, note,
                 sourceUrl = url, latitude = position?.first, longitude = position?.second,
+                openingHours = openingHours,
             ),
         )
     }

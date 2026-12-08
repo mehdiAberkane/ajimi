@@ -103,6 +103,11 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
                     },
                 )
             }
+            FilterChip(
+                selected = f.openNow,
+                onClick = viewModel::toggleOpenNow,
+                label = { Text(stringResource(R.string.tonight_open_now)) },
+            )
         }
 
         Label(R.string.tonight_budget)
