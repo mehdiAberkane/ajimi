@@ -1,0 +1,52 @@
+package app.ajimi.domain.journal
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class HlcTest {
+
+    @Test
+    fun `encoded form sorts like the clock`() {
+        val a = Hlc(1_000, 5, "a")
+        val b = Hlc(1_000, 12, "a")
+        val c = Hlc(2_000, 0, "a")
+        assertTrue(a < b && b < c)
+        assertTrue(a.encode() < b.encode() && b.encode() < c.encode())
+        assertEquals(a, Hlc.parse(a.encode()))
+    }
+
+    @Test
+    fun `malformed text is not a clock`() {
+        assertNull(Hlc.parse("12-3-a"))
+        assertNull(Hlc.parse("000000000001000-00001-a/b"))
+    }
+
+    @Test
+    fun `now keeps increasing even when the phone clock goes back`() {
+        var wall = 5_000L
+        val clock = HlcClock("a", { wall })
+        val first = clock.now()
+        wall = 4_000L
+        val second = clock.now()
+        val third = clock.now()
+        assertTrue(first < second && second < third)
+    }
+
+    @Test
+    fun `receiving a remote change moves the clock past it`() {
+        val clock = HlcClock("a", { 1_000L })
+        val remote = Hlc(9_000, 3, "b")
+        assertTrue(clock.receive(remote))
+        assertTrue(clock.now() > remote)
+    }
+
+    @Test
+    fun `a change from far in the future is refused`() {
+        val clock = HlcClock("a", { 1_000L }, maxDriftMillis = 10_000)
+        assertFalse(clock.receive(Hlc(1_000_000, 0, "b")))
+        assertTrue(clock.now().wallMillis == 1_000L)
+    }
+}

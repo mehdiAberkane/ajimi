@@ -1,0 +1,145 @@
+package app.ajimi.data.local
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+
+// Les entités du carnet. Chacune est aussi @Serializable : le journal les manipule en JSON,
+// avec les noms de propriétés comme noms de champs. Renommer une propriété change donc le format
+// du journal : il faut alors monter JournalEntry.SCHEMA_VERSION et prévoir la conversion.
+// Toutes les propriétés sauf l'id ont une valeur par défaut, pour qu'un état partiel reste lisible.
+// Les dates sont en millisecondes depuis l'époque Unix ; les jours en « epoch day ».
+
+@Serializable
+@Entity(tableName = "member")
+data class MemberEntity(
+    @PrimaryKey val id: String,
+    val name: String = "",
+    val deletedAt: Long? = null,
+)
+
+@Serializable
+@Entity(tableName = "restaurant", indices = [Index("deletedAt")])
+data class RestaurantEntity(
+    @PrimaryKey val id: String,
+    val name: String = "",
+    val address: String = "",
+    val district: String = "",
+    val cuisine: String = "",
+    /** 1 à 4 (€ à €€€€), ou inconnu. */
+    val priceLevel: Int? = null,
+    val tags: List<String> = emptyList(),
+    val recommendedBy: String = "",
+    val note: String = "",
+    val sourceUrl: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+)
+
+@Serializable
+@Entity(tableName = "visit", indices = [Index("restaurantId"), Index("deletedAt")])
+data class VisitEntity(
+    @PrimaryKey val id: String,
+    val restaurantId: String = "",
+    val dateEpochDay: Long = 0,
+    val pricePaidCents: Long? = null,
+    val comment: String = "",
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+)
+
+@Serializable
+@Entity(tableName = "dish", indices = [Index("visitId")])
+data class DishEntity(
+    @PrimaryKey val id: String,
+    val visitId: String = "",
+    val name: String = "",
+    val comment: String = "",
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+)
+
+/**
+ * La note d'un membre pour une visite ou un plat, de 1 à 10.
+ * Son id est déduit de (cible, membre) : un membre n'a qu'une note par cible, sur tous les téléphones.
+ */
+@Serializable
+@Entity(tableName = "rating", indices = [Index("targetId"), Index("memberId")])
+data class RatingEntity(
+    @PrimaryKey val id: String,
+    val targetType: String = "",
+    val targetId: String = "",
+    val memberId: String = "",
+    val score: Int = 0,
+    val deletedAt: Long? = null,
+) {
+    companion object {
+        const val TARGET_VISIT = "visit"
+        const val TARGET_DISH = "dish"
+        fun idFor(targetType: String, targetId: String, memberId: String) = "$targetType:$targetId:$memberId"
+    }
+}
+
+@Serializable
+@Entity(tableName = "person", indices = [Index("deletedAt")])
+data class PersonEntity(
+    @PrimaryKey val id: String,
+    val name: String = "",
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+)
+
+/** « Avec qui » : une personne présente à une visite. Id déduit de (visite, personne). */
+@Serializable
+@Entity(tableName = "visit_person", indices = [Index("visitId"), Index("personId")])
+data class VisitPersonEntity(
+    @PrimaryKey val id: String,
+    val visitId: String = "",
+    val personId: String = "",
+    val deletedAt: Long? = null,
+) {
+    companion object {
+        fun idFor(visitId: String, personId: String) = "$visitId:$personId"
+    }
+}
+
+@Serializable
+@Entity(tableName = "photo", indices = [Index("visitId"), Index("sha256")])
+data class PhotoEntity(
+    @PrimaryKey val id: String,
+    val visitId: String = "",
+    /** Empreinte du fichier WebP, qui sert aussi de nom au fichier sur le téléphone, le dossier et le serveur. */
+    val sha256: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+)
+
+/** Horloge du dernier changement retenu, champ par champ (dernière écriture gagnante). */
+@Entity(tableName = "field_clock", primaryKeys = ["entityType", "entityId", "field"])
+data class FieldClockEntity(
+    val entityType: String,
+    val entityId: String,
+    val field: String,
+    val hlc: String,
+)
+
+/** Le journal local : les changements faits ici (à envoyer) et ceux reçus de l'autre membre. */
+@Entity(tableName = "journal", indices = [Index("pushed"), Index("hlc")])
+data class JournalEntryEntity(
+    @PrimaryKey val id: String,
+    val notebookId: String,
+    val authorId: String,
+    val hlc: String,
+    val schemaVersion: Int,
+    val entityType: String,
+    val entityId: String,
+    /** Les champs changés, en JSON. */
+    val fields: String,
+    val pushed: Boolean,
+    val applied: Boolean,
+)

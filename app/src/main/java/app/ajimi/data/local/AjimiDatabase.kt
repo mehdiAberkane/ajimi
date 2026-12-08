@@ -1,7 +1,9 @@
 package app.ajimi.data.local
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 
 /**
  * Base locale : la source de vérité de l'app. La synchro ne fait que transporter le journal des changements.
@@ -10,12 +12,28 @@ import androidx.room.RoomDatabase
  * jamais par une destruction de la base.
  */
 @Database(
-    entities = [AppMetaEntity::class],
-    version = 1,
+    entities = [
+        AppMetaEntity::class,
+        MemberEntity::class,
+        RestaurantEntity::class,
+        VisitEntity::class,
+        DishEntity::class,
+        RatingEntity::class,
+        PersonEntity::class,
+        VisitPersonEntity::class,
+        PhotoEntity::class,
+        FieldClockEntity::class,
+        JournalEntryEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
+@TypeConverters(Converters::class)
 abstract class AjimiDatabase : RoomDatabase() {
     abstract fun appMetaDao(): AppMetaDao
+    abstract fun journalDao(): JournalDao
+    abstract fun entityDao(): EntityDao
 
     companion object {
         const val NAME = "ajimi.db"
