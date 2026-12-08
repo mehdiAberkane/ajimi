@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import app.ajimi.domain.notebook.MemberName
 import app.ajimi.ui.components.QrCode
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import app.ajimi.update.UpdateManifest
 
 @Composable
 fun SettingsScreen(
+    onPeople: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
@@ -67,6 +69,11 @@ fun SettingsScreen(
             }
         }
         HorizontalDivider(Modifier.padding(top = 8.dp))
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.people_explain)) },
+            modifier = Modifier.clickable(onClick = onPeople),
+        ) { Text(stringResource(R.string.people_title)) }
+        HorizontalDivider()
         SyncSection()
         HorizontalDivider(Modifier.padding(top = 8.dp))
         ListItem(supportingContent = { Text(state.versionName) }) {

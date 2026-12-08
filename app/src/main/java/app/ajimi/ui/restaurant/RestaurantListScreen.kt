@@ -1,6 +1,16 @@
 package app.ajimi.ui.restaurant
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import app.ajimi.data.local.PersonSummary
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,23 +38,64 @@ fun RestaurantListScreen(
     onOpen: (String) -> Unit,
     viewModel: RestaurantListViewModel = hiltViewModel(),
 ) {
-    val lists by viewModel.lists.collectAsStateWithLifecycle()
-    val items = lists?.let { if (tried) it.tried else it.toTry } ?: return
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val current = state ?: return
+    val items = if (tried) current.lists.tried else current.lists.toTry
+    val filtering = tried && current.withPerson != null
 
-    if (items.isEmpty()) {
-        if (tried) {
-            EmptyState(stringResource(R.string.tried_empty_title), stringResource(R.string.tried_empty_body))
-        } else {
-            EmptyState(stringResource(R.string.to_try_empty_title), stringResource(R.string.to_try_empty_body))
+    Column {
+        if (tried && current.people.isNotEmpty()) {
+            PersonFilter(current.people, current.withPerson, viewModel::filterWith)
         }
-        return
+        when {
+            items.isNotEmpty() -> RestaurantList(items, tried, onOpen)
+            filtering -> EmptyState(stringResource(R.string.filter_empty), "")
+            else -> EmptyLists(tried)
+        }
     }
+}
 
+@Composable
+private fun EmptyLists(tried: Boolean) {
+    if (tried) {
+        EmptyState(stringResource(R.string.tried_empty_title), stringResource(R.string.tried_empty_body))
+    } else {
+        EmptyState(stringResource(R.string.to_try_empty_title), stringResource(R.string.to_try_empty_body))
+    }
+}
+
+@Composable
+private fun RestaurantList(items: List<RestaurantSummary>, tried: Boolean, onOpen: (String) -> Unit) {
     // Place en bas pour que le bouton « + » ne cache pas le dernier resto.
     LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
         items(items, key = { it.restaurant.id }) { summary ->
             RestaurantRow(summary, tried, Modifier.clickable { onOpen(summary.restaurant.id) })
             HorizontalDivider()
+        }
+    }
+}
+
+/** Filtre « restos où on est allés avec X ». */
+@Composable
+private fun PersonFilter(people: List<PersonSummary>, selected: PersonSummary?, onSelect: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        FilterChip(
+            selected = selected != null,
+            onClick = { open = true },
+            label = { Text(selected?.let { stringResource(R.string.filter_with, it.name) } ?: stringResource(R.string.filter_anyone)) },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.filter_clear)) }, onClick = {
+                open = false
+                onSelect(null)
+            })
+            people.forEach { person ->
+                DropdownMenuItem(text = { Text(person.name) }, onClick = {
+                    open = false
+                    onSelect(person.id)
+                })
+            }
         }
     }
 }

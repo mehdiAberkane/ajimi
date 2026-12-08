@@ -146,6 +146,13 @@ private fun VisitCard(visit: VisitUi, onRate: (Int?) -> Unit, onEdit: () -> Unit
                     Text(stringResource(R.string.average_out_of_ten, Ranking.format(it)), color = MaterialTheme.colorScheme.primary)
                 }
             }
+            if (visit.people.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.visit_with, visit.people.joinToString(", ")),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (visit.visit.comment.isNotEmpty()) Text(visit.visit.comment)
 
             // « toi 9, Sarah 6 »

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.ajimi.data.PersonRepository
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.VisitWithRatings
@@ -11,6 +12,7 @@ import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
+import app.ajimi.data.local.VisitPersonName
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.domain.visit.Score
@@ -31,6 +33,8 @@ data class VisitUi(
     val myScore: Int?,
     val others: List<MemberScore>,
     val average: Double?,
+    /** « Avec qui ». */
+    val people: List<String> = emptyList(),
 )
 
 sealed interface RestaurantDetailState {
@@ -45,9 +49,11 @@ internal fun detailState(
     visits: List<VisitWithRatings>,
     members: List<MemberEntity>,
     me: String?,
+    people: List<VisitPersonName> = emptyList(),
 ): RestaurantDetailState {
     restaurant ?: return RestaurantDetailState.Gone
     val names = members.associate { it.id to it.name }
+    val peopleByVisit = people.groupBy({ it.visitId }, { it.name })
     val ui = visits.map { v ->
         VisitUi(
             visit = v.visit,
@@ -56,6 +62,7 @@ internal fun detailState(
             others = v.scores.filterKeys { it != me }.map { (id, score) -> MemberScore(names[id].orEmpty(), score) }
                 .sortedBy { it.name.lowercase() },
             average = v.average,
+            people = peopleByVisit[v.visit.id].orEmpty(),
         )
     }
     return RestaurantDetailState.Loaded(restaurant, ui, Score.average(visits.flatMap { it.scores.values }))
@@ -66,6 +73,7 @@ class RestaurantDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RestaurantRepository,
     private val visits: VisitRepository,
+    persons: PersonRepository,
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
 ) : ViewModel() {
@@ -76,8 +84,9 @@ class RestaurantDetailViewModel @Inject constructor(
         visits.observeForRestaurant(id),
         memberDao.observeActive(),
         observeNotebookStatus(),
-    ) { restaurant, visitList, members, status ->
-        detailState(restaurant, visitList, members, (status as? NotebookStatus.Configured)?.memberId)
+        persons.observeForRestaurant(id),
+    ) { restaurant, visitList, members, status, people ->
+        detailState(restaurant, visitList, members, (status as? NotebookStatus.Configured)?.memberId, people)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
 
     fun delete(onDone: () -> Unit) {

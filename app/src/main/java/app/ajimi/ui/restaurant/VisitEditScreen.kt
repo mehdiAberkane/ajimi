@@ -34,11 +34,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
+import app.ajimi.ui.components.PeoplePicker
 import app.ajimi.ui.components.ScoreRow
 
 @Composable
 fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val knownPeople by viewModel.knownPeople.collectAsStateWithLifecycle()
     if (!state.loaded) return
     var pickingDate by rememberSaveable { mutableStateOf(false) }
 
@@ -56,6 +58,15 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
         if (VisitError.FUTURE_DATE in state.errors) {
             Text(stringResource(R.string.visit_future), color = MaterialTheme.colorScheme.error)
         }
+
+        PeoplePicker(
+            selected = state.people,
+            query = state.peopleQuery,
+            known = knownPeople,
+            onQuery = viewModel::peopleQuery,
+            onAdd = viewModel::addPerson,
+            onRemove = viewModel::removePerson,
+        )
 
         OutlinedTextField(
             value = state.draft.price,

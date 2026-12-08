@@ -29,6 +29,13 @@ data class RestaurantRoute(val id: String)
 @Serializable
 data class RestaurantEditRoute(val id: String? = null)
 
+/** Le carnet de personnes (« avec qui »). */
+@Serializable
+data object PeopleRoute
+
+@Serializable
+data class PersonRoute(val id: String)
+
 /** Création (visitId nul) ou modification d'une visite d'un resto. */
 @Serializable
 data class VisitEditRoute(val restaurantId: String, val visitId: String? = null)
