@@ -35,6 +35,12 @@ interface JournalDao {
 
 data class FieldClockRow(val field: String, val hlc: String)
 
+@Dao
+interface MemberDao {
+    @Query("SELECT * FROM member WHERE deletedAt IS NULL ORDER BY name COLLATE NOCASE")
+    fun observeActive(): kotlinx.coroutines.flow.Flow<List<MemberEntity>>
+}
+
 /** Lecture et écriture brutes des entités, utilisées seulement par le journal. */
 @Dao
 interface EntityDao {
