@@ -41,9 +41,11 @@ import app.ajimi.ui.navigation.RestaurantEditRoute
 import app.ajimi.ui.navigation.DishEditRoute
 import app.ajimi.ui.navigation.PeopleRoute
 import app.ajimi.ui.navigation.TakeoutImportRoute
+import app.ajimi.ui.navigation.BackupRoute
 import app.ajimi.ui.navigation.StatsRoute
 import app.ajimi.ui.stats.StatsScreen
 import app.ajimi.ui.takeout.TakeoutImportScreen
+import app.ajimi.ui.backup.BackupScreen
 import app.ajimi.ui.navigation.PersonRoute
 import app.ajimi.ui.navigation.RestaurantRoute
 import app.ajimi.ui.navigation.VisitEditRoute
@@ -76,6 +78,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(PeopleRoute::class) -> R.string.people_title
         destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
         destination.has(StatsRoute::class) -> R.string.stats_title
+        destination.has(BackupRoute::class) -> R.string.backup_title
         destination.has(DishEditRoute::class) -> R.string.dish_title
         destination.has(PersonRoute::class) -> R.string.person_title
         else -> R.string.app_name
@@ -137,10 +140,12 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                     onPeople = { navController.navigate(PeopleRoute) },
                     onImport = { navController.navigate(TakeoutImportRoute) },
                     onStats = { navController.navigate(StatsRoute) },
+                    onBackup = { navController.navigate(BackupRoute) },
                 )
             }
             composable<StatsRoute> { StatsScreen(onOpen = open) }
             composable<TakeoutImportRoute> { TakeoutImportScreen() }
+            composable<BackupRoute> { BackupScreen() }
             composable<PeopleRoute> { PeopleScreen(onOpen = { id -> navController.navigate(PersonRoute(id)) }) }
             composable<PersonRoute> { PersonScreen(onOpenRestaurant = open, onGone = { navController.popBackStack() }) }
             composable<RestaurantRoute> {

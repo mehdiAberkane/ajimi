@@ -1,0 +1,58 @@
+package app.ajimi.domain.backup
+
+import app.ajimi.domain.journal.JournalEntry
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class BackupTest {
+
+    private val entry = JournalEntry(
+        id = "e1", notebookId = "n1", authorId = "m1", hlc = "000001:0000:m1", schemaVersion = 1,
+        entityType = "restaurant", entityId = "r1", fields = buildJsonObject { put("name", JsonPrimitive("Chez Lu")) },
+    )
+
+    @Test
+    fun `journal entries round-trip, one per line`() {
+        val line = Backup.encodeEntry(entry)
+        assertEquals(false, '\n' in line)
+        assertEquals(entry, Backup.decodeEntry(line))
+    }
+
+    @Test
+    fun `bad lines are refused`() {
+        assertNull(Backup.decodeEntry(""))
+        assertNull(Backup.decodeEntry("{pas du json"))
+        assertNull(Backup.decodeEntry("x".repeat(Backup.MAX_LINE_CHARS + 1)))
+    }
+
+    @Test
+    fun `the manifest is checked`() {
+        val manifest = BackupManifest(notebookId = "n1", createdAt = 1, entries = 2, photos = 0)
+        assertEquals(manifest, Backup.decodeManifest(Backup.encodeManifest(manifest)))
+        assertNull(Backup.decodeManifest("""{"format":"autre","version":1,"notebookId":"n1","createdAt":1,"entries":0,"photos":0}"""))
+        assertNull(Backup.decodeManifest("""{"format":"ajimi-backup","version":99,"notebookId":"n1","createdAt":1,"entries":0,"photos":0}"""))
+    }
+
+    @Test
+    fun `only well-named photos are accepted`() {
+        val hash = "a".repeat(64)
+        assertEquals(hash, Backup.photoHash("photos/$hash.webp"))
+        assertNull(Backup.photoHash("photos/../$hash.webp"))
+        assertNull(Backup.photoHash("photos/${"A".repeat(64)}.webp"))
+        assertNull(Backup.photoHash("$hash.webp"))
+    }
+
+    @Test
+    fun `CSV cells are quoted and formulas are neutralised`() {
+        assertEquals("Chez Lu", CsvWriter.cell("Chez Lu"))
+        assertEquals("\"a;b\"", CsvWriter.cell("a;b"))
+        assertEquals("\"dit \"\"top\"\"\"", CsvWriter.cell("dit \"top\""))
+        assertEquals("\"23,50\"", CsvWriter.cell("23,50"))
+        assertEquals("'=HYPERLINK(\"x\")".let { "\"" + it.replace("\"", "\"\"") + "\"" }, CsvWriter.cell("=HYPERLINK(\"x\")"))
+        assertEquals("'+33", CsvWriter.cell("+33"))
+        assertEquals("﻿Nom;Note\r\nA;8\r\n", CsvWriter.table(listOf("Nom", "Note"), listOf(listOf("A", "8"))))
+    }
+}

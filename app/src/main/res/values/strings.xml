@@ -129,6 +129,23 @@
     <string name="dishes_recommended_both">vous deux</string>
 
     <!-- Statistiques -->
+    <string name="backup_title">Sauvegarde</string>
+    <string name="backup_explain">Exporter le carnet dans un fichier, ou le restaurer.</string>
+    <string name="backup_export_title">Exporter</string>
+    <string name="backup_export_how">Un fichier .zip avec tout le carnet (fiches, visites, notes, photos), plus des tableaux CSV à ouvrir dans un tableur.</string>
+    <string name="backup_export">Exporter le carnet</string>
+    <string name="backup_not_encrypted">Le fichier n\'est pas chiffré : gardez-le en lieu sûr.</string>
+    <string name="backup_restore_title">Restaurer</string>
+    <string name="backup_restore_how">Rejoue une sauvegarde de ce carnet : ce qui manque revient, rien n\'est effacé ni dupliqué. Pour un autre carnet, rejoignez-le d\'abord avec son invitation.</string>
+    <string name="backup_restore">Choisir une sauvegarde</string>
+    <string name="backup_exporting">Export en cours…</string>
+    <string name="backup_exported">Sauvegarde enregistrée.\nRestos : %1$d · visites : %2$d · photos : %3$d · changements : %4$d.</string>
+    <string name="backup_restoring">Lecture de la sauvegarde… Changements lus : %1$d.</string>
+    <string name="backup_restored">Sauvegarde restaurée.\nChangements ajoutés : %1$d · déjà là : %2$d · refusés : %3$d · photos : %4$d.</string>
+    <string name="backup_bad_photos">Photos abîmées ignorées : %1$d.</string>
+    <string name="backup_not_a_backup">Ce fichier n\'est pas une sauvegarde Ajimi.</string>
+    <string name="backup_other_notebook">Cette sauvegarde est celle d\'un autre carnet. Rejoignez-le d\'abord avec son invitation, puis restaurez.</string>
+    <string name="backup_failed">La sauvegarde n\'a pas pu être écrite ou lue. Réessayez.</string>
     <string name="stats_title">Statistiques</string>
     <string name="stats_explain">Budget du mois, cuisines, top 10, vos écarts de notes.</string>
     <string name="stats_empty">Pas encore de visite : les statistiques arriveront avec les premières.</string>

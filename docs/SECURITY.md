@@ -48,7 +48,19 @@ Aucun journal (`Log`), aucun outil d'analyse, aucune publicité.
 `allowBackup="false"`, `fullBackupContent="false"` et des règles d'extraction qui excluent tout,
 pour la sauvegarde Google comme pour le transfert d'appareil. Décision : le carnet ne part pas
 dans un nuage que l'utilisateur n'a pas choisi. L'autre membre en garde une copie complète ;
-l'export JSON/CSV (AJI-19) donnera une sauvegarde explicite.
+l'export (AJI-19) donne une sauvegarde explicite.
+
+L'export (Réglages → Sauvegarde) écrit un .zip à l'endroit choisi par l'utilisateur, et nulle part
+ailleurs : manifeste, journal complet, photos et trois CSV lisibles. **Le fichier n'est pas
+chiffré** (l'écran le dit) : qui l'a lit tout le carnet. Les cellules CSV qui commencent par
+`=`, `+`, `-` ou `@` sont préfixées d'une apostrophe contre l'injection de formules dans un tableur.
+
+La restauration traite le fichier comme le dossier de synchro, c'est-à-dire comme non fiable :
+le manifeste doit venir en premier et désigner le carnet de ce téléphone (sinon rien n'est appliqué) ;
+chaque entrée du journal passe par le même applicateur que la synchro (forme, appartenance des notes,
+doublons) ; le journal est borné à 200 Mo et 128 Ko par ligne, l'archive à 100 000 entrées, chaque
+photo à 20 Mo et vérifiée par son empreinte ; les CSV et les noms inconnus sont ignorés.
+Une restauration n'efface rien : elle ne fait qu'ajouter les changements manquants.
 
 ## Photos
 

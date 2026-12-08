@@ -43,6 +43,7 @@ fun SettingsScreen(
     onPeople: () -> Unit,
     onImport: () -> Unit,
     onStats: () -> Unit,
+    onBackup: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
@@ -83,6 +84,10 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.takeout_explain)) },
             modifier = Modifier.clickable(onClick = onImport),
         ) { Text(stringResource(R.string.takeout_title)) }
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.backup_explain)) },
+            modifier = Modifier.clickable(onClick = onBackup),
+        ) { Text(stringResource(R.string.backup_title)) }
         HorizontalDivider()
         SyncSection()
         HorizontalDivider(Modifier.padding(top = 8.dp))

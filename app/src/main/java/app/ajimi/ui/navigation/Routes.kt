@@ -62,3 +62,7 @@ enum class TopLevelTab(
 /** Création (dishId nul) ou modification d'un plat d'une visite, avec ma note. */
 @Serializable
 data class DishEditRoute(val visitId: String, val dishId: String? = null)
+
+/** La sauvegarde du carnet : export et restauration. */
+@Serializable
+data object BackupRoute
