@@ -30,3 +30,5 @@ L'APK de debug est dans `app/build/outputs/apk/debug/`. Il s'installe à côté 
 
 Un tag `vX.Y.Z` publie une release GitHub (APK signé + `latest.json`) ; l'app se met à jour depuis
 Réglages → « Vérifier les mises à jour ». Mise en place de la clé et procédure : [docs/RELEASE.md](docs/RELEASE.md).
+
+Sécurité et vie privée : voir [docs/SECURITY.md](docs/SECURITY.md).

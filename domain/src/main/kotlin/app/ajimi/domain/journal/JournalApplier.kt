@@ -1,6 +1,8 @@
 package app.ajimi.domain.journal
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Le stockage dont le journal a besoin ; implémenté par Room dans l'app, en mémoire dans les tests. */
 interface JournalPersistence {
@@ -73,10 +75,44 @@ class JournalApplier(private val persistence: JournalPersistence, private val no
             entry.entityId.isNotBlank() && entry.entityId.length <= MAX_ID_LENGTH &&
             entry.schemaVersion >= 1 &&
             Hlc.parse(entry.hlc)?.node == entry.authorId &&
-            entry.fields.isNotEmpty()
+            entry.fields.isNotEmpty() &&
+            hasSaneFields(entry.fields) &&
+            respectsOwnership(entry)
+
+    /**
+     * Le dossier de synchro peut être modifié de l'extérieur : on ne garde que des champs de la forme
+     * attendue (valeurs simples ou listes de valeurs simples), bornés en nombre et en taille.
+     */
+    private fun hasSaneFields(fields: JsonObject): Boolean =
+        fields.size <= MAX_FIELDS && fields.all { (name, value) ->
+            name.length <= MAX_FIELD_NAME && fieldName.matches(name) && when (value) {
+                is JsonPrimitive -> isSane(value)
+                is JsonArray -> value.size <= MAX_LIST_SIZE && value.all { it is JsonPrimitive && isSane(it) }
+                else -> false
+            }
+        }
+
+    private fun isSane(value: JsonPrimitive) = value.content.length <= MAX_TEXT_LENGTH
+
+    /**
+     * Chacun ne modifie que ce qui est à lui : son nom de membre et ses propres notes.
+     * L'id d'une note se termine par l'id de son membre (voir RatingEntity.idFor).
+     */
+    private fun respectsOwnership(entry: JournalEntry): Boolean = when (EntityType.fromWire(entry.entityType)) {
+        EntityType.MEMBER -> entry.entityId == entry.authorId
+        EntityType.RATING -> entry.entityId.endsWith(":" + entry.authorId) &&
+            (entry.fields[FIELD_MEMBER_ID] as? JsonPrimitive)?.content.let { it == null || it == entry.authorId }
+        else -> true
+    }
 
     companion object {
         const val MAX_ID_LENGTH = 200
+        const val MAX_FIELDS = 50
+        const val MAX_FIELD_NAME = 64
+        const val MAX_TEXT_LENGTH = 10_000
+        const val MAX_LIST_SIZE = 100
+        private const val FIELD_MEMBER_ID = "memberId"
+        private val fieldName = Regex("^[A-Za-z][A-Za-z0-9_]*$")
     }
 }
 

@@ -109,4 +109,47 @@ class JournalApplierTest {
         }
         assertTrue(store.entries.isEmpty())
     }
+
+    /** Une entrée reçue de [author], comme si elle venait du dossier de synchro. */
+    private fun remote(author: String, type: EntityType, entityId: String, fields: JsonObject) = JournalEntry(
+        id = UuidV7.generate(),
+        notebookId = "nb",
+        authorId = author,
+        hlc = Hlc(1_000, 0, author).encode(),
+        schemaVersion = JournalEntry.SCHEMA_VERSION,
+        entityType = type.wire,
+        entityId = entityId,
+        fields = fields,
+    )
+
+    @Test
+    fun `fields of an unexpected shape or size are rejected`() = runTest {
+        val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
+        fun outcome(fields: JsonObject) = remote("member-b", EntityType.RESTAURANT, "r1", fields)
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(outcome(buildJsonObject { put("name", "x".repeat(10_001)) }), true))
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(outcome(buildJsonObject { put("name", buildJsonObject { put("a", 1) }) }), true))
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(outcome(buildJsonObject { put("../name", "x") }), true))
+        val tooManyTags = buildJsonObject { put("tags", kotlinx.serialization.json.JsonArray(List(101) { JsonPrimitive("t") })) }
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(outcome(tooManyTags), true))
+        val tags = buildJsonObject { put("tags", kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive("terrasse")))) }
+        assertEquals(ApplyOutcome.APPLIED, applier.apply(outcome(tags), true))
+    }
+
+    @Test
+    fun `a member cannot change the other member's name or scores`() = runTest {
+        val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
+        val renameOther = remote("member-b", EntityType.MEMBER, "member-a", buildJsonObject { put("name", "Pirate") })
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(renameOther, true))
+        val rateForOther = remote("member-b", EntityType.RATING, "visit:v1:member-a", buildJsonObject { put("score", 1) })
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(rateForOther, true))
+        val disguised = remote(
+            "member-b", EntityType.RATING, "visit:v1:member-b",
+            buildJsonObject { put("memberId", "member-a"); put("score", 1) },
+        )
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(disguised, true))
+
+        val own = remote("member-b", EntityType.RATING, "visit:v1:member-b", buildJsonObject { put("memberId", "member-b"); put("score", 9) })
+        assertEquals(ApplyOutcome.APPLIED, applier.apply(own, true))
+        assertEquals(ApplyOutcome.APPLIED, applier.apply(remote("member-b", EntityType.MEMBER, "member-b", buildJsonObject { put("name", "Sarah") }), true))
+    }
 }

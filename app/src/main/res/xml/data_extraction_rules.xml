@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Le carnet ne part ni dans la sauvegarde Google ni dans un transfert d'appareil :
-  il voyage par la synchro et l'export. Choix à confirmer dans la revue sécurité (AJI-13).
+  Décidé en revue sécurité (AJI-13) : rien ne part dans la sauvegarde Google ni dans un transfert
+  d'appareil. Le carnet (noms, notes, photos, identifiants du carnet et du membre) n'a pas à quitter
+  le téléphone en dehors du dossier de synchro choisi par l'utilisateur ; l'autre membre en garde
+  une copie complète, ce qui sert de sauvegarde. Voir docs/SECURITY.md.
 -->
 <data-extraction-rules>
     <cloud-backup>
