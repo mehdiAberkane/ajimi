@@ -35,8 +35,12 @@ import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.RestaurantEditRoute
+import app.ajimi.ui.navigation.PeopleRoute
+import app.ajimi.ui.navigation.PersonRoute
 import app.ajimi.ui.navigation.RestaurantRoute
 import app.ajimi.ui.navigation.VisitEditRoute
+import app.ajimi.ui.person.PeopleScreen
+import app.ajimi.ui.person.PersonScreen
 import app.ajimi.ui.restaurant.RestaurantDetailScreen
 import app.ajimi.ui.restaurant.RestaurantEditScreen
 import app.ajimi.ui.restaurant.RestaurantListScreen
@@ -56,6 +60,8 @@ fun AjimiAppRoot() {
         destination.has(RestaurantRoute::class) -> R.string.restaurant_title
         destination.has(RestaurantEditRoute::class) -> R.string.restaurant_edit_title
         destination.has(VisitEditRoute::class) -> R.string.visit_title
+        destination.has(PeopleRoute::class) -> R.string.people_title
+        destination.has(PersonRoute::class) -> R.string.person_title
         else -> R.string.app_name
     }
 
@@ -110,7 +116,9 @@ fun AjimiAppRoot() {
             composable<ToTryRoute> { RestaurantListScreen(tried = false, onOpen = open) }
             composable<TriedRoute> { RestaurantListScreen(tried = true, onOpen = open) }
             composable<TonightRoute> { TonightScreen() }
-            composable<SettingsRoute> { SettingsScreen() }
+            composable<SettingsRoute> { SettingsScreen(onPeople = { navController.navigate(PeopleRoute) }) }
+            composable<PeopleRoute> { PeopleScreen(onOpen = { id -> navController.navigate(PersonRoute(id)) }) }
+            composable<PersonRoute> { PersonScreen(onOpenRestaurant = open, onGone = { navController.popBackStack() }) }
             composable<RestaurantRoute> {
                 RestaurantDetailScreen(
                     onEdit = { id -> navController.navigate(RestaurantEditRoute(id)) },
