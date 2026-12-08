@@ -5,6 +5,7 @@ import androidx.room.Room
 import app.ajimi.data.RoomAppMetaRepository
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
+import app.ajimi.data.local.BackupDao
 import app.ajimi.data.local.DishDao
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.PersonDao
@@ -53,6 +54,9 @@ object DatabaseModule {
 
     @Provides
     fun photoDao(db: AjimiDatabase): PhotoDao = db.photoDao()
+
+    @Provides
+    fun backupDao(db: AjimiDatabase): BackupDao = db.backupDao()
 
     @Provides
     @Singleton

@@ -1,0 +1,134 @@
+package app.ajimi.data.backup
+
+import android.content.Context
+import android.net.Uri
+import app.ajimi.data.journal.NotebookSession
+import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.takeout.TakeoutFiles.Companion.readAtMost
+import app.ajimi.domain.backup.Backup
+import app.ajimi.domain.journal.ApplyOutcome
+import app.ajimi.domain.journal.Hlc
+import app.ajimi.domain.notebook.NotebookStatus
+import app.ajimi.domain.notebook.ObserveNotebookStatus
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.zip.ZipInputStream
+import javax.inject.Inject
+
+sealed interface BackupRestore {
+    data class Done(val applied: Int, val duplicates: Int, val rejected: Int, val photos: Int, val badPhotos: Int) : BackupRestore
+
+    /** Ce n'est pas une sauvegarde Ajimi lisible. */
+    data object NotABackup : BackupRestore
+
+    /** La sauvegarde est celle d'un autre carnet : il faut d'abord le rejoindre. */
+    data object OtherNotebook : BackupRestore
+}
+
+/**
+ * Restaure une sauvegarde dans le carnet de ce téléphone : rejoue son journal par le même chemin que la synchro
+ * (mêmes contrôles, doublons ignorés), puis remet les photos dont l'empreinte est juste.
+ * Les entrées restaurées sont renvoyées à la synchro, pour le cas où le dossier partagé les aurait perdues.
+ */
+class BackupImporter @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val session: NotebookSession,
+    private val photoFiles: LocalPhotoFiles,
+    private val observeStatus: ObserveNotebookStatus,
+) {
+    /** @param onProgress appelé avec le nombre d'entrées du journal traitées. */
+    suspend fun restore(source: Uri, onProgress: (Int) -> Unit): BackupRestore = withContext(Dispatchers.IO) {
+        val status = observeStatus().first() as? NotebookStatus.Configured ?: error("Carnet pas encore configuré")
+        val input = context.contentResolver.openInputStream(source) ?: return@withContext BackupRestore.NotABackup
+        session.quietly { ZipInputStream(input.buffered()).use { read(it, status.notebookId, onProgress) } }
+    }
+
+    private suspend fun read(zip: ZipInputStream, notebookId: String, onProgress: (Int) -> Unit): BackupRestore {
+        // Le manifeste vient en premier : on sait de quel carnet il s'agit avant d'appliquer quoi que ce soit.
+        val first = runCatching { zip.nextEntry }.getOrNull() ?: return BackupRestore.NotABackup
+        if (first.name != Backup.MANIFEST) return BackupRestore.NotABackup
+        val manifest = zip.readAtMost(Backup.MAX_MANIFEST_BYTES)?.toString(Charsets.UTF_8)?.let(Backup::decodeManifest)
+            ?: return BackupRestore.NotABackup
+        if (manifest.notebookId != notebookId) return BackupRestore.OtherNotebook
+
+        val parts = session.parts()
+        var applied = 0
+        var duplicates = 0
+        var rejected = 0
+        var photos = 0
+        var badPhotos = 0
+        var seen = 1
+        while (true) {
+            val entry = zip.nextEntry ?: break
+            if (++seen > Backup.MAX_ZIP_ENTRIES) break
+            if (entry.isDirectory) continue
+            when {
+                entry.name == Backup.JOURNAL -> lines(zip) { line ->
+                    val journalEntry = line?.let(Backup::decodeEntry)
+                    val outcome = if (journalEntry == null) {
+                        ApplyOutcome.REJECTED
+                    } else {
+                        Hlc.parse(journalEntry.hlc)?.let(parts.clock::receive)
+                        parts.applier.apply(journalEntry, fromRemote = false)
+                    }
+                    when (outcome) {
+                        ApplyOutcome.APPLIED, ApplyOutcome.DEFERRED -> applied++
+                        ApplyOutcome.DUPLICATE -> duplicates++
+                        ApplyOutcome.REJECTED -> rejected++
+                    }
+                    onProgress(applied + duplicates + rejected)
+                }
+                else -> {
+                    val sha = Backup.photoHash(entry.name) ?: continue
+                    val bytes = zip.readAtMost(Backup.MAX_PHOTO_BYTES)
+                    val ok = bytes != null && runCatching { photoFiles.write(sha, bytes) }.isSuccess
+                    if (ok) photos++ else badPhotos++
+                }
+            }
+        }
+        return BackupRestore.Done(applied, duplicates, rejected, photos, badPhotos)
+    }
+
+    /**
+     * Les lignes du journal, le tout borné à [Backup.MAX_JOURNAL_BYTES].
+     * Une ligne trop longue n'est pas gardée en mémoire : elle arrive comme `null`, et compte comme refusée.
+     */
+    private suspend fun lines(input: InputStream, onLine: suspend (String?) -> Unit) {
+        val bytes = ByteArrayOutputStream()
+        var tooLong = false
+        var total = 0L
+        val buffer = ByteArray(16 * 1024)
+        suspend fun flush() {
+            if (tooLong) onLine(null) else if (bytes.size() > 0) onLine(bytes.toString(Charsets.UTF_8.name()))
+            bytes.reset()
+            tooLong = false
+        }
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            total += n
+            if (total > Backup.MAX_JOURNAL_BYTES) break
+            for (i in 0 until n) {
+                val b = buffer[i]
+                when {
+                    b == NEWLINE -> flush()
+                    tooLong -> Unit
+                    bytes.size() >= MAX_LINE_BYTES -> { tooLong = true; bytes.reset() }
+                    else -> bytes.write(b.toInt())
+                }
+            }
+        }
+        flush()
+    }
+
+    private companion object {
+        const val NEWLINE = '\n'.code.toByte()
+
+        /** Un caractère fait au plus 4 octets en UTF-8 ; [Backup.decodeEntry] vérifie ensuite en caractères. */
+        const val MAX_LINE_BYTES = Backup.MAX_LINE_CHARS * 4
+    }
+}
