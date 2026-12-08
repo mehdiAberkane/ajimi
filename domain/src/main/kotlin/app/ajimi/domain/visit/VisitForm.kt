@@ -44,6 +44,14 @@ object Money {
     fun input(cents: Long?): String = cents?.let { format(it).removeSuffix(" €") }.orEmpty()
 }
 
+/** Le jour d'une visite (epoch day). */
+object VisitDate {
+    /** Date inconnue : une visite importée d'une liste « déjà visités », que l'on peut dater ensuite. */
+    const val UNKNOWN = 0L
+
+    fun isKnown(epochDay: Long) = epochDay != UNKNOWN
+}
+
 data class VisitDraft(
     val dateEpochDay: Long,
     val price: String = "",

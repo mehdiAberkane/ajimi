@@ -41,6 +41,7 @@ import app.ajimi.update.UpdateManifest
 @Composable
 fun SettingsScreen(
     onPeople: () -> Unit,
+    onImport: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
@@ -73,6 +74,10 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.people_explain)) },
             modifier = Modifier.clickable(onClick = onPeople),
         ) { Text(stringResource(R.string.people_title)) }
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.takeout_explain)) },
+            modifier = Modifier.clickable(onClick = onImport),
+        ) { Text(stringResource(R.string.takeout_title)) }
         HorizontalDivider()
         SyncSection()
         HorizontalDivider(Modifier.padding(top = 8.dp))

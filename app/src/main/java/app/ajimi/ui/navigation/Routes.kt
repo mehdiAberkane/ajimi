@@ -36,6 +36,10 @@ data object PeopleRoute
 @Serializable
 data class PersonRoute(val id: String)
 
+/** L'import des listes enregistrées de Google Maps (export Takeout). */
+@Serializable
+data object TakeoutImportRoute
+
 /** Création (visitId nul) ou modification d'une visite d'un resto. */
 @Serializable
 data class VisitEditRoute(val restaurantId: String, val visitId: String? = null)

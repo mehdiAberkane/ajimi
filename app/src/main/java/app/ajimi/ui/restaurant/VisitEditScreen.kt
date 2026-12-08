@@ -33,6 +33,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.visit.VisitError
+import app.ajimi.domain.visit.VisitDate
 import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.components.PeoplePicker
 import app.ajimi.ui.components.ScoreRow
@@ -53,7 +54,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
     ) {
         Text(stringResource(R.string.visit_date), style = MaterialTheme.typography.labelLarge)
         OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(formatDay(state.draft.dateEpochDay))
+            Text(visitDay(state.draft.dateEpochDay))
         }
         if (VisitError.FUTURE_DATE in state.errors) {
             Text(stringResource(R.string.visit_future), color = MaterialTheme.colorScheme.error)
@@ -105,7 +106,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
 
     if (pickingDate) {
         DateDialog(
-            initial = state.draft.dateEpochDay,
+            initial = state.draft.dateEpochDay.takeIf(VisitDate::isKnown) ?: today(),
             onPicked = { day ->
                 pickingDate = false
                 viewModel.edit { it.copy(dateEpochDay = day) }

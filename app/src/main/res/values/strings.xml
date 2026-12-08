@@ -174,4 +174,56 @@
         <item quantity="many">%1$d visites</item>
         <item quantity="other">%1$d visites</item>
     </plurals>
+
+    <!-- Import des listes Google Maps (Takeout) -->
+    <string name="takeout_title">Importer depuis Google Maps</string>
+    <string name="takeout_explain">Récupère les restos de tes listes Google Maps enregistrées.</string>
+    <string name="takeout_how">Google ne permet pas de lire tes listes directement. Il faut d\'abord les exporter :\n\n1. Sur takeout.google.com, clique « Tout désélectionner ».\n2. Coche seulement « Enregistré », puis crée l\'exportation.\n3. Télécharge l\'archive reçue (.zip), puis choisis-la ci-dessous.\n\nTout se passe sur ce téléphone : rien n\'est envoyé ailleurs.</string>
+    <string name="takeout_pick">Choisir l\'archive Takeout</string>
+    <string name="takeout_nothing_found">Aucune liste Google Maps trouvée dans ces fichiers. Choisis l\'archive .zip de Takeout, ou les fichiers .csv du dossier « Enregistré ».</string>
+    <string name="takeout_reading">Lecture des listes…</string>
+    <string name="takeout_choose">Pour chaque liste, choisis où vont ses lieux. Google n\'indique pas si un lieu est un restaurant : laisse de côté les listes qui n\'en contiennent pas.</string>
+    <string name="takeout_to_try">À tester</string>
+    <string name="takeout_tried">Testés</string>
+    <string name="takeout_ignore">Ignorer</string>
+    <plurals name="takeout_places">
+        <item quantity="one">%1$d lieu</item>
+        <item quantity="many">%1$d lieux</item>
+        <item quantity="other">%1$d lieux</item>
+    </plurals>
+    <plurals name="takeout_unreadable">
+        <item quantity="one">%1$d fichier n\'a pas pu être lu.</item>
+        <item quantity="many">%1$d fichiers n\'ont pas pu être lus.</item>
+        <item quantity="other">%1$d fichiers n\'ont pas pu être lus.</item>
+    </plurals>
+    <string name="takeout_summary_title">Ce qui va se passer</string>
+    <string name="takeout_summary_done">Ce qui a été fait</string>
+    <plurals name="takeout_new_to_try">
+        <item quantity="one">%1$d nouvelle fiche dans « À tester »</item>
+        <item quantity="many">%1$d nouvelles fiches dans « À tester »</item>
+        <item quantity="other">%1$d nouvelles fiches dans « À tester »</item>
+    </plurals>
+    <plurals name="takeout_new_tried">
+        <item quantity="one">%1$d nouvelle fiche dans « Testés », avec une visite sans date ni note</item>
+        <item quantity="many">%1$d nouvelles fiches dans « Testés », avec une visite sans date ni note</item>
+        <item quantity="other">%1$d nouvelles fiches dans « Testés », avec une visite sans date ni note</item>
+    </plurals>
+    <plurals name="takeout_mark_tried">
+        <item quantity="one">%1$d resto du carnet passe dans « Testés »</item>
+        <item quantity="many">%1$d restos du carnet passent dans « Testés »</item>
+        <item quantity="other">%1$d restos du carnet passent dans « Testés »</item>
+    </plurals>
+    <plurals name="takeout_already">
+        <item quantity="one">%1$d lieu déjà dans le carnet, laissé tel quel</item>
+        <item quantity="many">%1$d lieux déjà dans le carnet, laissés tels quels</item>
+        <item quantity="other">%1$d lieux déjà dans le carnet, laissés tels quels</item>
+    </plurals>
+    <string name="takeout_no_address">Les listes Google ne contiennent pas d\'adresse : chaque fiche garde le lien vers Google Maps, et tu pourras compléter l\'adresse plus tard.</string>
+    <string name="takeout_nothing_to_do">Rien de nouveau à importer.</string>
+    <string name="takeout_import">Importer</string>
+    <string name="takeout_importing">Import en cours : %1$d / %2$d. Reste sur cet écran.</string>
+    <string name="takeout_done">Import terminé. Les fiches arrivent aussi sur l\'autre téléphone à la prochaine synchro.</string>
+    <string name="takeout_failed">L\'import s\'est arrêté. Ce qui a déjà été importé est gardé : relance l\'import, il ne créera pas de doublons.</string>
+    <string name="takeout_again">Importer d\'autres listes</string>
+    <string name="visit_date_unknown">Date inconnue</string>
 </resources>

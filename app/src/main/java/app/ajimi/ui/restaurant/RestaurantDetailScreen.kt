@@ -229,7 +229,7 @@ private fun VisitCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val price = visit.visit.pricePaidCents?.let { " · ${Money.format(it)}" }.orEmpty()
                 Text(
-                    formatDay(visit.visit.dateEpochDay) + price,
+                    visitDay(visit.visit.dateEpochDay) + price,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
