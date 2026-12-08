@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ajimi_background">#FFFBF8F3</color>
+    <color name="ajimi_icon_background">#FFB5482A</color>
+    <color name="ajimi_icon_foreground">#FFFBF8F3</color>
+</resources>

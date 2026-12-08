@@ -1,0 +1,17 @@
+package app.ajimi.domain.meta
+
+import kotlinx.coroutines.flow.Flow
+
+/** Réglages techniques propres à ce téléphone, jamais synchronisés. */
+enum class MetaKey(val storageKey: String) {
+    NOTEBOOK_ID("notebook_id"),
+    MEMBER_ID("member_id"),
+}
+
+/** Accès aux réglages de [MetaKey], implémenté par la couche données. */
+interface AppMetaRepository {
+    fun observe(key: MetaKey): Flow<String?>
+
+    /** Enregistre la valeur ; `null` efface la clé. */
+    suspend fun set(key: MetaKey, value: String?)
+}

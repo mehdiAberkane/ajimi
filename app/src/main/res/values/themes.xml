@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thème de la fenêtre avant que Compose prenne la main ; les couleurs vivent dans ui/theme. -->
+    <style name="Theme.Ajimi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ajimi_background</item>
+    </style>
+</resources>
