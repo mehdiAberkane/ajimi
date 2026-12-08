@@ -40,6 +40,8 @@ import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.RestaurantEditRoute
 import app.ajimi.ui.navigation.DishEditRoute
 import app.ajimi.ui.navigation.PeopleRoute
+import app.ajimi.ui.navigation.TakeoutImportRoute
+import app.ajimi.ui.takeout.TakeoutImportScreen
 import app.ajimi.ui.navigation.PersonRoute
 import app.ajimi.ui.navigation.RestaurantRoute
 import app.ajimi.ui.navigation.VisitEditRoute
@@ -70,6 +72,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(RestaurantEditRoute::class) -> R.string.restaurant_edit_title
         destination.has(VisitEditRoute::class) -> R.string.visit_title
         destination.has(PeopleRoute::class) -> R.string.people_title
+        destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
         destination.has(DishEditRoute::class) -> R.string.dish_title
         destination.has(PersonRoute::class) -> R.string.person_title
         else -> R.string.app_name
@@ -126,7 +129,13 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             composable<ToTryRoute> { RestaurantListScreen(tried = false, onOpen = open) }
             composable<TriedRoute> { RestaurantListScreen(tried = true, onOpen = open) }
             composable<TonightRoute> { TonightScreen(onOpen = open) }
-            composable<SettingsRoute> { SettingsScreen(onPeople = { navController.navigate(PeopleRoute) }) }
+            composable<SettingsRoute> {
+                SettingsScreen(
+                    onPeople = { navController.navigate(PeopleRoute) },
+                    onImport = { navController.navigate(TakeoutImportRoute) },
+                )
+            }
+            composable<TakeoutImportRoute> { TakeoutImportScreen() }
             composable<PeopleRoute> { PeopleScreen(onOpen = { id -> navController.navigate(PersonRoute(id)) }) }
             composable<PersonRoute> { PersonScreen(onOpenRestaurant = open, onGone = { navController.popBackStack() }) }
             composable<RestaurantRoute> {

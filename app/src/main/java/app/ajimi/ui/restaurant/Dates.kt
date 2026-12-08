@@ -1,5 +1,9 @@
 package app.ajimi.ui.restaurant
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import app.ajimi.R
+import app.ajimi.domain.visit.VisitDate
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -9,6 +13,11 @@ import java.time.format.FormatStyle
 /** Un jour (epoch day) dans la langue du téléphone : « 8 déc. 2026 ». */
 fun formatDay(epochDay: Long): String =
     LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+
+/** Comme [formatDay], avec « Date inconnue » pour une visite importée sans date. */
+@Composable
+fun visitDay(epochDay: Long): String =
+    if (VisitDate.isKnown(epochDay)) formatDay(epochDay) else stringResource(R.string.visit_date_unknown)
 
 fun today(): Long = LocalDate.now().toEpochDay()
 

@@ -36,6 +36,11 @@ Rien d'autre que :
 Un lien partagé (AJI-10) est lu hors ligne : la page n'est ouverte que si l'utilisateur touche
 « Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.
 
+L'import des listes Google Maps (AJI-27) lit hors ligne l'archive Takeout choisie par
+l'utilisateur : rien n'est envoyé à Google ni ailleurs, et l'archive n'est pas copiée. Seuls les
+CSV sont décompressés, chacun borné à 2 Mo et 5 000 lignes, 20 Mo et 5 000 entrées au plus par
+archive ; seuls les liens Google Maps sont gardés.
+
 Aucun journal (`Log`), aucun outil d'analyse, aucune publicité.
 
 ## Sauvegarde Android

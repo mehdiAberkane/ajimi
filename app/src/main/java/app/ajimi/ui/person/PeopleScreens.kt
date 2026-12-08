@@ -33,7 +33,7 @@ import app.ajimi.R
 import app.ajimi.domain.person.PersonName
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.restaurant.ConfirmDialog
-import app.ajimi.ui.restaurant.formatDay
+import app.ajimi.ui.restaurant.visitDay
 
 /** Le carnet de personnes : des prénoms propres au carnet, jamais les contacts du téléphone. */
 @Composable
@@ -83,7 +83,7 @@ fun PersonScreen(onOpenRestaurant: (String) -> Unit, onGone: () -> Unit, viewMod
             items(current.visits, key = { it.visitId }) { visit ->
                 ListItem(
                     headlineContent = { Text(visit.restaurantName) },
-                    supportingContent = { Text(formatDay(visit.dateEpochDay)) },
+                    supportingContent = { Text(visitDay(visit.dateEpochDay)) },
                     modifier = Modifier.clickable { onOpenRestaurant(visit.restaurantId) },
                 )
                 HorizontalDivider()

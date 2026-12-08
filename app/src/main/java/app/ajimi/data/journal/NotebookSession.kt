@@ -17,6 +17,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,6 +33,7 @@ class NotebookSession @Inject constructor(
     private val syncTrigger: SyncTrigger,
 ) {
     private val mutex = Mutex()
+    private val quiet = AtomicInteger()
     private var cached: Pair<NotebookStatus.Configured, Parts>? = null
 
     class Parts(val clock: HlcClock, val applier: JournalApplier, val writer: JournalWriter)
@@ -70,7 +72,18 @@ class NotebookSession @Inject constructor(
         write(type, id, fields)
 
     private suspend fun write(type: EntityType, id: String, fields: Map<String, JsonElement>): JournalEntry =
-        parts().writer.write(type, id, JsonObject(fields)).also { syncTrigger.requestSoon() }
+        parts().writer.write(type, id, JsonObject(fields)).also { if (quiet.get() == 0) syncTrigger.requestSoon() }
+
+    /** Beaucoup d'écritures d'affilée (un import) : une seule demande de synchro, à la fin. */
+    suspend fun <R> quietly(block: suspend () -> R): R {
+        quiet.incrementAndGet()
+        try {
+            return block()
+        } finally {
+            quiet.decrementAndGet()
+            syncTrigger.requestSoon()
+        }
+    }
 
     companion object {
         /** Les champs de [after] (sans l'id) dont la valeur JSON diffère de celle de [before]. */
