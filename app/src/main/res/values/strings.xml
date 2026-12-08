@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ajimi</string>
+
+    <string name="tab_to_try">À tester</string>
+    <string name="tab_tried">Testés</string>
+    <string name="tab_tonight">Ce soir ?</string>
+
+    <string name="to_try_empty_title">Aucun resto à tester</string>
+    <string name="to_try_empty_body">Les adresses repérées arriveront ici.</string>
+    <string name="tried_empty_title">Aucun resto testé</string>
+    <string name="tried_empty_body">Un resto passe ici dès sa première visite.</string>
+    <string name="tonight_empty_title">Où on mange ce soir ?</string>
+    <string name="tonight_empty_body">Les filtres et le tirage au sort arriveront avec vos premiers restos.</string>
+
+    <string name="settings">Réglages</string>
+    <string name="back">Retour</string>
+    <string name="settings_notebook">Carnet</string>
+    <string name="settings_notebook_not_configured">Pas encore configuré</string>
+    <string name="settings_notebook_configured">Configuré</string>
+    <string name="settings_version">Version</string>
+</resources>

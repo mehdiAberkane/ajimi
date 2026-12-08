@@ -1,0 +1,27 @@
+# Ajimi (味見)
+
+Carnet de restaurants privé, partagé à deux : les restos à tester, ceux qu'on a aimés, nos notes, nos plats.
+
+- **Privé** : pas de compte en ligne, rien n'est publié.
+- **Hors ligne d'abord** : tout est sur le téléphone ; la synchro entre les deux membres passe par un dossier partagé (puis un serveur auto-hébergé).
+- **Android** : Kotlin, Jetpack Compose, Room, Hilt.
+
+## Organisation
+
+| Module | Rôle |
+|---|---|
+| `app/` | Application Android : UI Compose, base Room (source de vérité), injection Hilt. |
+| `domain/` | Kotlin pur : modèles, interfaces des dépôts, cas d'usage. Ne dépend ni d'Android ni de Room. |
+| `sync/` | Kotlin pur : l'interface `SyncBackend` et ses transports. L'app ne voit la synchro qu'à travers elle. |
+
+Les schémas Room sont versionnés dans `app/schemas/`.
+
+## Construire
+
+Prérequis : JDK 21 et le SDK Android (plateforme 37.2).
+
+```bash
+./gradlew test lint assembleDebug
+```
+
+L'APK de debug est dans `app/build/outputs/apk/debug/`. Il s'installe à côté de la version de release (identifiant `app.ajimi.debug`).
