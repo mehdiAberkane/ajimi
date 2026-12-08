@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -58,6 +59,7 @@ import java.time.format.TextStyle
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.width
 import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.restaurant.SharedLink
@@ -109,6 +111,7 @@ fun RestaurantDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 RestaurantInfo(current.restaurant, current.average)
+                if (current.recommended.isNotEmpty()) RecommendedSection(current.recommended)
                 if (current.tastedDishes.isNotEmpty()) TastedDishesSection(current.tastedDishes)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onEdit(id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.edit)) }
@@ -343,6 +346,26 @@ private fun DishRow(dish: DishUi, onClick: () -> Unit) {
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
     )
+}
+
+/** « Prends le… » : les plats que vous aimez, mis en avant en haut de la fiche. */
+@Composable
+private fun RecommendedSection(dishes: List<RecommendedDish>) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.dishes_recommended), style = MaterialTheme.typography.titleMedium)
+            dishes.forEach { dish ->
+                Row {
+                    Text(dish.name, modifier = Modifier.weight(1f))
+                    val both = if (dish.members >= 2) stringResource(R.string.dishes_recommended_both) + " · " else ""
+                    Text(both + stringResource(R.string.average_out_of_ten, Ranking.format(dish.average)))
+                }
+            }
+        }
+    }
 }
 
 /** Les plats déjà goûtés, toutes visites confondues : ce qu'on reprendra (ou pas). */

@@ -125,6 +125,8 @@
     <string name="filter_empty">Aucun resto avec cette personne.</string>
     <string name="dishes">Plats</string>
     <string name="dishes_tasted">Plats goûtés</string>
+    <string name="dishes_recommended">Prends le…</string>
+    <string name="dishes_recommended_both">vous deux</string>
     <string name="dish_add">Ajouter un plat</string>
     <string name="dish_title">Plat</string>
     <string name="dish_name">Nom du plat</string>
