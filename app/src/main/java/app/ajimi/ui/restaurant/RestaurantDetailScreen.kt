@@ -55,7 +55,7 @@ import app.ajimi.domain.hours.OpeningHours
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.format.TextStyle
-import java.util.Locale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.width
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.dish.TastedDish
@@ -304,11 +304,12 @@ private fun HoursField(raw: String) {
             style = MaterialTheme.typography.bodyMedium,
         )
         val closed = stringResource(R.string.restaurant_closed_day)
+        val locale = LocalConfiguration.current.locales[0]
         DayOfWeek.entries.forEach { day ->
             val ranges = hours.week[day].orEmpty()
             Row {
                 Text(
-                    day.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                    day.getDisplayName(TextStyle.SHORT, locale),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.width(56.dp),
                 )
