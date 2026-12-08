@@ -4,15 +4,20 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.ajimi.data.DishRepository
+import app.ajimi.data.DishWithRatings
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.VisitWithRatings
+import app.ajimi.data.local.DishEntity
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.data.local.VisitPersonName
+import app.ajimi.domain.dish.TastedDish
+import app.ajimi.domain.dish.TastedDishes
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.domain.visit.Score
@@ -28,6 +33,14 @@ import javax.inject.Inject
 /** La note d'un autre membre, avec son prénom. */
 data class MemberScore(val name: String, val score: Int)
 
+/** Un plat d'une visite, avec ma note, celles des autres et leur moyenne. */
+data class DishUi(
+    val dish: DishEntity,
+    val myScore: Int?,
+    val others: List<MemberScore>,
+    val average: Double?,
+)
+
 data class VisitUi(
     val visit: VisitEntity,
     val myScore: Int?,
@@ -35,13 +48,19 @@ data class VisitUi(
     val average: Double?,
     /** « Avec qui ». */
     val people: List<String> = emptyList(),
+    val dishes: List<DishUi> = emptyList(),
 )
 
 sealed interface RestaurantDetailState {
     data object Loading : RestaurantDetailState
     /** Supprimé, ici ou sur l'autre téléphone. */
     data object Gone : RestaurantDetailState
-    data class Loaded(val restaurant: RestaurantEntity, val visits: List<VisitUi>, val average: Double?) : RestaurantDetailState
+    data class Loaded(
+        val restaurant: RestaurantEntity,
+        val visits: List<VisitUi>,
+        val average: Double?,
+        val tastedDishes: List<TastedDish> = emptyList(),
+    ) : RestaurantDetailState
 }
 
 internal fun detailState(
@@ -50,22 +69,33 @@ internal fun detailState(
     members: List<MemberEntity>,
     me: String?,
     people: List<VisitPersonName> = emptyList(),
+    dishes: List<DishWithRatings> = emptyList(),
 ): RestaurantDetailState {
     restaurant ?: return RestaurantDetailState.Gone
     val names = members.associate { it.id to it.name }
+    // Un membre inconnu (pas encore synchronisé) garde sa note : on l'affiche sans prénom.
+    fun others(scores: Map<String, Int>) =
+        scores.filterKeys { it != me }.map { (id, score) -> MemberScore(names[id].orEmpty(), score) }.sortedBy { it.name.lowercase() }
     val peopleByVisit = people.groupBy({ it.visitId }, { it.name })
+    val dishesByVisit = dishes.groupBy { it.dish.visitId }
     val ui = visits.map { v ->
         VisitUi(
             visit = v.visit,
             myScore = me?.let { v.scores[it] },
-            // Un membre inconnu (pas encore synchronisé) garde sa note : on l'affiche sans prénom.
-            others = v.scores.filterKeys { it != me }.map { (id, score) -> MemberScore(names[id].orEmpty(), score) }
-                .sortedBy { it.name.lowercase() },
+            others = others(v.scores),
             average = v.average,
             people = peopleByVisit[v.visit.id].orEmpty(),
+            dishes = dishesByVisit[v.visit.id].orEmpty().map { d ->
+                DishUi(d.dish, me?.let { d.scores[it] }, others(d.scores), Score.average(d.scores.values))
+            },
         )
     }
-    return RestaurantDetailState.Loaded(restaurant, ui, Score.average(visits.flatMap { it.scores.values }))
+    return RestaurantDetailState.Loaded(
+        restaurant,
+        ui,
+        Score.average(visits.flatMap { it.scores.values }),
+        TastedDishes.summarize(dishes.map { it.dish.name to it.scores.values }),
+    )
 }
 
 @HiltViewModel
@@ -74,19 +104,26 @@ class RestaurantDetailViewModel @Inject constructor(
     private val repository: RestaurantRepository,
     private val visits: VisitRepository,
     persons: PersonRepository,
+    dishes: DishRepository,
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<RestaurantRoute>().id
 
+    private val visitParts = combine(
+        visits.observeForRestaurant(id),
+        persons.observeForRestaurant(id),
+        dishes.observeForRestaurant(id),
+        ::Triple,
+    )
+
     val state: StateFlow<RestaurantDetailState> = combine(
         repository.observe(id),
-        visits.observeForRestaurant(id),
+        visitParts,
         memberDao.observeActive(),
         observeNotebookStatus(),
-        persons.observeForRestaurant(id),
-    ) { restaurant, visitList, members, status, people ->
-        detailState(restaurant, visitList, members, (status as? NotebookStatus.Configured)?.memberId, people)
+    ) { restaurant, (visitList, people, dishList), members, status ->
+        detailState(restaurant, visitList, members, (status as? NotebookStatus.Configured)?.memberId, people, dishList)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
 
     fun delete(onDone: () -> Unit) {

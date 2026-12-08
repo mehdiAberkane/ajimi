@@ -50,3 +50,7 @@ enum class TopLevelTab(
     TRIED(TriedRoute, R.string.tab_tried, Icons.Outlined.CheckCircle),
     TONIGHT(TonightRoute, R.string.tab_tonight, Icons.Outlined.Search),
 }
+
+/** Création (dishId nul) ou modification d'un plat d'une visite, avec ma note. */
+@Serializable
+data class DishEditRoute(val visitId: String, val dishId: String? = null)

@@ -123,6 +123,15 @@
     <string name="filter_anyone">Avec qui ?</string>
     <string name="filter_clear">Tout le monde</string>
     <string name="filter_empty">Aucun resto avec cette personne.</string>
+    <string name="dishes">Plats</string>
+    <string name="dishes_tasted">Plats goûtés</string>
+    <string name="dish_add">Ajouter un plat</string>
+    <string name="dish_title">Plat</string>
+    <string name="dish_name">Nom du plat</string>
+    <string name="dish_name_required">Le nom du plat est obligatoire.</string>
+    <string name="dish_comment">Commentaire court</string>
+    <string name="dish_delete_title">Supprimer ce plat ?</string>
+    <string name="dish_delete_body">Il disparaîtra aussi chez l\'autre membre, avec ses notes.</string>
     <plurals name="visit_count">
         <item quantity="one">%1$d visite</item>
         <item quantity="many">%1$d visites</item>
