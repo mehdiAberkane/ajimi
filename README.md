@@ -25,3 +25,8 @@ Prérequis : JDK 21 et le SDK Android (plateforme 37.2).
 ```
 
 L'APK de debug est dans `app/build/outputs/apk/debug/`. Il s'installe à côté de la version de release (identifiant `app.ajimi.debug`).
+
+## Releases et mises à jour
+
+Un tag `vX.Y.Z` publie une release GitHub (APK signé + `latest.json`) ; l'app se met à jour depuis
+Réglages → « Vérifier les mises à jour ». Mise en place de la clé et procédure : [docs/RELEASE.md](docs/RELEASE.md).

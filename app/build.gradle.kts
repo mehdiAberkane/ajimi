@@ -7,6 +7,14 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// La version vient du tag de release (-Pajimi.version=X.Y.Z) ; versionCode = X*10000 + Y*100 + Z,
+// la même formule que latest.json, pour que le bouton de mise à jour compare les bonnes valeurs.
+val appVersionName: String = providers.gradleProperty("ajimi.version").orElse("0.1.0").get()
+val appVersionCode: Int = appVersionName.split(".").map(String::toInt).let { (major, minor, patch) ->
+    require(minor < 100 && patch < 100) { "Version $appVersionName : mineure et correctif doivent rester < 100" }
+    major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "app.ajimi"
     compileSdk {
@@ -17,8 +25,8 @@ android {
         applicationId = "app.ajimi"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     buildTypes {
