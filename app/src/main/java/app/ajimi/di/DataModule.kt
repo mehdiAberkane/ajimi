@@ -5,6 +5,7 @@ import androidx.room.Room
 import app.ajimi.data.RoomAppMetaRepository
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
+import app.ajimi.data.local.MemberDao
 import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import dagger.Binds
@@ -26,6 +27,9 @@ object DatabaseModule {
 
     @Provides
     fun appMetaDao(db: AjimiDatabase): AppMetaDao = db.appMetaDao()
+
+    @Provides
+    fun memberDao(db: AjimiDatabase): MemberDao = db.memberDao()
 }
 
 @Module

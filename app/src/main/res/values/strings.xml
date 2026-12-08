@@ -15,9 +15,6 @@
 
     <string name="settings">Réglages</string>
     <string name="back">Retour</string>
-    <string name="settings_notebook">Carnet</string>
-    <string name="settings_notebook_not_configured">Pas encore configuré</string>
-    <string name="settings_notebook_configured">Configuré</string>
     <string name="settings_version">Version</string>
 
     <string name="update_check">Vérifier les mises à jour</string>
@@ -32,4 +29,28 @@
     <string name="update_error_manifest">La release publiée est mal formée : rien n\'a été téléchargé.</string>
     <string name="update_error_checksum">Le fichier téléchargé ne correspond pas à son empreinte : il a été supprimé sans être installé.</string>
     <string name="update_error_install">L\'installation a échoué.</string>
+
+    <string name="onboarding_title">Bienvenue dans Ajimi</string>
+    <string name="onboarding_body">Un carnet de restos à deux. Crée le carnet sur un téléphone, puis invite l\'autre membre depuis les réglages.</string>
+    <string name="onboarding_create">Créer un carnet</string>
+    <string name="onboarding_join">Rejoindre</string>
+    <string name="onboarding_name">Ton prénom</string>
+    <string name="onboarding_name_help">Visible seulement par l\'autre membre du carnet.</string>
+    <string name="onboarding_invitation">Code d\'invitation</string>
+    <string name="onboarding_invitation_help">Scanne le QR code de l\'autre téléphone avec l\'appareil photo, ou colle son code ici.</string>
+    <string name="onboarding_invitation_error">Ce code n\'est pas une invitation Ajimi.</string>
+    <string name="onboarding_create_action">Créer le carnet</string>
+    <string name="onboarding_join_action">Rejoindre le carnet</string>
+    <string name="onboarding_already_member">Ce téléphone a déjà un carnet.</string>
+
+    <string name="settings_you">Toi</string>
+    <string name="settings_members">Autre membre</string>
+    <string name="settings_no_other_member">Personne pour l\'instant : invite l\'autre membre.</string>
+    <string name="settings_rename">Changer de prénom</string>
+    <string name="settings_invite">Inviter l\'autre membre</string>
+    <string name="settings_invite_body">Sur l\'autre téléphone, scanne ce QR code avec l\'appareil photo, ou envoie-lui le code.</string>
+    <string name="settings_invite_share">Envoyer le code</string>
+    <string name="save">Enregistrer</string>
+    <string name="cancel">Annuler</string>
+    <string name="close">Fermer</string>
 </resources>

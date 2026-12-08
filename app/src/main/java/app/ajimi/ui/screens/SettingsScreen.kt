@@ -1,5 +1,17 @@
 package app.ajimi.ui.screens
 
+import android.content.Intent
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import app.ajimi.domain.notebook.MemberName
+import app.ajimi.ui.components.QrCode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,18 +46,27 @@ fun SettingsScreen(
     val update by updateViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var inviting by rememberSaveable { mutableStateOf(false) }
+
     Column(Modifier.verticalScroll(rememberScrollState())) {
         ListItem(
-            supportingContent = {
-                Text(
-                    stringResource(
-                        if (state.notebookConfigured) R.string.settings_notebook_configured
-                        else R.string.settings_notebook_not_configured,
-                    ),
-                )
+            supportingContent = { Text(state.myName) },
+            trailingContent = {
+                TextButton(onClick = { renaming = true }) { Text(stringResource(R.string.settings_rename)) }
             },
-        ) { Text(stringResource(R.string.settings_notebook)) }
-        HorizontalDivider()
+        ) { Text(stringResource(R.string.settings_you)) }
+        ListItem(
+            supportingContent = {
+                Text(state.otherMembers.joinToString().ifEmpty { stringResource(R.string.settings_no_other_member) })
+            },
+        ) { Text(stringResource(R.string.settings_members)) }
+        if (state.invitationLink != null) {
+            Row(Modifier.padding(horizontal = 16.dp)) {
+                OutlinedButton(onClick = { inviting = true }) { Text(stringResource(R.string.settings_invite)) }
+            }
+        }
+        HorizontalDivider(Modifier.padding(top = 8.dp))
         ListItem(supportingContent = { Text(state.versionName) }) {
             Text(stringResource(R.string.settings_version))
         }
@@ -56,6 +77,65 @@ fun SettingsScreen(
             onOpenPermission = { context.startActivity(updateViewModel.permissionIntent()) },
         )
     }
+
+    if (renaming) {
+        RenameDialog(
+            initial = state.myName,
+            onSave = { name -> viewModel.rename(name) { ok -> if (ok) renaming = false } },
+            onDismiss = { renaming = false },
+        )
+    }
+    val link = state.invitationLink
+    if (inviting && link != null) {
+        InviteDialog(link = link, onDismiss = { inviting = false })
+    }
+}
+
+@Composable
+private fun RenameDialog(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_rename)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(MemberName.MAX_LENGTH + 10) },
+                isError = MemberName.clean(name) == null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name) }, enabled = MemberName.clean(name) != null) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun InviteDialog(link: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_invite)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.settings_invite_body))
+                QrCode(link, Modifier.fillMaxWidth())
+                SelectionContainer { Text(link, style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
+                context.startActivity(Intent.createChooser(send, null))
+            }) { Text(stringResource(R.string.settings_invite_share)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 @Composable

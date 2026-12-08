@@ -3,26 +3,50 @@ package app.ajimi.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.BuildConfig
+import app.ajimi.data.NotebookSetup
+import app.ajimi.data.local.MemberDao
+import app.ajimi.data.local.MemberEntity
+import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class SettingsUiState(
     val notebookConfigured: Boolean = false,
+    val myName: String = "",
+    val otherMembers: List<String> = emptyList(),
+    val invitationLink: String? = null,
     val versionName: String = BuildConfig.VERSION_NAME,
 )
+
+internal fun settingsState(status: NotebookStatus, members: List<MemberEntity>): SettingsUiState {
+    val configured = status as? NotebookStatus.Configured
+    return SettingsUiState(
+        notebookConfigured = configured != null,
+        myName = members.firstOrNull { it.id == configured?.memberId }?.name.orEmpty(),
+        otherMembers = members.filter { it.id != configured?.memberId }.map { it.name },
+        invitationLink = configured?.let { Invitation.link(it.notebookId) },
+    )
+}
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     observeNotebookStatus: ObserveNotebookStatus,
+    memberDao: MemberDao,
+    private val setup: NotebookSetup,
 ) : ViewModel() {
 
-    val state: StateFlow<SettingsUiState> = observeNotebookStatus()
-        .map { SettingsUiState(notebookConfigured = it is NotebookStatus.Configured) }
+    val state: StateFlow<SettingsUiState> = combine(observeNotebookStatus(), memberDao.observeActive(), ::settingsState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+
+    /** @param onDone reçoit faux si le nom est invalide. */
+    fun rename(name: String, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch { onDone(setup.rename(name)) }
+    }
 }
