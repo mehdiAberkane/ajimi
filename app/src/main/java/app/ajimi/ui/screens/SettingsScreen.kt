@@ -42,6 +42,7 @@ import app.ajimi.update.UpdateManifest
 fun SettingsScreen(
     onPeople: () -> Unit,
     onImport: () -> Unit,
+    onStats: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
@@ -74,6 +75,10 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.people_explain)) },
             modifier = Modifier.clickable(onClick = onPeople),
         ) { Text(stringResource(R.string.people_title)) }
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.stats_explain)) },
+            modifier = Modifier.clickable(onClick = onStats),
+        ) { Text(stringResource(R.string.stats_title)) }
         ListItem(
             supportingContent = { Text(stringResource(R.string.takeout_explain)) },
             modifier = Modifier.clickable(onClick = onImport),

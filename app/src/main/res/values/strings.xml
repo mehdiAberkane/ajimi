@@ -127,6 +127,28 @@
     <string name="dishes_tasted">Plats goûtés</string>
     <string name="dishes_recommended">Prends le…</string>
     <string name="dishes_recommended_both">vous deux</string>
+
+    <!-- Statistiques -->
+    <string name="stats_title">Statistiques</string>
+    <string name="stats_explain">Budget du mois, cuisines, top 10, vos écarts de notes.</string>
+    <string name="stats_empty">Pas encore de visite : les statistiques arriveront avec les premières.</string>
+    <string name="stats_budget">Budget resto</string>
+    <string name="stats_this_month">Ce mois-ci</string>
+    <string name="stats_last_month">Le mois dernier</string>
+    <string name="stats_budget_line">%1$s · %2$s</string>
+    <string name="stats_budget_unpriced">Visites avec un prix : %1$d / %2$d</string>
+    <string name="stats_cuisines">Cuisines les plus fréquentes</string>
+    <string name="stats_top">Top 10</string>
+    <string name="stats_top_empty">Notez vos visites pour voir votre top.</string>
+    <string name="stats_gaps">Vous deux</string>
+    <string name="stats_gaps_none">Pas encore de resto noté par vous deux.</string>
+    <plurals name="stats_gap_average">
+        <item quantity="one">Sur %2$d resto noté par vous deux, vos moyennes s\'écartent de %1$s point en moyenne.</item>
+        <item quantity="many">Sur %2$d restos notés par vous deux, vos moyennes s\'écartent de %1$s points en moyenne.</item>
+        <item quantity="other">Sur %2$d restos notés par vous deux, vos moyennes s\'écartent de %1$s points en moyenne.</item>
+    </plurals>
+    <string name="stats_disagreements">Vos plus gros désaccords :</string>
+    <string name="stats_disagreement_line">toi %1$s · %2$s %3$s</string>
     <string name="dish_add">Ajouter un plat</string>
     <string name="dish_title">Plat</string>
     <string name="dish_name">Nom du plat</string>

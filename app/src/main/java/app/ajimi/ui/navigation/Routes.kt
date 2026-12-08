@@ -40,6 +40,10 @@ data class PersonRoute(val id: String)
 @Serializable
 data object TakeoutImportRoute
 
+/** Les statistiques du carnet. */
+@Serializable
+data object StatsRoute
+
 /** Création (visitId nul) ou modification d'une visite d'un resto. */
 @Serializable
 data class VisitEditRoute(val restaurantId: String, val visitId: String? = null)

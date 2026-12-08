@@ -1,0 +1,57 @@
+package app.ajimi.ui.stats
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.ajimi.data.local.MemberDao
+import app.ajimi.data.local.MemberEntity
+import app.ajimi.data.local.RatingEntity
+import app.ajimi.data.local.StatVisitRow
+import app.ajimi.data.local.VisitDao
+import app.ajimi.domain.notebook.NotebookStatus
+import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.domain.stats.PersonalStats
+import app.ajimi.domain.stats.PersonalStatsCalculator
+import app.ajimi.domain.stats.StatVisit
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import java.time.LocalDate
+import javax.inject.Inject
+
+data class StatsState(val loaded: Boolean = false, val stats: PersonalStats? = null, val otherName: String = "")
+
+internal fun statsState(
+    rows: List<StatVisitRow>,
+    ratings: List<RatingEntity>,
+    members: List<MemberEntity>,
+    me: String?,
+    today: LocalDate,
+): StatsState {
+    val scores = ratings.groupBy { it.targetId }.mapValues { (_, list) -> list.associate { it.memberId to it.score } }
+    val visits = rows.map {
+        StatVisit(it.restaurantId, it.restaurantName, it.cuisine, it.dateEpochDay, it.pricePaidCents, scores[it.visitId].orEmpty())
+    }
+    val other = members.firstOrNull { it.id != me }
+    return StatsState(true, PersonalStatsCalculator.compute(visits, me, other?.id, today), other?.name.orEmpty())
+}
+
+@HiltViewModel
+class StatsViewModel @Inject constructor(
+    visitDao: VisitDao,
+    memberDao: MemberDao,
+    observeNotebookStatus: ObserveNotebookStatus,
+) : ViewModel() {
+    val state: StateFlow<StatsState> = combine(
+        visitDao.observeAllForStats(),
+        visitDao.observeAllVisitRatings(),
+        memberDao.observeActive(),
+        observeNotebookStatus(),
+    ) { rows, ratings, members, status ->
+        statsState(rows, ratings, members, (status as? NotebookStatus.Configured)?.memberId, LocalDate.now())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
+}
