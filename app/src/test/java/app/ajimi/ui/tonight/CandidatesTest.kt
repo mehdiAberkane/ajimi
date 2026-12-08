@@ -1,0 +1,23 @@
+package app.ajimi.ui.tonight
+
+import app.ajimi.data.RestaurantLists
+import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.data.local.RestaurantPerson
+import app.ajimi.data.local.RestaurantSummary
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class CandidatesTest {
+    @Test
+    fun `both lists become candidates with their people`() {
+        val lists = RestaurantLists(
+            toTry = listOf(RestaurantSummary(RestaurantEntity("a", name = "A", cuisine = "Thaï"), 0, null, null)),
+            tried = listOf(RestaurantSummary(RestaurantEntity("b", name = "B", priceLevel = 2), 2, 8.0, 3)),
+        )
+        val result = candidates(lists, listOf(RestaurantPerson("b", "julie"), RestaurantPerson("b", "paul")))
+        assertEquals(listOf("a", "b"), result.map { it.id })
+        assertEquals(setOf("julie", "paul"), result[1].personIds)
+        assertEquals(8.0, result[1].average)
+        assertEquals("Thaï", result[0].cuisine)
+    }
+}

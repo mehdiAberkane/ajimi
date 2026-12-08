@@ -5,6 +5,7 @@ import app.ajimi.data.local.PersonDao
 import app.ajimi.data.local.PersonEntity
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.PersonVisit
+import app.ajimi.data.local.RestaurantPerson
 import app.ajimi.data.local.VisitPersonEntity
 import app.ajimi.data.local.VisitPersonName
 import app.ajimi.domain.journal.EntityType
@@ -44,6 +45,7 @@ class PersonRepository @Inject constructor(
     fun observeForRestaurant(restaurantId: String): Flow<List<VisitPersonName>> = dao.observeForRestaurant(restaurantId)
     fun observeVisits(personId: String): Flow<List<PersonVisit>> = dao.observeVisits(personId)
     fun observeRestaurantIds(personId: String): Flow<List<String>> = dao.observeRestaurantIds(personId)
+    fun observeRestaurantPeople(): Flow<List<RestaurantPerson>> = dao.observeRestaurantPeople()
     suspend fun peopleForVisit(visitId: String): List<PersonEntity> = dao.peopleForVisit(visitId)
 
     /**
