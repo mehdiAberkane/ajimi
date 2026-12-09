@@ -80,6 +80,28 @@ class JournalApplierTest {
     }
 
     @Test
+    fun `an entry kept for later is applied once the app knows its type`() = runTest {
+        val store = InMemoryJournalPersistence()
+        val entry = JournalEntry(
+            id = UuidV7.generate(), notebookId = "nb", authorId = "member-b",
+            hlc = Hlc(1_000, 0, "member-b").encode(), schemaVersion = 1,
+            entityType = "person", entityId = "p1", fields = buildJsonObject { put("name", "Sarah") },
+        )
+        // Une ancienne version qui ne connaît pas encore les personnes la garde pour plus tard…
+        val old = JournalApplier(store, "nb") { wire -> EntityType.fromWire(wire)?.takeIf { it != EntityType.PERSON } }
+        assertEquals(ApplyOutcome.DEFERRED, old.apply(entry, fromRemote = true))
+        assertEquals(ApplyOutcome.DEFERRED, old.replay(entry))
+        assertTrue(store.states.isEmpty())
+
+        // …la version à jour l'applique, une seule fois.
+        val updated = JournalApplier(store, "nb")
+        assertEquals(ApplyOutcome.APPLIED, updated.replay(entry))
+        assertEquals(JsonPrimitive("Sarah"), store.states[EntityType.PERSON to "p1"]!!["name"])
+        assertTrue(store.entries.getValue(entry.id).third)
+        assertEquals(ApplyOutcome.DUPLICATE, updated.apply(entry, fromRemote = true))
+    }
+
+    @Test
     fun `malformed or foreign entries are rejected`() = runTest {
         val store = InMemoryJournalPersistence()
         val applier = JournalApplier(store, "nb")

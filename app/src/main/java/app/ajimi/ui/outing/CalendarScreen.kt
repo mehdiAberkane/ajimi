@@ -1,0 +1,211 @@
+package app.ajimi.ui.outing
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ajimi.R
+import app.ajimi.data.local.OutingRow
+import app.ajimi.data.outing.OutingReminderWorker
+import app.ajimi.domain.outing.OutingTime
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.format.TextStyle
+import java.util.Locale
+
+@Composable
+fun CalendarScreen(
+    onPlan: (epochDay: Long) -> Unit,
+    onOpen: (outingId: String) -> Unit,
+    viewModel: CalendarViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val current = state ?: return
+    val locale = LocalConfiguration.current.locales[0]
+
+    Column(
+        Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (current.hasUpcomingReminder) NotificationsBanner()
+        MonthHeader(current, locale, viewModel::previousMonth, viewModel::nextMonth)
+        MonthGridView(current, locale, viewModel::select)
+        Text(
+            current.selected.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.titlecase(locale) },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        val outings = current.ofSelectedDay
+        if (outings.isEmpty()) {
+            Text(stringResource(R.string.outing_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        outings.forEach { OutingCard(it, onClick = { onOpen(it.outing.id) }) }
+        Button(onClick = { onPlan(current.selected.toEpochDay()) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.outing_plan))
+        }
+    }
+}
+
+/** Sans l'autorisation des notifications, les rappels ne s'affichent pas : on le dit, avec de quoi l'accorder. */
+@Composable
+private fun NotificationsBanner() {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(OutingReminderWorker.canNotify(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = OutingReminderWorker.canNotify(context) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = OutingReminderWorker.canNotify(context)
+    }
+    if (allowed) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.outing_notifications_off))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                TextButton(onClick = { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                    Text(stringResource(R.string.outing_notifications_allow))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthHeader(state: CalendarState, locale: Locale, onPrevious: () -> Unit, onNext: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onPrevious) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.outing_previous_month))
+        }
+        Text(
+            state.month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)).replaceFirstChar { it.titlecase(locale) },
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onNext) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.outing_next_month))
+        }
+    }
+}
+
+@Composable
+private fun MonthGridView(state: CalendarState, locale: Locale, onSelect: (LocalDate) -> Unit) {
+    Column {
+        Row {
+            DayOfWeek.entries.forEach { day ->
+                Text(
+                    day.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar { it.titlecase(locale) },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        state.weeks.forEach { week ->
+            Row {
+                week.forEach { day ->
+                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
+                        if (day != null) DayCell(day, state, onSelect)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCell(day: LocalDate, state: CalendarState, onSelect: (LocalDate) -> Unit) {
+    val selected = day == state.selected
+    val hasOuting = state.outings[day.toEpochDay()].orEmpty().isNotEmpty()
+    val colors = MaterialTheme.colorScheme
+    val modifier = Modifier
+        .size(40.dp)
+        .clip(CircleShape)
+        .then(if (selected) Modifier.background(colors.primary) else Modifier)
+        .then(if (day == state.today && !selected) Modifier.border(BorderStroke(1.dp, colors.primary), CircleShape) else Modifier)
+        .clickable { onSelect(day) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(day.dayOfMonth.toString(), color = if (selected) colors.onPrimary else colors.onSurface)
+            Box(
+                Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            !hasOuting -> androidx.compose.ui.graphics.Color.Transparent
+                            selected -> colors.onPrimary
+                            else -> colors.primary
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OutingCard(row: OutingRow, onClick: () -> Unit) {
+    val outing = row.outing
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                OutingTime.time(outing.minuteOfDay).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(outingName(row), style = MaterialTheme.typography.titleMedium)
+            if (outing.note.isNotBlank()) {
+                Text(outing.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** Le resto de la sortie, sinon son titre. */
+@Composable
+fun outingName(row: OutingRow): String =
+    row.restaurantName?.takeIf { it.isNotBlank() } ?: row.outing.title.ifBlank { stringResource(R.string.outing_untitled) }

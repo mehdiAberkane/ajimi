@@ -21,6 +21,9 @@ interface JournalPersistence {
      * @param applied faux si elle attend une version plus récente de l'app pour être appliquée.
      */
     suspend fun recordEntry(entry: JournalEntry, pushed: Boolean, applied: Boolean)
+
+    /** Une entrée gardée pour plus tard est réglée : appliquée, ou refusée pour de bon. */
+    suspend fun markApplied(id: String)
 }
 
 enum class ApplyOutcome {
@@ -41,32 +44,62 @@ enum class ApplyOutcome {
  * Applique les entrées du journal, qu'elles viennent de ce téléphone ou de l'autre membre :
  * les deux passent par le même chemin, ce qui garantit que rejouer le journal redonne le même carnet.
  */
-class JournalApplier(private val persistence: JournalPersistence, private val notebookId: String) {
+class JournalApplier(
+    private val persistence: JournalPersistence,
+    private val notebookId: String,
+    /** Les types d'entité que cette version de l'app sait appliquer. */
+    private val knownType: (String) -> EntityType? = EntityType::fromWire,
+) {
 
     suspend fun apply(entry: JournalEntry, fromRemote: Boolean): ApplyOutcome = persistence.transaction {
+        val type = knownType(entry.entityType)
         when {
             !isWellFormed(entry) -> ApplyOutcome.REJECTED
             persistence.hasEntry(entry.id) -> ApplyOutcome.DUPLICATE
-            entry.schemaVersion > JournalEntry.SCHEMA_VERSION || EntityType.fromWire(entry.entityType) == null -> {
+            type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION -> {
                 persistence.recordEntry(entry, pushed = fromRemote, applied = false)
                 ApplyOutcome.DEFERRED
             }
-            else -> applyKnown(entry, EntityType.fromWire(entry.entityType)!!, fromRemote)
+            !merge(entry, type) -> ApplyOutcome.REJECTED
+            else -> {
+                persistence.recordEntry(entry, pushed = fromRemote, applied = true)
+                ApplyOutcome.APPLIED
+            }
         }
     }
 
-    private suspend fun applyKnown(entry: JournalEntry, type: EntityType, fromRemote: Boolean): ApplyOutcome {
+    /**
+     * Rejoue une entrée gardée pour plus tard (DEFERRED), maintenant que l'app a peut-être été mise à jour :
+     * par exemple un nouveau type d'entité ajouté par l'autre téléphone, déjà à jour.
+     * @return [ApplyOutcome.DEFERRED] si cette version ne sait toujours pas l'appliquer.
+     */
+    suspend fun replay(entry: JournalEntry): ApplyOutcome = persistence.transaction {
+        val type = knownType(entry.entityType)
+        when {
+            type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION -> ApplyOutcome.DEFERRED
+            !isWellFormed(entry) || !merge(entry, type) -> {
+                persistence.markApplied(entry.id)
+                ApplyOutcome.REJECTED
+            }
+            else -> {
+                persistence.markApplied(entry.id)
+                ApplyOutcome.APPLIED
+            }
+        }
+    }
+
+    /** Fusionne l'entrée dans l'état de l'entité ; faux si le résultat ne correspond pas au modèle. */
+    private suspend fun merge(entry: JournalEntry, type: EntityType): Boolean {
         val result = JournalMerge.merge(
             persistence.loadState(type, entry.entityId),
             persistence.loadClocks(type, entry.entityId),
             entry,
         )
         if (result.changed) {
-            if (!persistence.saveState(type, entry.entityId, result.state)) return ApplyOutcome.REJECTED
+            if (!persistence.saveState(type, entry.entityId, result.state)) return false
             persistence.saveClocks(type, entry.entityId, result.clocks)
         }
-        persistence.recordEntry(entry, pushed = fromRemote, applied = true)
-        return ApplyOutcome.APPLIED
+        return true
     }
 
     private fun isWellFormed(entry: JournalEntry): Boolean =
@@ -98,7 +131,7 @@ class JournalApplier(private val persistence: JournalPersistence, private val no
      * Chacun ne modifie que ce qui est à lui : son nom de membre et ses propres notes.
      * L'id d'une note se termine par l'id de son membre (voir RatingEntity.idFor).
      */
-    private fun respectsOwnership(entry: JournalEntry): Boolean = when (EntityType.fromWire(entry.entityType)) {
+    private fun respectsOwnership(entry: JournalEntry): Boolean = when (knownType(entry.entityType)) {
         EntityType.MEMBER -> entry.entityId == entry.authorId
         EntityType.RATING -> entry.entityId.endsWith(":" + entry.authorId) &&
             (entry.fields[FIELD_MEMBER_ID] as? JsonPrimitive)?.content.let { it == null || it == entry.authorId }

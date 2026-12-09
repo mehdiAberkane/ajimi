@@ -14,6 +14,9 @@ enum class EntityType(val wire: String) {
     PERSON("person"),
     VISIT_PERSON("visit_person"),
     PHOTO("photo"),
+
+    /** Une sortie prévue (AJI-29). Une version plus ancienne de l'app la garde pour plus tard. */
+    OUTING("outing"),
     ;
 
     companion object {

@@ -36,6 +36,10 @@ import app.ajimi.ui.navigation.SettingsRoute
 import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.MapRoute
+import app.ajimi.ui.navigation.CalendarRoute
+import app.ajimi.ui.navigation.OutingEditRoute
+import app.ajimi.ui.outing.CalendarScreen
+import app.ajimi.ui.outing.OutingEditScreen
 import app.ajimi.ui.map.MapScreen
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TriedRoute
@@ -82,6 +86,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(StatsRoute::class) -> R.string.stats_title
         destination.has(BackupRoute::class) -> R.string.backup_title
         destination.has(DishEditRoute::class) -> R.string.dish_title
+        destination.has(OutingEditRoute::class) -> R.string.outing_title
         destination.has(PersonRoute::class) -> R.string.person_title
         else -> R.string.app_name
     }
@@ -138,6 +143,13 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             composable<TriedRoute> { RestaurantListScreen(tried = true, onOpen = open) }
             composable<TonightRoute> { TonightScreen(onOpen = open) }
             composable<MapRoute> { MapScreen(onOpen = open) }
+            composable<CalendarRoute> {
+                CalendarScreen(
+                    onPlan = { day -> navController.navigate(OutingEditRoute(dateEpochDay = day)) },
+                    onOpen = { id -> navController.navigate(OutingEditRoute(id = id)) },
+                )
+            }
+            composable<OutingEditRoute> { OutingEditScreen(onDone = { navController.popBackStack() }) }
             composable<SettingsRoute> {
                 SettingsScreen(
                     onPeople = { navController.navigate(PeopleRoute) },
@@ -157,6 +169,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                     onAddVisit = { id -> navController.navigate(VisitEditRoute(id)) },
                     onEditVisit = { id, visitId -> navController.navigate(VisitEditRoute(id, visitId)) },
                     onDish = { visitId, dishId -> navController.navigate(DishEditRoute(visitId, dishId)) },
+                    onPlan = { id -> navController.navigate(OutingEditRoute(restaurantId = id)) },
                     onGone = { navController.popBackStack() },
                 )
             }

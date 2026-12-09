@@ -25,6 +25,10 @@ class InMemoryJournalPersistence : JournalPersistence {
         entries[entry.id] = Triple(entry, pushed, applied)
     }
 
+    override suspend fun markApplied(id: String) {
+        entries[id]?.let { entries[id] = it.copy(third = true) }
+    }
+
     /** Les entrées locales pas encore envoyées, dans l'ordre de l'horloge. */
     fun pending(): List<JournalEntry> = entries.values.filter { !it.second }.map { it.first }.sortedBy { it.hlc }
 

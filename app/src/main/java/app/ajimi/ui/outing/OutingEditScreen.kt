@@ -1,0 +1,232 @@
+package app.ajimi.ui.outing
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ajimi.R
+import app.ajimi.data.outing.OutingReminderWorker
+import app.ajimi.domain.outing.OutingError
+import app.ajimi.domain.outing.OutingForm
+import app.ajimi.domain.outing.Reminder
+import app.ajimi.ui.restaurant.epochDayToUtcMillis
+import app.ajimi.ui.restaurant.formatDay
+import app.ajimi.ui.restaurant.utcMillisToEpochDay
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+@Composable
+fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    if (!state.loaded) return
+    val context = LocalContext.current
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var pickingTime by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    // Le rappel a besoin des notifications : on les demande au moment d'enregistrer, puis on enregistre quoi qu'il arrive.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.save(onDone)
+    }
+    val save = {
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            state.draft.reminder != Reminder.NONE && !OutingReminderWorker.canNotify(context)
+        if (needsPermission && OutingForm.validate(state.draft) is OutingForm.Result.Valid) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.save(onDone)
+        }
+    }
+
+    Column(
+        Modifier
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RestaurantField(state, viewModel)
+
+        Text(stringResource(R.string.outing_when), style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.weight(1f)) {
+                Text(formatDay(state.draft.date.toEpochDay()))
+            }
+            OutlinedButton(onClick = { pickingTime = true }, modifier = Modifier.weight(1f)) {
+                Text(state.draft.time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)))
+            }
+        }
+
+        OutlinedTextField(
+            value = state.draft.note,
+            onValueChange = viewModel::note,
+            label = { Text(stringResource(R.string.outing_note)) },
+            isError = OutingError.NOTE_TOO_LONG in state.errors,
+            supportingText = { Text("${state.draft.note.length}/${OutingForm.MAX_NOTE}") },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Text(stringResource(R.string.outing_reminder), style = MaterialTheme.typography.labelLarge)
+        ReminderChoice(state.draft.reminder, viewModel::reminder)
+
+        Button(onClick = save, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.save))
+        }
+        if (!viewModel.isNew) {
+            OutlinedButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.outing_delete))
+            }
+        }
+    }
+
+    if (pickingDate) {
+        DateDialog(state.draft.date.toEpochDay(), onPicked = { viewModel.date(it); pickingDate = false }, onDismiss = { pickingDate = false })
+    }
+    if (pickingTime) {
+        TimeDialog(
+            state.draft.time.hour,
+            state.draft.time.minute,
+            onPicked = { h, m -> viewModel.time(h, m); pickingTime = false },
+            onDismiss = { pickingTime = false },
+        )
+    }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.outing_delete_confirm)) },
+            confirmButton = {
+                TextButton(onClick = { deleting = false; viewModel.delete(onDone) }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun RestaurantField(state: OutingEditState, viewModel: OutingEditViewModel) {
+    val chosen = state.restaurant
+    if (chosen != null) {
+        Card(Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.outing_restaurant), style = MaterialTheme.typography.labelSmall)
+                    Text(chosen.name, style = MaterialTheme.typography.titleMedium)
+                }
+                TextButton(onClick = viewModel::clearRestaurant) { Text(stringResource(R.string.outing_change)) }
+            }
+        }
+        return
+    }
+    val missing = OutingError.NOTHING_CHOSEN in state.errors
+    OutlinedTextField(
+        value = state.draft.title,
+        onValueChange = viewModel::query,
+        label = { Text(stringResource(R.string.outing_restaurant)) },
+        isError = missing || OutingError.TITLE_TOO_LONG in state.errors,
+        supportingText = { Text(stringResource(if (missing) R.string.outing_nothing_chosen else R.string.outing_restaurant_help)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (state.suggestions.isNotEmpty()) {
+        Card(Modifier.fillMaxWidth()) {
+            state.suggestions.forEachIndexed { index, choice ->
+                if (index > 0) HorizontalDivider()
+                Text(
+                    choice.name,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.pick(choice) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReminderChoice(selected: Reminder, onSelect: (Reminder) -> Unit) {
+    val options = listOf(
+        Reminder.NONE to R.string.outing_reminder_none,
+        Reminder.ONE_HOUR to R.string.outing_reminder_1h,
+        Reminder.THREE_HOURS to R.string.outing_reminder_3h,
+        Reminder.DAY_BEFORE to R.string.outing_reminder_day_before,
+    )
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (reminder, label) ->
+            SegmentedButton(
+                selected = reminder == selected,
+                onClick = { onSelect(reminder) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) { Text(stringResource(label), maxLines = 1) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateDialog(epochDay: Long, onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
+    val pickerState = rememberDatePickerState(initialSelectedDateMillis = epochDayToUtcMillis(epochDay))
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { pickerState.selectedDateMillis?.let { onPicked(utcMillisToEpochDay(it)) } ?: onDismiss() }) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) { DatePicker(pickerState) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(hour: Int, minute: Int, onPicked: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+    val pickerState = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { onPicked(pickerState.hour, pickerState.minute) }) { Text(stringResource(R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        text = { TimePicker(pickerState) },
+    )
+}

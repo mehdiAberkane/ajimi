@@ -9,8 +9,14 @@ fonctionnalité qui touche aux permissions, au réseau, aux fichiers ou à la sy
 |---|---|---|
 | `INTERNET` | Mises à jour depuis GitHub (AJI-26), recherche d'adresse Nominatim (AJI-11) | Sur action de l'utilisateur seulement |
 | `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) | Demandée au premier appui, jamais au lancement ; jamais la position précise |
+| `POST_NOTIFICATIONS` | Rappels des sorties prévues dans l'agenda (AJI-29) | Demandée en enregistrant une sortie avec rappel, ou depuis l'agenda ; refusée, les rappels ne s'affichent pas, rien d'autre ne change |
 | `REQUEST_INSTALL_PACKAGES` | Installer une mise à jour téléchargée et vérifiée | Android la fait accorder dans ses réglages, une fois |
 | `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` | Ajoutées par WorkManager pour la synchro en arrière-plan | Permissions « normales », sans demande à l'utilisateur |
+
+Les rappels sont posés sur chaque téléphone par WorkManager, à partir des sorties du carnet (les siennes et
+celles de l'autre membre) : rien ne part du téléphone, pas de service de notifications push. Le texte de la
+notification (nom du resto, jour, heure) peut s'afficher sur l'écran verrouillé selon les réglages Android.
+Pas d'`SCHEDULE_EXACT_ALARM` : un rappel peut arriver quelques minutes en retard, c'est assumé.
 
 Retirées ou évitées :
 - `FOREGROUND_SERVICE` (ajoutée par WorkManager, inutilisée) : retirée du manifeste fusionné.

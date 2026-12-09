@@ -1,0 +1,144 @@
+package app.ajimi.ui.outing
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import app.ajimi.data.OutingRepository
+import app.ajimi.data.RestaurantRepository
+import app.ajimi.domain.outing.OutingDraft
+import app.ajimi.domain.outing.OutingError
+import app.ajimi.domain.outing.OutingForm
+import app.ajimi.domain.outing.OutingTime
+import app.ajimi.domain.outing.Reminder
+import app.ajimi.domain.text.TextKey
+import app.ajimi.ui.navigation.OutingEditRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.LocalTime
+import javax.inject.Inject
+
+data class RestaurantChoice(val id: String, val name: String)
+
+data class OutingEditState(
+    val loaded: Boolean = false,
+    val draft: OutingDraft = OutingDraft(date = LocalDate.now()),
+    /** Le resto choisi ; `null` : la sortie est nommée par le texte tapé ([OutingDraft.title]). */
+    val restaurant: RestaurantChoice? = null,
+    val suggestions: List<RestaurantChoice> = emptyList(),
+    val errors: Set<OutingError> = emptySet(),
+    val busy: Boolean = false,
+)
+
+/** Les restos du carnet dont le nom contient [query], accents et casse ignorés. */
+internal fun suggest(restaurants: List<RestaurantChoice>, query: String, max: Int = 6): List<RestaurantChoice> {
+    val key = TextKey.of(query)
+    if (key.isBlank()) return emptyList()
+    return restaurants.asSequence()
+        .filter { TextKey.of(it.name).contains(key) }
+        .sortedWith(compareBy<RestaurantChoice> { !TextKey.of(it.name).startsWith(key) }.thenBy { TextKey.of(it.name) })
+        .take(max)
+        .toList()
+}
+
+@HiltViewModel
+class OutingEditViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val outings: OutingRepository,
+    private val restaurants: RestaurantRepository,
+) : ViewModel() {
+    private val route = savedStateHandle.toRoute<OutingEditRoute>()
+    val isNew = route.id == null
+
+    private val mutable = MutableStateFlow(OutingEditState())
+    val state: StateFlow<OutingEditState> = mutable.asStateFlow()
+
+    private var all: List<RestaurantChoice> = emptyList()
+
+    init {
+        viewModelScope.launch {
+            all = restaurants.observeLists().first().let { lists ->
+                (lists.toTry + lists.tried).map { RestaurantChoice(it.restaurant.id, it.restaurant.name) }
+            }
+            val existing = route.id?.let { outings.row(it) }
+            mutable.value = if (existing != null) {
+                val o = existing.outing
+                OutingEditState(
+                    loaded = true,
+                    draft = OutingDraft(
+                        restaurantId = o.restaurantId,
+                        title = o.title,
+                        date = LocalDate.ofEpochDay(o.dateEpochDay),
+                        time = OutingTime.time(o.minuteOfDay),
+                        note = o.note,
+                        reminder = Reminder.of(o.reminderMinutes),
+                    ),
+                    restaurant = existing.restaurantName?.let { RestaurantChoice(o.restaurantId, it) },
+                )
+            } else {
+                val chosen = route.restaurantId?.let { id -> all.firstOrNull { it.id == id } }
+                OutingEditState(
+                    loaded = true,
+                    draft = OutingDraft(
+                        restaurantId = chosen?.id.orEmpty(),
+                        date = route.dateEpochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now(),
+                    ),
+                    restaurant = chosen,
+                )
+            }
+        }
+    }
+
+    /** Le texte tapé : il nomme la sortie tant qu'aucun resto n'est choisi, et propose des restos du carnet. */
+    fun query(text: String) {
+        val value = text.take(OutingForm.MAX_TITLE + 20)
+        mutable.update { it.copy(draft = it.draft.copy(title = value), errors = emptySet()) }
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.Default) { suggest(all, value) }
+            mutable.update { if (it.draft.title == value) it.copy(suggestions = found) else it }
+        }
+    }
+
+    fun pick(choice: RestaurantChoice) = mutable.update {
+        it.copy(restaurant = choice, draft = it.draft.copy(restaurantId = choice.id, title = ""), suggestions = emptyList(), errors = emptySet())
+    }
+
+    fun clearRestaurant() = mutable.update { it.copy(restaurant = null, draft = it.draft.copy(restaurantId = "")) }
+
+    fun date(epochDay: Long) = mutable.update { it.copy(draft = it.draft.copy(date = LocalDate.ofEpochDay(epochDay))) }
+    fun time(hour: Int, minute: Int) = mutable.update { it.copy(draft = it.draft.copy(time = LocalTime.of(hour, minute))) }
+    fun note(value: String) = mutable.update { it.copy(draft = it.draft.copy(note = value.take(OutingForm.MAX_NOTE + 20)), errors = emptySet()) }
+    fun reminder(value: Reminder) = mutable.update { it.copy(draft = it.draft.copy(reminder = value)) }
+
+    fun save(onDone: () -> Unit) {
+        val current = mutable.value
+        if (current.busy || !current.loaded) return
+        when (val result = OutingForm.validate(current.draft)) {
+            is OutingForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
+            is OutingForm.Result.Valid -> {
+                mutable.update { it.copy(busy = true) }
+                viewModelScope.launch {
+                    outings.save(route.id, result.fields)
+                    mutable.update { it.copy(busy = false) }
+                    onDone()
+                }
+            }
+        }
+    }
+
+    fun delete(onDone: () -> Unit) {
+        val id = route.id ?: return
+        viewModelScope.launch {
+            outings.delete(id)
+            onDone()
+        }
+    }
+}
