@@ -1,9 +1,9 @@
 # Ajimi (味見)
 
-Carnet de restaurants privé, partagé à deux : les restos à tester, ceux qu'on a aimés, nos notes, nos plats.
+Carnet de restaurants privé, pour une personne seule ou un groupe : les restos à tester, ceux qu'on a aimés, nos notes, nos plats.
 
 - **Privé** : pas de compte en ligne, rien n'est publié.
-- **Hors ligne d'abord** : tout est sur le téléphone ; la synchro entre les deux membres passe par un dossier partagé (puis un serveur auto-hébergé).
+- **Hors ligne d'abord** : tout est sur le téléphone ; la synchro entre les membres, s'il y en a plusieurs, passe par un dossier partagé (puis un serveur auto-hébergé).
 - **Android** : Kotlin, Jetpack Compose, Room, Hilt.
 
 ## Organisation

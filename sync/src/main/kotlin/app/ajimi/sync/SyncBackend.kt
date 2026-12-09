@@ -33,7 +33,7 @@ data class PullResult(val envelopes: List<SyncEnvelope>, val cursor: SyncCursor)
  *
  * Règles communes à toutes les implémentations :
  * - [push] est idempotent : renvoyer une entrée déjà envoyée (même [SyncEnvelope.id]) ne la duplique pas ;
- * - [pull] rend les entrées des deux membres, y compris les siennes, et un curseur pour l'appel suivant ;
+ * - [pull] rend les entrées de tous les membres, y compris les siennes, et un curseur pour l'appel suivant ;
  * - les photos sont adressées par leur SHA-256 en hexadécimal minuscule, vérifié à l'envoi.
  */
 interface SyncBackend {

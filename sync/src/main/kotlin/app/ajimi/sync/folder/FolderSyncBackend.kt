@@ -19,7 +19,7 @@ import java.io.IOException
  * ```
  *
  * Chaque membre n'écrit que dans son propre dossier et chaque lot porte l'horloge de sa première
- * entrée : les deux téléphones n'écrivent jamais le même fichier. Les copies de conflit ou les doublons
+ * entrée : deux téléphones n'écrivent jamais le même fichier. Les copies de conflit ou les doublons
  * créés par l'outil de synchro sont lus comme les autres : les entrées déjà reçues sont ignorées
  * plus loin, par leur identifiant.
  *

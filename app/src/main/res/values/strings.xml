@@ -25,7 +25,7 @@
     <string name="outing_reminder_3h">3 h avant</string>
     <string name="outing_reminder_day_before">La veille</string>
     <string name="outing_delete">Supprimer la sortie</string>
-    <string name="outing_delete_confirm">Supprimer cette sortie pour vous deux ?</string>
+    <string name="outing_delete_confirm">Supprimer cette sortie du carnet ?</string>
     <string name="outing_notifications_off">Les notifications sont coupées pour Ajimi : les rappels des sorties ne s\'afficheront pas sur ce téléphone.</string>
     <string name="outing_notifications_allow">Autoriser les notifications</string>
     <string name="outing_channel">Sorties prévues</string>
@@ -63,24 +63,24 @@
     <string name="update_error_install">L\'installation a échoué.</string>
 
     <string name="onboarding_title">Bienvenue dans Ajimi</string>
-    <string name="onboarding_body">Un carnet de restos à deux. Crée le carnet sur un téléphone, puis invite l\'autre membre depuis les réglages.</string>
+    <string name="onboarding_body">Un carnet de restos, pour toi seul ou à plusieurs. Crée ton carnet ; tu pourras inviter qui tu veux plus tard, depuis les réglages.</string>
     <string name="onboarding_create">Créer un carnet</string>
     <string name="onboarding_join">Rejoindre</string>
     <string name="onboarding_name">Ton prénom</string>
-    <string name="onboarding_name_help">Visible seulement par l\'autre membre du carnet.</string>
+    <string name="onboarding_name_help">Visible seulement par les membres du carnet.</string>
     <string name="onboarding_invitation">Code d\'invitation</string>
-    <string name="onboarding_invitation_help">Scanne le QR code de l\'autre téléphone avec l\'appareil photo, ou colle son code ici.</string>
+    <string name="onboarding_invitation_help">Scanne le QR code affiché sur le téléphone d\'un membre, ou colle son code ici.</string>
     <string name="onboarding_invitation_error">Ce code n\'est pas une invitation Ajimi.</string>
     <string name="onboarding_create_action">Créer le carnet</string>
     <string name="onboarding_join_action">Rejoindre le carnet</string>
     <string name="onboarding_already_member">Ce téléphone a déjà un carnet.</string>
 
     <string name="settings_you">Toi</string>
-    <string name="settings_members">Autre membre</string>
-    <string name="settings_no_other_member">Personne pour l\'instant : invite l\'autre membre.</string>
+    <string name="settings_members">Autres membres</string>
+    <string name="settings_no_other_member">Personne d\'autre pour l\'instant. Ajimi marche très bien seul ; invite quelqu\'un quand tu veux.</string>
     <string name="settings_rename">Changer de prénom</string>
-    <string name="settings_invite">Inviter l\'autre membre</string>
-    <string name="settings_invite_body">Sur l\'autre téléphone, scanne ce QR code avec l\'appareil photo, ou envoie-lui le code.</string>
+    <string name="settings_invite">Inviter quelqu\'un</string>
+    <string name="settings_invite_body">Sur le téléphone de la personne invitée, scanne ce QR code avec l\'appareil photo, ou envoie-lui le code. Le même code sert pour autant de personnes que tu veux.</string>
     <string name="settings_invite_share">Envoyer le code</string>
     <string name="save">Enregistrer</string>
     <string name="cancel">Annuler</string>
@@ -88,7 +88,7 @@
 
     <string name="sync_folder">Dossier de synchro</string>
     <string name="sync_no_folder">Aucun dossier choisi</string>
-    <string name="sync_explain">Choisis un dossier synchronisé entre vos deux téléphones (Syncthing, Nextcloud…). Ajimi n\'aura accès qu\'à ce dossier.</string>
+    <string name="sync_explain">Choisis un dossier synchronisé entre les téléphones du carnet (Syncthing, Nextcloud…). Ajimi n\'aura accès qu\'à ce dossier.</string>
     <string name="sync_choose">Choisir le dossier</string>
     <string name="sync_change">Changer de dossier</string>
     <string name="sync_now">Synchroniser</string>
@@ -120,7 +120,7 @@
     <string name="restaurant_note">Note libre</string>
     <string name="restaurant_too_long">Un des champs est trop long.</string>
     <string name="restaurant_delete_title">Supprimer ce resto ?</string>
-    <string name="restaurant_delete_body">Il disparaîtra aussi du téléphone de l\'autre membre.</string>
+    <string name="restaurant_delete_body">Il disparaîtra du carnet, sur tous les téléphones.</string>
     <string name="edit">Modifier</string>
     <string name="delete">Supprimer</string>
     <string name="average_out_of_ten">%1$s/10</string>
@@ -135,9 +135,9 @@
     <string name="visit_price_help">Facultatif : le total de l\'addition.</string>
     <string name="visit_price_error">Montant invalide. Écris-le comme 42 ou 38,50.</string>
     <string name="visit_comment">Commentaire</string>
-    <string name="visit_score_later">L\'autre membre donnera sa note depuis son téléphone.</string>
+    <string name="visit_score_later">Chaque membre donne sa note depuis son téléphone.</string>
     <string name="visit_delete_title">Supprimer cette visite ?</string>
-    <string name="visit_delete_body">Elle disparaîtra aussi chez l\'autre membre, avec ses notes.</string>
+    <string name="visit_delete_body">Elle disparaîtra du carnet, avec ses notes, sur tous les téléphones.</string>
     <string name="your_score">Ta note</string>
     <string name="score_you">toi %1$d</string>
     <string name="score_member">%1$s %2$d</string>
@@ -148,14 +148,14 @@
     <string name="remove_person">Retirer %1$s</string>
     <string name="rename">Renommer</string>
     <string name="people_title">Carnet de personnes</string>
-    <string name="people_explain">Les personnes avec qui vous sortez. Juste des prénoms, partagés entre vous deux.</string>
+    <string name="people_explain">Les personnes avec qui vous sortez. Juste des prénoms, partagés dans le carnet.</string>
     <string name="people_empty_title">Personne pour l\'instant</string>
     <string name="people_empty_body">Ajoute quelqu\'un dans « Avec qui » en notant une visite.</string>
     <string name="person_title">Personne</string>
     <string name="person_visits">Restos ensemble</string>
     <string name="person_no_visit">Aucune visite avec cette personne.</string>
     <string name="person_delete_title">Supprimer cette personne ?</string>
-    <string name="person_delete_body">Elle disparaîtra du carnet et des visites, chez vous deux.</string>
+    <string name="person_delete_body">Elle disparaîtra du carnet et des visites, sur tous les téléphones.</string>
     <string name="filter_with">Avec : %1$s</string>
     <string name="filter_anyone">Avec qui ?</string>
     <string name="filter_clear">Tout le monde</string>
@@ -163,7 +163,7 @@
     <string name="dishes">Plats</string>
     <string name="dishes_tasted">Plats goûtés</string>
     <string name="dishes_recommended">Prends le…</string>
-    <string name="dishes_recommended_both">vous deux</string>
+    <string name="dishes_recommended_both">plusieurs avis</string>
 
     <!-- Statistiques -->
     <string name="backup_title">Sauvegarde</string>
@@ -184,7 +184,7 @@
     <string name="backup_other_notebook">Cette sauvegarde est celle d\'un autre carnet. Rejoignez-le d\'abord avec son invitation, puis restaurez.</string>
     <string name="backup_failed">La sauvegarde n\'a pas pu être écrite ou lue. Réessayez.</string>
     <string name="stats_title">Statistiques</string>
-    <string name="stats_explain">Budget du mois, cuisines, top 10, vos écarts de notes.</string>
+    <string name="stats_explain">Budget du mois, cuisines, top 10, écarts de notes.</string>
     <string name="stats_empty">Pas encore de visite : les statistiques arriveront avec les premières.</string>
     <string name="stats_budget">Budget resto</string>
     <string name="stats_this_month">Ce mois-ci</string>
@@ -194,12 +194,13 @@
     <string name="stats_cuisines">Cuisines les plus fréquentes</string>
     <string name="stats_top">Top 10</string>
     <string name="stats_top_empty">Notez vos visites pour voir votre top.</string>
-    <string name="stats_gaps">Vous deux</string>
-    <string name="stats_gaps_none">Pas encore de resto noté par vous deux.</string>
+    <string name="stats_gaps">Toi et les autres</string>
+    <string name="stats_others">les autres</string>
+    <string name="stats_gaps_none">Pas encore de resto noté par toi et par un autre membre.</string>
     <plurals name="stats_gap_average">
-        <item quantity="one">Sur %2$d resto noté par vous deux, vos moyennes s\'écartent de %1$s point en moyenne.</item>
-        <item quantity="many">Sur %2$d restos notés par vous deux, vos moyennes s\'écartent de %1$s points en moyenne.</item>
-        <item quantity="other">Sur %2$d restos notés par vous deux, vos moyennes s\'écartent de %1$s points en moyenne.</item>
+        <item quantity="one">Sur %2$d resto noté par toi et les autres, vos moyennes s\'écartent de %1$s point en moyenne.</item>
+        <item quantity="many">Sur %2$d restos notés par toi et les autres, vos moyennes s\'écartent de %1$s points en moyenne.</item>
+        <item quantity="other">Sur %2$d restos notés par toi et les autres, vos moyennes s\'écartent de %1$s points en moyenne.</item>
     </plurals>
     <string name="stats_disagreements">Vos plus gros désaccords :</string>
     <string name="stats_disagreement_line">toi %1$s · %2$s %3$s</string>
@@ -209,7 +210,7 @@
     <string name="dish_name_required">Le nom du plat est obligatoire.</string>
     <string name="dish_comment">Commentaire court</string>
     <string name="dish_delete_title">Supprimer ce plat ?</string>
-    <string name="dish_delete_body">Il disparaîtra aussi chez l\'autre membre, avec ses notes.</string>
+    <string name="dish_delete_body">Il disparaîtra du carnet, avec ses notes, sur tous les téléphones.</string>
     <string name="photo">Photo</string>
     <string name="photo_pending">Photo pas encore arrivée : elle viendra avec la prochaine synchro.</string>
     <string name="photo_gallery">Ajouter une photo</string>
@@ -300,7 +301,7 @@
     <string name="takeout_nothing_to_do">Rien de nouveau à importer.</string>
     <string name="takeout_import">Importer</string>
     <string name="takeout_importing">Import en cours : %1$d / %2$d. Reste sur cet écran.</string>
-    <string name="takeout_done">Import terminé. Les fiches arrivent aussi sur l\'autre téléphone à la prochaine synchro.</string>
+    <string name="takeout_done">Import terminé. Les fiches arrivent aussi sur les autres téléphones du carnet à la prochaine synchro.</string>
     <string name="takeout_failed">L\'import s\'est arrêté. Ce qui a déjà été importé est gardé : relance l\'import, il ne créera pas de doublons.</string>
     <string name="takeout_again">Importer d\'autres listes</string>
     <string name="visit_date_unknown">Date inconnue</string>

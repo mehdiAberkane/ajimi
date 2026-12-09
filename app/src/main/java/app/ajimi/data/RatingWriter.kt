@@ -10,7 +10,7 @@ import javax.inject.Singleton
 
 /**
  * Les notes des membres, pour une visite ou un plat. Chaque membre ne touche qu'à sa propre note :
- * son id est déduit de (cible, membre), donc les deux téléphones écrivent chacun leur ligne.
+ * son id est déduit de (cible, membre), donc chaque téléphone écrit chacun leur ligne.
  */
 @Singleton
 class RatingWriter @Inject constructor(

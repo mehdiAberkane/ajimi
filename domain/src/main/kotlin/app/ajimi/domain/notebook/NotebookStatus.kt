@@ -9,7 +9,7 @@ sealed interface NotebookStatus {
     data object NotConfigured : NotebookStatus
 
     /**
-     * @param notebookId identifiant du carnet partagé par les deux membres.
+     * @param notebookId identifiant du carnet partagé par ses membres.
      * @param memberId identifiant de la personne qui tient ce téléphone (pas de l'appareil).
      */
     data class Configured(val notebookId: String, val memberId: String) : NotebookStatus

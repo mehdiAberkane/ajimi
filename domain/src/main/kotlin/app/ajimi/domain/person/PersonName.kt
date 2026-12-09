@@ -18,7 +18,7 @@ object PersonName {
     fun key(name: String): String = TextKey.of(name)
 
     /**
-     * L'id d'une personne est déduit de son nom : si les deux téléphones créent « Julie » chacun
+     * L'id d'une personne est déduit de son nom : si deux téléphones créent « Julie » chacun
      * de leur côté avant de se synchroniser, ils écrivent la même ligne, sans doublon.
      */
     fun idFor(name: String): String = ID_PREFIX + key(name)

@@ -26,7 +26,7 @@ data class CuisineCount(val cuisine: String, val visits: Int)
 
 data class TopRestaurant(val restaurantId: String, val name: String, val average: Double, val visits: Int)
 
-/** Un resto où les deux membres ne sont pas d'accord : la moyenne de chacun. */
+/** Un resto où vous n'êtes pas d'accord : ma moyenne, et celle des autres membres réunis. */
 data class Disagreement(val restaurantId: String, val name: String, val mine: Double, val theirs: Double) {
     val gap: Double get() = abs(mine - theirs)
 }
@@ -37,7 +37,7 @@ data class PersonalStats(
     val lastMonth: MonthBudget,
     val cuisines: List<CuisineCount>,
     val top: List<TopRestaurant>,
-    /** Restos notés par les deux membres. */
+    /** Restos notés par moi et par au moins un autre membre. */
     val sharedRestaurants: Int,
     /** Écart moyen entre vos moyennes sur ces restos ; `null` s'il n'y en a pas. */
     val averageGap: Double?,
@@ -55,10 +55,11 @@ object PersonalStatsCalculator {
     const val DISAGREEMENT_GAP = 2.0
 
     /**
-     * @param me le membre de ce téléphone ; [other] l'autre membre du carnet, s'il a rejoint.
+     * @param me le membre de ce téléphone. Ses notes sont comparées à celles de tous les autres membres
+     * réunis, qu'ils soient un ou quarante ; seul dans le carnet, pas de comparaison.
      * Les visites sans date (importées) comptent partout sauf dans le budget du mois.
      */
-    fun compute(visits: List<StatVisit>, me: String?, other: String?, today: LocalDate): PersonalStats {
+    fun compute(visits: List<StatVisit>, me: String?, today: LocalDate): PersonalStats {
         val month = YearMonth.from(today)
         val byRestaurant = visits.groupBy { it.restaurantId }
 
@@ -73,9 +74,10 @@ object PersonalStatsCalculator {
             .sortedWith(compareByDescending<CuisineCount> { it.visits }.thenBy { TextKey.of(it.cuisine) })
             .take(CUISINES_SIZE)
 
-        val compared = if (me == null || other == null) emptyList() else byRestaurant.values.mapNotNull { group ->
+        val compared = if (me == null) emptyList() else byRestaurant.values.mapNotNull { group ->
             val mine = Score.average(group.mapNotNull { it.scores[me] }) ?: return@mapNotNull null
-            val theirs = Score.average(group.mapNotNull { it.scores[other] }) ?: return@mapNotNull null
+            val theirs = Score.average(group.flatMap { visit -> visit.scores.filterKeys { it != me }.values })
+                ?: return@mapNotNull null
             Disagreement(group.first().restaurantId, group.first().restaurantName, mine, theirs)
         }
 

@@ -46,7 +46,7 @@ data class DishEditState(
     val loaded: Boolean = false,
     val name: String = "",
     val comment: String = "",
-    /** Ma note : l'autre membre note le même plat depuis son téléphone. */
+    /** Ma note : chaque membre note le même plat depuis son téléphone. */
     val score: Int? = null,
     val errors: Set<DishError> = emptySet(),
     val busy: Boolean = false,

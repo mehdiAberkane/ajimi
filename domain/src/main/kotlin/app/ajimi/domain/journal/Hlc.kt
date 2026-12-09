@@ -36,7 +36,7 @@ data class Hlc(val wallMillis: Long, val counter: Int, val node: String) : Compa
 
 /**
  * Distribue des [Hlc] toujours croissantes pour ce téléphone, même si son heure recule,
- * et avance après chaque changement reçu de l'autre membre.
+ * et avance après chaque changement reçu d'un autre membre.
  *
  * @param maxDriftMillis un changement reçu daté de plus loin dans le futur est refusé par [receive],
  *   pour qu'un téléphone mal réglé ne bloque pas l'horloge des autres.

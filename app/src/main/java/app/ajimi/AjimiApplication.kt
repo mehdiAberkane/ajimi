@@ -11,7 +11,7 @@ class AjimiApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        // Aussi quand seule la synchro réveille l'app : les sorties ajoutées par l'autre membre ont leur rappel.
+        // Aussi quand seule la synchro réveille l'app : les sorties ajoutées par les autres membres ont leur rappel.
         outingReminders.start()
     }
 }

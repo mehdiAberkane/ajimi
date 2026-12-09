@@ -80,7 +80,7 @@ class SyncRunner @Inject constructor(
             val backend = FolderSyncBackend(SafFileStore(context, folder.toUri()), notebook.notebookId)
             val parts = session.parts()
             val report = SyncEngine(backend, parts.applier, parts.clock, RoomOutbox(), MetaCursors()).run()
-            // Les photos après le journal : on sait alors lesquelles l'autre membre a ajoutées.
+            // Les photos après le journal : on sait alors lesquelles les autres membres ont ajoutées.
             PhotoSync(backend, photoFiles, RoomPhotoIndex()).run()
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())
             mutableStatus.value = SyncStatus.Done(report)

@@ -65,7 +65,8 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
                 }
             }
         }
-        Gaps(stats, state.otherName, onOpen)
+        // Seul dans le carnet : rien à comparer, la section n'a pas lieu d'être.
+        if (state.others.isNotEmpty()) Gaps(stats, state.others, onOpen)
     }
 }
 
@@ -104,7 +105,9 @@ private fun BudgetLine(label: Int, budget: MonthBudget) {
 }
 
 @Composable
-private fun Gaps(stats: PersonalStats, otherName: String, onOpen: (String) -> Unit) {
+private fun Gaps(stats: PersonalStats, others: List<String>, onOpen: (String) -> Unit) {
+    // Un seul autre membre : son prénom ; plusieurs : « les autres ».
+    val othersLabel = others.singleOrNull()?.ifBlank { null } ?: stringResource(R.string.stats_others)
     Section(R.string.stats_gaps) {
         val gap = stats.averageGap
         if (gap == null) {
@@ -121,7 +124,7 @@ private fun Gaps(stats: PersonalStats, otherName: String, onOpen: (String) -> Un
                         stringResource(
                             R.string.stats_disagreement_line,
                             Ranking.format(d.mine),
-                            otherName.ifEmpty { "?" },
+                            othersLabel,
                             Ranking.format(d.theirs),
                         ),
                     )

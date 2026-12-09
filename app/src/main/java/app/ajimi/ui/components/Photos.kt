@@ -60,7 +60,7 @@ private fun loadPhoto(context: Context, sha256: String, targetPx: Int): Bitmap? 
     return BitmapFactory.decodeFile(path, options)
 }
 
-/** Une vignette carrée ; un nuage tant que la photo de l'autre membre n'est pas arrivée. */
+/** Une vignette carrée ; un nuage tant que la photo d'un autre membre n'est pas arrivée. */
 @Composable
 fun PhotoThumbnail(sha256: String, size: Dp, modifier: Modifier = Modifier) {
     val image = rememberPhoto(sha256, targetPx = 256)

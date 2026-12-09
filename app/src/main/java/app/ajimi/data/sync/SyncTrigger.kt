@@ -5,7 +5,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Demande une synchro peu après une modification locale, pour que l'autre membre la voie vite. */
+/** Demande une synchro peu après une modification locale, pour que les autres membres la voient vite. */
 fun interface SyncTrigger {
     fun requestSoon()
 }
