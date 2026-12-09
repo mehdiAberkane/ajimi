@@ -1,5 +1,11 @@
 package app.ajimi.ui.screens
 
+import app.ajimi.data.outing.OutingReminderWorker
+import androidx.compose.material3.Switch
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.Manifest
 import android.content.Intent
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -77,6 +83,7 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.appearance_explain)) },
             modifier = Modifier.clickable(onClick = onAppearance),
         ) { Text(stringResource(R.string.appearance_title)) }
+        NotifyChangesItem(viewModel)
         ListItem(
             supportingContent = { Text(stringResource(R.string.people_explain)) },
             modifier = Modifier.clickable(onClick = onPeople),
@@ -222,4 +229,24 @@ private fun UpdateSection(
             OutlinedButton(onClick = onCheck) { Text(stringResource(R.string.update_check)) }
         }
     }
+}
+
+/** « Prévenir des changements » : l'activer demande l'autorisation des notifications si besoin. */
+@Composable
+private fun NotifyChangesItem(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val enabled by viewModel.notifyChanges.collectAsStateWithLifecycle()
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.setNotifyChanges(granted)
+    }
+    fun toggle(on: Boolean) {
+        val needsPermission = on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !OutingReminderWorker.canNotify(context)
+        if (needsPermission) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.setNotifyChanges(on)
+    }
+    ListItem(
+        supportingContent = { Text(stringResource(R.string.notify_changes_explain)) },
+        trailingContent = { Switch(checked = enabled, onCheckedChange = ::toggle) },
+        modifier = Modifier.clickable { toggle(!enabled) },
+    ) { Text(stringResource(R.string.notify_changes_title)) }
 }

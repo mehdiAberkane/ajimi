@@ -23,7 +23,18 @@ interface SyncCursorStore {
     suspend fun save(cursor: SyncCursor)
 }
 
-data class SyncReport(val pushed: Int, val received: Int, val applied: Int, val rejected: Int)
+/**
+ * [changes] : les entrées reçues et appliquées à cette passe ; [firstPull] : première lecture du dossier
+ * (arrivée dans un carnet, nouveau dossier), où tout le carnet arrive d'un coup.
+ */
+data class SyncReport(
+    val pushed: Int,
+    val received: Int,
+    val applied: Int,
+    val rejected: Int,
+    val changes: List<JournalEntry> = emptyList(),
+    val firstPull: Boolean = false,
+)
 
 /**
  * Une passe de synchro : envoie le journal local, puis applique ce que les autres membres ont envoyé.
@@ -47,7 +58,9 @@ class SyncEngine(
             if (batch.size < BATCH_SIZE) break
         }
 
-        val result = backend.pull(cursors.load())
+        val cursor = cursors.load()
+        val result = backend.pull(cursor)
+        val changes = mutableListOf<JournalEntry>()
         var applied = 0
         var rejected = 0
         for (envelope in result.envelopes) {
@@ -60,13 +73,17 @@ class SyncEngine(
             // Un téléphone très en avance ne fait pas avancer notre horloge, mais son changement est gardé.
             clock.receive(hlc)
             when (applier.apply(entry, fromRemote = true)) {
-                ApplyOutcome.APPLIED, ApplyOutcome.DEFERRED -> applied++
+                ApplyOutcome.APPLIED -> {
+                    applied++
+                    changes += entry
+                }
+                ApplyOutcome.DEFERRED -> applied++
                 ApplyOutcome.REJECTED -> rejected++
                 ApplyOutcome.DUPLICATE -> Unit
             }
         }
         cursors.save(result.cursor)
-        return SyncReport(pushed, result.envelopes.size, applied, rejected)
+        return SyncReport(pushed, result.envelopes.size, applied, rejected, changes, firstPull = cursor == null)
     }
 
     companion object {
