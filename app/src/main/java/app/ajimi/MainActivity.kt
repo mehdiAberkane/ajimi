@@ -14,6 +14,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.data.appearance.AppearanceStore
+import app.ajimi.data.notify.LongTimeReminders
 import app.ajimi.data.sync.SyncWorker
 import app.ajimi.ui.AjimiAppRoot
 import app.ajimi.ui.RootState
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         SyncWorker.schedule(this)
+        LongTimeReminders.schedule(this)
     }
 
     override fun onNewIntent(intent: Intent) {
