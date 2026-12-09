@@ -73,6 +73,7 @@ fun RestaurantDetailScreen(
     onAddVisit: (String) -> Unit,
     onEditVisit: (restaurantId: String, visitId: String) -> Unit,
     onDish: (visitId: String, dishId: String?) -> Unit,
+    onPlan: (restaurantId: String) -> Unit,
     onGone: () -> Unit,
     viewModel: RestaurantDetailViewModel = hiltViewModel(),
 ) {
@@ -113,6 +114,9 @@ fun RestaurantDetailScreen(
                 RestaurantInfo(current.restaurant, current.average)
                 if (current.recommended.isNotEmpty()) RecommendedSection(current.recommended)
                 if (current.tastedDishes.isNotEmpty()) TastedDishesSection(current.tastedDishes)
+                OutlinedButton(onClick = { onPlan(id) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.outing_plan))
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onEdit(id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.edit)) }
                     OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) {

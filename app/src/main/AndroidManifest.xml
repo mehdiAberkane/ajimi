@@ -7,6 +7,8 @@
 
     <!-- Réseau : mises à jour depuis GitHub (AJI-26) et recherche d'adresse Nominatim (AJI-11), sur action de l'utilisateur. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Rappels des sorties prévues (AJI-29) : demandée quand on prévoit une sortie avec rappel. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- AJI-11 : « Je suis ici », position approximative demandée au moment du clic. Jamais la position précise. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location" android:required="false" />

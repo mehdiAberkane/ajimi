@@ -3,6 +3,7 @@ package app.ajimi.ui.navigation
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -17,6 +18,14 @@ data object TriedRoute
 
 @Serializable
 data object TonightRoute
+
+/** L'agenda des sorties prévues. */
+@Serializable
+data object CalendarRoute
+
+/** Création ([id] nul, préremplie par [dateEpochDay] et [restaurantId]) ou modification d'une sortie. */
+@Serializable
+data class OutingEditRoute(val id: String? = null, val dateEpochDay: Long? = null, val restaurantId: String? = null)
 
 /** La carte des restos. */
 @Serializable
@@ -62,6 +71,7 @@ enum class TopLevelTab(
     TRIED(TriedRoute, R.string.tab_tried, Icons.Outlined.CheckCircle),
     MAP(MapRoute, R.string.tab_map, MapIcon),
     TONIGHT(TonightRoute, R.string.tab_tonight, Icons.Outlined.Search),
+    CALENDAR(CalendarRoute, R.string.tab_calendar, Icons.Outlined.DateRange),
 }
 
 /** Création (dishId nul) ou modification d'un plat d'une visite, avec ma note. */

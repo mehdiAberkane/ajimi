@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
 import app.ajimi.data.journal.NotebookSession
-import app.ajimi.data.journal.RoomJournalPersistence
+import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.PhotoUploadEntity
 import app.ajimi.data.photo.LocalPhotoFiles
@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -70,6 +69,7 @@ class SyncRunner @Inject constructor(
     /** @return faux si la synchro n'a pas pu se faire (pas de carnet, pas de dossier, dossier inaccessible). */
     suspend fun run(): Boolean = mutex.withLock {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
+        replayDeferred()
         val folder = meta.observe(MetaKey.SYNC_FOLDER).first()
         if (folder == null) {
             mutableStatus.value = SyncStatus.NoFolder
@@ -95,13 +95,20 @@ class SyncRunner @Inject constructor(
         }
     }
 
+    /**
+     * Les entrées reçues avant une mise à jour de l'app (nouveau type d'entité…) sont gardées sans être appliquées :
+     * on les rejoue à chaque synchro, avant tout, pour qu'elles prennent effet dès que l'app sait les lire.
+     */
+    private suspend fun replayDeferred() {
+        val deferred = db.journalDao().deferred()
+        if (deferred.isEmpty()) return
+        val applier = session.parts().applier
+        deferred.forEach { applier.replay(it.toEntry()) }
+    }
+
     private inner class RoomOutbox : SyncOutbox {
         override suspend fun pending(limit: Int): List<JournalEntry> = db.journalDao().pending(limit).map {
-            JournalEntry(
-                id = it.id, notebookId = it.notebookId, authorId = it.authorId, hlc = it.hlc,
-                schemaVersion = it.schemaVersion, entityType = it.entityType, entityId = it.entityId,
-                fields = RoomJournalPersistence.JSON.decodeFromString(JsonObject.serializer(), it.fields),
-            )
+            it.toEntry()
         }
 
         override suspend fun markPushed(ids: List<String>) = db.journalDao().markPushed(ids)

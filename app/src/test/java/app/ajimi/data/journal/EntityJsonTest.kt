@@ -1,5 +1,6 @@
 package app.ajimi.data.journal
 
+import app.ajimi.data.local.OutingEntity
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.journal.EntityType
@@ -35,6 +36,21 @@ class EntityJsonTest {
         )
         val merged = JournalMerge.merge(null, emptyMap(), entry).state
         assertEquals(resto, json.decodeFromJsonElement(RestaurantEntity.serializer(), merged))
+    }
+
+    @Test
+    fun `an outing survives the trip through the journal`() {
+        val outing = OutingEntity(
+            id = "o1", restaurantId = "r1", dateEpochDay = 20_800, minuteOfDay = 19 * 60 + 30,
+            note = "Réserver", reminderMinutes = 180, createdAt = 1_000,
+        )
+        val fields = json.encodeToJsonElement(OutingEntity.serializer(), outing).jsonObject - JournalEntry.FIELD_ID
+        val entry = JournalEntry(
+            id = UuidV7.generate(), notebookId = "nb", authorId = "a", hlc = Hlc(1, 0, "a").encode(),
+            schemaVersion = 1, entityType = EntityType.OUTING.wire, entityId = "o1", fields = JsonObject(fields),
+        )
+        val merged = JournalMerge.merge(null, emptyMap(), entry).state
+        assertEquals(outing, json.decodeFromJsonElement(OutingEntity.serializer(), merged))
     }
 
     @Test

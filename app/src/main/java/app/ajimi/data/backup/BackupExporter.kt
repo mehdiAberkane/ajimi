@@ -2,21 +2,18 @@ package app.ajimi.data.backup
 
 import android.content.Context
 import android.net.Uri
-import app.ajimi.data.journal.RoomJournalPersistence
+import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.data.local.BackupDao
-import app.ajimi.data.local.JournalEntryEntity
 import app.ajimi.data.local.PhotoDao
 import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.backup.BackupManifest
-import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
@@ -77,16 +74,6 @@ class BackupExporter @Inject constructor(
         BackupExport(written, photos.size, restaurants.size, visits.size)
     }
 
-    private fun JournalEntryEntity.toEntry() = JournalEntry(
-        id = id,
-        notebookId = notebookId,
-        authorId = authorId,
-        hlc = hlc,
-        schemaVersion = schemaVersion,
-        entityType = entityType,
-        entityId = entityId,
-        fields = RoomJournalPersistence.JSON.decodeFromString(JsonObject.serializer(), fields),
-    )
 
     companion object {
         const val PAGE = 500

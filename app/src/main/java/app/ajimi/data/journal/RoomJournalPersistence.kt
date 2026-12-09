@@ -7,6 +7,7 @@ import app.ajimi.data.local.FieldClockEntity
 import app.ajimi.data.local.JournalEntryEntity
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.PersonEntity
+import app.ajimi.data.local.OutingEntity
 import app.ajimi.data.local.PhotoEntity
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
@@ -45,6 +46,7 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
         EntityType.PERSON to Adapter(PersonEntity.serializer(), entities::person, entities::upsert),
         EntityType.VISIT_PERSON to Adapter(VisitPersonEntity.serializer(), entities::visitPerson, entities::upsert),
         EntityType.PHOTO to Adapter(PhotoEntity.serializer(), entities::photo, entities::upsert),
+        EntityType.OUTING to Adapter(OutingEntity.serializer(), entities::outing, entities::upsert),
     )
 
     override suspend fun <R> transaction(block: suspend () -> R): R = db.withTransaction { block() }
@@ -80,6 +82,8 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
         )
     }
 
+    override suspend fun markApplied(id: String) = journal.markApplied(id)
+
     private fun adapter(type: EntityType): Adapter<*> = adapters.getValue(type)
 
     private suspend fun <T> Adapter<T>.loadJson(id: String): JsonObject? =
@@ -98,6 +102,18 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
     }
 
     companion object {
+        /** L'entrée telle que l'envoie la synchro. */
+        fun JournalEntryEntity.toEntry(): JournalEntry = JournalEntry(
+            id = id,
+            notebookId = notebookId,
+            authorId = authorId,
+            hlc = hlc,
+            schemaVersion = schemaVersion,
+            entityType = entityType,
+            entityId = entityId,
+            fields = JSON.decodeFromString(JsonObject.serializer(), fields),
+        )
+
         /** Les champs inconnus (ajoutés par une version plus récente) sont ignorés, pas refusés. */
         val JSON = Json {
             ignoreUnknownKeys = true

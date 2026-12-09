@@ -122,6 +122,24 @@ data class PhotoEntity(
     val deletedAt: Long? = null,
 )
 
+/**
+ * Une sortie prévue, partagée entre les deux membres. [restaurantId] vide : resto pas encore choisi,
+ * c'est [title] qui la nomme. Le rappel ([reminderMinutes] avant) est notifié sur chaque téléphone.
+ */
+@Serializable
+@Entity(tableName = "outing", indices = [Index("dateEpochDay"), Index("deletedAt")])
+data class OutingEntity(
+    @PrimaryKey val id: String,
+    val restaurantId: String = "",
+    val title: String = "",
+    val dateEpochDay: Long = 0,
+    val minuteOfDay: Int = 20 * 60,
+    val note: String = "",
+    val reminderMinutes: Int? = null,
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+)
+
 /** Horloge du dernier changement retenu, champ par champ (dernière écriture gagnante). */
 @Entity(tableName = "field_clock", primaryKeys = ["entityType", "entityId", "field"])
 data class FieldClockEntity(

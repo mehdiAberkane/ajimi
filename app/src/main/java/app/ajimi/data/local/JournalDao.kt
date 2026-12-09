@@ -23,6 +23,9 @@ interface JournalDao {
     @Query("SELECT * FROM journal WHERE applied = 0 ORDER BY hlc")
     suspend fun deferred(): List<JournalEntryEntity>
 
+    @Query("UPDATE journal SET applied = 1 WHERE id = :id")
+    suspend fun markApplied(id: String)
+
     @Query("SELECT MAX(hlc) FROM journal")
     suspend fun maxHlc(): String?
 
@@ -67,4 +70,7 @@ interface EntityDao {
 
     @Query("SELECT * FROM photo WHERE id = :id") suspend fun photo(id: String): PhotoEntity?
     @Upsert suspend fun upsert(entity: PhotoEntity)
+
+    @Query("SELECT * FROM outing WHERE id = :id") suspend fun outing(id: String): OutingEntity?
+    @Upsert suspend fun upsert(entity: OutingEntity)
 }

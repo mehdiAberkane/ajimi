@@ -1,0 +1,39 @@
+package app.ajimi.data.outing
+
+import app.ajimi.data.local.OutingEntity
+import app.ajimi.data.local.OutingRow
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class PlannedRemindersTest {
+    private val zone = ZoneId.of("Europe/Paris")
+    private val day = LocalDate.of(2030, 6, 14).toEpochDay()
+    private val now = ZonedDateTime.of(2030, 6, 14, 12, 0, 0, 0, zone).toInstant()
+
+    private fun row(id: String, reminder: Int?, minute: Int = 20 * 60, resto: String? = null, title: String = "") =
+        OutingRow(OutingEntity(id = id, title = title, dateEpochDay = day, minuteOfDay = minute, reminderMinutes = reminder), resto)
+
+    @Test
+    fun `only reminders still to come are planned`() {
+        val planned = plannedReminders(
+            listOf(
+                row("a", 60, resto = "Takara"),
+                row("b", null),
+                row("c", 24 * 60, title = "Anniversaire"), // la veille : déjà passée
+            ),
+            zone,
+            now,
+        )
+        assertEquals(listOf("a"), planned.map { it.outingId })
+        assertEquals(ZonedDateTime.of(2030, 6, 14, 19, 0, 0, 0, zone).toInstant(), planned.single().at)
+        assertEquals("Takara", planned.single().name)
+    }
+
+    @Test
+    fun `without a resto the title names the reminder`() {
+        assertEquals("Anniversaire", plannedReminders(listOf(row("c", 60, title = "Anniversaire")), zone, now).single().name)
+    }
+}

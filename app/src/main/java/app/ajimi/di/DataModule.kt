@@ -8,6 +8,7 @@ import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.BackupDao
 import app.ajimi.data.local.DishDao
 import app.ajimi.data.local.MemberDao
+import app.ajimi.data.local.OutingDao
 import app.ajimi.data.local.PersonDao
 import app.ajimi.data.local.PhotoDao
 import app.ajimi.data.photo.LocalPhotoFiles
@@ -57,6 +58,9 @@ object DatabaseModule {
 
     @Provides
     fun backupDao(db: AjimiDatabase): BackupDao = db.backupDao()
+
+    @Provides
+    fun outingDao(db: AjimiDatabase): OutingDao = db.outingDao()
 
     @Provides
     @Singleton

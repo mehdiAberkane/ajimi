@@ -25,10 +25,16 @@ import androidx.room.TypeConverters
         FieldClockEntity::class,
         JournalEntryEntity::class,
         PhotoUploadEntity::class,
+        OutingEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 @TypeConverters(Converters::class)
 abstract class AjimiDatabase : RoomDatabase() {
@@ -42,6 +48,7 @@ abstract class AjimiDatabase : RoomDatabase() {
     abstract fun dishDao(): DishDao
     abstract fun photoDao(): PhotoDao
     abstract fun backupDao(): BackupDao
+    abstract fun outingDao(): OutingDao
 
     companion object {
         const val NAME = "ajimi.db"
