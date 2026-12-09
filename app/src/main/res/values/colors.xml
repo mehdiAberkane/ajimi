@@ -3,4 +3,11 @@
     <color name="ajimi_background">#FFFBF8F3</color>
     <color name="ajimi_icon_background">#FFB5482A</color>
     <color name="ajimi_icon_foreground">#FFFBF8F3</color>
+    <!-- Widget « Ce soir ? » : couleurs de la palette Ajimi, claire ou sombre selon le téléphone. -->
+    <color name="widget_background">#FFFBF8F3</color>
+    <color name="widget_text">#FF221A16</color>
+    <color name="widget_muted">#FF53433E</color>
+    <color name="widget_accent">#FFB5482A</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+    <color name="widget_card">#FFF3E4DC</color>
 </resources>

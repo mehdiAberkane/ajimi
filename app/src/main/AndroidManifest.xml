@@ -56,6 +56,18 @@
         <receiver
             android:name=".update.InstallResultReceiver"
             android:exported="false" />
+        <!-- Widget « Ce soir ? » (AJI-25) : seul le système peut lui envoyer ses mises à jour. -->
+        <receiver
+            android:name=".widget.TonightWidget"
+            android:exported="false"
+            android:label="@string/widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_tonight_info" />
+        </receiver>
         <!-- Photo prise avec l'appareil photo : un fichier temporaire dans le cache, effacé après import. -->
         <provider
             android:name="androidx.core.content.FileProvider"

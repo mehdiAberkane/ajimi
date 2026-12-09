@@ -32,6 +32,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.ajimi.R
+import app.ajimi.data.OpenTarget
 import app.ajimi.ui.navigation.SettingsRoute
 import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
@@ -74,6 +75,15 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
     val sharedPlace by shareViewModel.place.collectAsStateWithLifecycle()
     LaunchedEffect(sharedPlace) {
         if (sharedPlace != null) navController.navigate(RestaurantEditRoute(fromShare = true)) { launchSingleTop = true }
+    }
+    val openTarget by shareViewModel.openTarget.collectAsStateWithLifecycle()
+    LaunchedEffect(openTarget) {
+        when (val target = openTarget) {
+            null -> return@LaunchedEffect
+            OpenTarget.Tonight -> navController.navigateToTab(TopLevelTab.TONIGHT)
+            is OpenTarget.Restaurant -> navController.navigate(RestaurantRoute(target.id)) { launchSingleTop = true }
+        }
+        shareViewModel.consumeOpenTarget()
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination

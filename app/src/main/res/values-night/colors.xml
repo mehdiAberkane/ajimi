@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ajimi_background">#FF1A1411</color>
+    <!-- Widget « Ce soir ? » : couleurs de la palette Ajimi, claire ou sombre selon le téléphone. -->
+    <color name="widget_background">#FF2A211D</color>
+    <color name="widget_text">#FFF0DFD9</color>
+    <color name="widget_muted">#FFD8C2BA</color>
+    <color name="widget_accent">#FFFFB59E</color>
+    <color name="widget_on_accent">#FF5F1600</color>
+    <color name="widget_card">#FF53433E</color>
 </resources>
