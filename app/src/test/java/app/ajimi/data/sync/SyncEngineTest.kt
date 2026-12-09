@@ -56,6 +56,28 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `the report lists what was received from the others, and tells the first pull apart`() = runTest {
+        backends().forEach { backend ->
+            val a = Phone("member-a", notebook, backend()) { 1_000L }
+            val b = Phone("member-b", notebook, backend()) { 1_000L }
+            a.writer.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("name", "Chez Lu"); put("createdAt", 1) })
+            a.engine.run()
+
+            val first = b.engine.run()
+            assertEquals(true, first.firstPull)
+            assertEquals(listOf("r1"), first.changes.map { it.entityId })
+
+            a.writer.write(EntityType.RESTAURANT, "r2", buildJsonObject { put("name", "Takara"); put("createdAt", 2) })
+            a.engine.run()
+            val next = b.engine.run()
+            assertEquals(false, next.firstPull)
+            assertEquals(listOf("r2"), next.changes.map { it.entityId })
+            // Ses propres entrées, relues dans le dossier, ne reviennent pas comme des changements.
+            assertEquals(emptyList(), a.engine.run().changes)
+        }
+    }
+
+    @Test
     fun `concurrent edits converge on both phones`() = runTest {
         backends().forEach { backend ->
             var wall = 1_000L

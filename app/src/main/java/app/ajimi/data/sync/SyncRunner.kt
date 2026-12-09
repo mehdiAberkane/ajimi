@@ -7,6 +7,7 @@ import androidx.core.net.toUri
 import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.local.PhotoUploadEntity
 import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.data.photo.PhotoIndex
@@ -47,6 +48,7 @@ class SyncRunner @Inject constructor(
     private val session: NotebookSession,
     private val observeStatus: ObserveNotebookStatus,
     private val photoFiles: LocalPhotoFiles,
+    private val changeNotifier: ChangeNotifier,
 ) {
     private val mutex = Mutex()
     private val mutableStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
@@ -84,6 +86,8 @@ class SyncRunner @Inject constructor(
             PhotoSync(backend, photoFiles, RoomPhotoIndex()).run()
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())
             mutableStatus.value = SyncStatus.Done(report)
+            // Après le journal et les photos : la notification ne doit pas faire échouer la synchro.
+            runCatching { changeNotifier.notify(report, notebook.memberId) }
             true
         } catch (_: IOException) {
             mutableStatus.value = SyncStatus.FolderUnavailable

@@ -24,6 +24,22 @@
     <string name="palette_papier">Papier</string>
     <string name="palette_neon">Néon</string>
     <string name="palette_terminal">Terminal</string>
+    <string name="notify_changes_title">Prévenir des changements</string>
+    <string name="notify_changes_explain">Une notification quand d\'autres membres ajoutent ou modifient des fiches.</string>
+    <string name="notify_changes_by">%1$s a mis à jour le carnet</string>
+    <string name="notify_changes">Le carnet a été mis à jour</string>
+    <string name="notify_channel">Changements du carnet</string>
+    <string name="notify_channel_description">Fiches ajoutées ou modifiées par les autres membres.</string>
+    <plurals name="notify_added">
+        <item quantity="one">Nouveau resto : %2$s</item>
+        <item quantity="many">%1$d nouveaux restos : %2$s</item>
+        <item quantity="other">%1$d nouveaux restos : %2$s</item>
+    </plurals>
+    <plurals name="notify_changed">
+        <item quantity="one">Fiche modifiée : %2$s</item>
+        <item quantity="many">%1$d fiches modifiées : %2$s</item>
+        <item quantity="other">%1$d fiches modifiées : %2$s</item>
+    </plurals>
     <string name="tab_calendar">Agenda</string>
     <string name="outing_title">Sortie</string>
     <string name="outing_plan">Prévoir une sortie</string>

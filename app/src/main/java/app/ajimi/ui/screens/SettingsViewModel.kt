@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.BuildConfig
 import app.ajimi.data.NotebookSetup
+import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.domain.notebook.Invitation
@@ -40,7 +41,11 @@ class SettingsViewModel @Inject constructor(
     observeNotebookStatus: ObserveNotebookStatus,
     memberDao: MemberDao,
     private val setup: NotebookSetup,
+    private val changeNotifier: ChangeNotifier,
 ) : ViewModel() {
+
+    val notifyChanges: StateFlow<Boolean> = changeNotifier.enabled
+    fun setNotifyChanges(value: Boolean) = changeNotifier.setEnabled(value)
 
     val state: StateFlow<SettingsUiState> = combine(observeNotebookStatus(), memberDao.observeActive(), ::settingsState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
