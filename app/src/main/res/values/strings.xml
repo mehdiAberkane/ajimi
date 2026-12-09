@@ -158,6 +158,16 @@
     <string name="edit">Modifier</string>
     <string name="delete">Supprimer</string>
     <string name="average_out_of_ten">%1$s/10</string>
+    <string name="share">Partager</string>
+    <string name="share_title">Partager la fiche</string>
+    <string name="share_explain">À un ami, par l\'appli de ton choix. Seuls le nom, l\'adresse, la note du carnet et les plats à prendre sont envoyés : pas vos commentaires ni avec qui vous y êtes allés.</string>
+    <string name="share_as_text">En texte</string>
+    <string name="share_as_image">En image</string>
+    <string name="share_chooser">Partager la fiche</string>
+    <string name="share_score">%1$s/10 dans notre carnet</string>
+    <string name="share_dishes">À prendre : %1$s</string>
+    <string name="share_dishes_title">À PRENDRE</string>
+    <string name="share_footer">Noté dans Ajimi</string>
     <string name="ok">OK</string>
     <string name="visits">Visites</string>
     <string name="visits_empty">Pas encore de visite : le resto reste dans « À tester ».</string>

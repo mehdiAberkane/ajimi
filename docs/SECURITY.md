@@ -54,6 +54,13 @@ l'utilisateur : rien n'est envoyé à Google ni ailleurs, et l'archive n'est pas
 CSV sont décompressés, chacun borné à 2 Mo et 5 000 lignes, 20 Mo et 5 000 entrées au plus par
 archive ; seuls les liens Google Maps sont gardés.
 
+Partager une fiche (AJI-22) passe par le menu de partage d'Android, vers l'appli que l'utilisateur
+choisit : Ajimi n'envoie rien lui-même. Ne sont partagés que le nom, la cuisine, la gamme de prix,
+le quartier, l'adresse, la moyenne du carnet, les plats recommandés et un lien vers le lieu (celui
+de la fiche, sinon une recherche Google Maps que l'ami ouvrira s'il veut) ; jamais les notes libres,
+les commentaires, « Recommandé par » ni « Avec qui ». L'image est écrite dans le cache
+(`cache/share/`), prêtée en lecture seule par FileProvider, et effacée au partage suivant.
+
 Aucun journal (`Log`), aucun outil d'analyse, aucune publicité.
 
 ## Sauvegarde Android
