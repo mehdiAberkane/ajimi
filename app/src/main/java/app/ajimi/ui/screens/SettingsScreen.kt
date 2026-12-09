@@ -84,6 +84,7 @@ fun SettingsScreen(
             modifier = Modifier.clickable(onClick = onAppearance),
         ) { Text(stringResource(R.string.appearance_title)) }
         NotifyChangesItem(viewModel)
+        LongTimeItem(viewModel)
         ListItem(
             supportingContent = { Text(stringResource(R.string.people_explain)) },
             modifier = Modifier.clickable(onClick = onPeople),
@@ -234,19 +235,30 @@ private fun UpdateSection(
 /** « Prévenir des changements » : l'activer demande l'autorisation des notifications si besoin. */
 @Composable
 private fun NotifyChangesItem(viewModel: SettingsViewModel) {
-    val context = LocalContext.current
     val enabled by viewModel.notifyChanges.collectAsStateWithLifecycle()
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        viewModel.setNotifyChanges(granted)
-    }
+    NotificationSwitch(R.string.notify_changes_title, R.string.notify_changes_explain, enabled, viewModel::setNotifyChanges)
+}
+
+/** « Rappels “ça fait longtemps” » (AJI-24). */
+@Composable
+private fun LongTimeItem(viewModel: SettingsViewModel) {
+    val enabled by viewModel.longTime.collectAsStateWithLifecycle()
+    NotificationSwitch(R.string.long_time_setting, R.string.long_time_setting_explain, enabled, viewModel::setLongTime)
+}
+
+/** Un réglage de notification : l'activer demande l'autorisation des notifications si besoin. */
+@Composable
+private fun NotificationSwitch(title: Int, explain: Int, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> onChange(granted) }
     fun toggle(on: Boolean) {
         val needsPermission = on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !OutingReminderWorker.canNotify(context)
-        if (needsPermission) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.setNotifyChanges(on)
+        if (needsPermission) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else onChange(on)
     }
     ListItem(
-        supportingContent = { Text(stringResource(R.string.notify_changes_explain)) },
+        supportingContent = { Text(stringResource(explain)) },
         trailingContent = { Switch(checked = enabled, onCheckedChange = ::toggle) },
         modifier = Modifier.clickable { toggle(!enabled) },
-    ) { Text(stringResource(R.string.notify_changes_title)) }
+    ) { Text(stringResource(title)) }
 }

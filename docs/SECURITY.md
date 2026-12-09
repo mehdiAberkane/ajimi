@@ -9,7 +9,7 @@ fonctionnalité qui touche aux permissions, au réseau, aux fichiers ou à la sy
 |---|---|---|
 | `INTERNET` | Mises à jour depuis GitHub (AJI-26), recherche d'adresse Nominatim (AJI-11) | Sur action de l'utilisateur seulement |
 | `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) | Demandée au premier appui, jamais au lancement ; jamais la position précise |
-| `POST_NOTIFICATIONS` | Rappels des sorties prévues (AJI-29) ; fiches ajoutées ou modifiées par les autres membres (AJI-30) | Demandée en enregistrant une sortie avec rappel, depuis l'agenda, ou en activant « Prévenir des changements » ; refusée, rien ne s'affiche, rien d'autre ne change |
+| `POST_NOTIFICATIONS` | Rappels des sorties prévues (AJI-29) ; fiches ajoutées ou modifiées par les autres membres (AJI-30) ; rappels « ça fait longtemps » (AJI-24) | Demandée en enregistrant une sortie avec rappel, depuis l'agenda, ou en activant « Prévenir des changements » ou « Rappels “ça fait longtemps” » ; refusée, rien ne s'affiche, rien d'autre ne change |
 | `REQUEST_INSTALL_PACKAGES` | Installer une mise à jour téléchargée et vérifiée | Android la fait accorder dans ses réglages, une fois |
 | `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` | Ajoutées par WorkManager pour la synchro en arrière-plan | Permissions « normales », sans demande à l'utilisateur |
 
@@ -18,6 +18,8 @@ celles des autres membres) : rien ne part du téléphone, pas de service de noti
 notification (nom du resto, jour, heure) peut s'afficher sur l'écran verrouillé selon les réglages Android.
 Les notifications de changements sont calculées sur le téléphone, après la synchro, à partir du journal
 reçu ; rien ne sort du téléphone. Elles montrent le prénom de l'auteur et le nom des restos.
+Les rappels « ça fait longtemps » sont choisis sur le téléphone, à partir du carnet, au plus un
+par semaine et en journée ; les jours des rappels restent dans les préférences du téléphone.
 Pas d'`SCHEDULE_EXACT_ALARM` : un rappel peut arriver quelques minutes en retard, c'est assumé.
 
 Retirées ou évitées :
