@@ -173,6 +173,14 @@
     <string name="edit">Modifier</string>
     <string name="delete">Supprimer</string>
     <string name="average_out_of_ten">%1$s/10</string>
+    <string name="widget_title">Ce soir ?</string>
+    <string name="widget_description">Un resto du carnet au hasard, ouvert à cette heure</string>
+    <string name="widget_another">Un autre</string>
+    <string name="widget_to_try">à tester</string>
+    <string name="widget_preview_name">Chez Nico</string>
+    <string name="widget_preview_details">Bistrot · Lyon 1er · 8,5/10</string>
+    <string name="widget_empty">Rien pour l\'instant</string>
+    <string name="widget_empty_details">Ajoute des restos dans Ajimi</string>
     <string name="share">Partager</string>
     <string name="share_title">Partager la fiche</string>
     <string name="share_explain">À un ami, par l\'appli de ton choix. Seuls le nom, l\'adresse, la note du carnet et les plats à prendre sont envoyés : pas vos commentaires ni avec qui vous y êtes allés.</string>

@@ -63,6 +63,11 @@ de la fiche, sinon une recherche Google Maps que l'ami ouvrira s'il veut) ; jama
 les commentaires, « Recommandé par » ni « Avec qui ». L'image est écrite dans le cache
 (`cache/share/`), prêtée en lecture seule par FileProvider, et effacée au partage suivant.
 
+Le widget « Ce soir ? » (AJI-25) lit le carnet sur le téléphone et affiche sur l'écran d'accueil le
+nom, la cuisine, le quartier et la note d'un resto : visible de qui voit l'écran d'accueil. Son
+récepteur n'est pas exporté ; l'écran qu'il ouvre (« Ce soir ? » ou une fiche) passe par une
+intention explicite vers l'activité, et l'id reçu ne sert qu'à naviguer.
+
 Aucun journal (`Log`), aucun outil d'analyse, aucune publicité.
 
 ## Sauvegarde Android
