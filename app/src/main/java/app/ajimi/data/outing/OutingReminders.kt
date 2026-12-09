@@ -33,7 +33,7 @@ internal fun plannedReminders(rows: List<OutingRow>, zone: ZoneId, now: Instant)
 }
 
 /**
- * Tient les rappels des sorties à jour sur ce téléphone, qu'elles viennent d'ici ou de l'autre membre :
+ * Tient les rappels des sorties à jour sur ce téléphone, qu'elles viennent d'ici ou des autres membres :
  * à chaque changement des sorties à venir, les rappels sont reposés (WorkManager les garde après un redémarrage).
  */
 @Singleton

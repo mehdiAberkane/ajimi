@@ -15,7 +15,7 @@ data class PhotoSyncReport(val uploaded: Int, val downloaded: Int, val missing: 
 
 /**
  * Après le journal, les photos : on envoie celles d'ici que le transport n'a pas encore,
- * on récupère celles de l'autre membre qui manquent ici. Une photo de l'autre membre peut arriver
+ * on récupère celles des autres membres qui manquent ici. Une photo d'un autre membre peut arriver
  * après sa fiche : elle reste « manquante » jusqu'à une prochaine synchro.
  */
 class PhotoSync(

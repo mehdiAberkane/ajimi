@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 // Une palette chaude, « terre cuite et bouillon », la même sur tous les téléphones :
-// pas de couleurs dynamiques, pour que les deux membres voient le même carnet.
+// pas de couleurs dynamiques, pour que tous les membres voient le même carnet.
 private val Terracotta = Color(0xFFB5482A)
 private val TerracottaLight = Color(0xFFFFB59E)
 private val Broth = Color(0xFF7A5C2E)

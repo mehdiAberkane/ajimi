@@ -26,7 +26,7 @@ interface SyncCursorStore {
 data class SyncReport(val pushed: Int, val received: Int, val applied: Int, val rejected: Int)
 
 /**
- * Une passe de synchro : envoie le journal local, puis applique ce que l'autre membre a envoyé.
+ * Une passe de synchro : envoie le journal local, puis applique ce que les autres membres ont envoyé.
  * Le transport ([SyncBackend]) peut être le dossier partagé ou, plus tard, le serveur : rien ici n'en dépend.
  */
 class SyncEngine(

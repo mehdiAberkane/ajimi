@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import javax.inject.Inject
 
-data class StatsState(val loaded: Boolean = false, val stats: PersonalStats? = null, val otherName: String = "")
+/** [others] : les prénoms des autres membres du carnet ; vide quand on est seul. */
+data class StatsState(val loaded: Boolean = false, val stats: PersonalStats? = null, val others: List<String> = emptyList())
 
 internal fun statsState(
     rows: List<StatVisitRow>,
@@ -35,8 +36,8 @@ internal fun statsState(
     val visits = rows.map {
         StatVisit(it.restaurantId, it.restaurantName, it.cuisine, it.dateEpochDay, it.pricePaidCents, scores[it.visitId].orEmpty())
     }
-    val other = members.firstOrNull { it.id != me }
-    return StatsState(true, PersonalStatsCalculator.compute(visits, me, other?.id, today), other?.name.orEmpty())
+    val others = members.filter { it.id != me }.map { it.name }
+    return StatsState(true, PersonalStatsCalculator.compute(visits, me, today), others)
 }
 
 @HiltViewModel

@@ -14,7 +14,7 @@ fonctionnalité qui touche aux permissions, au réseau, aux fichiers ou à la sy
 | `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` | Ajoutées par WorkManager pour la synchro en arrière-plan | Permissions « normales », sans demande à l'utilisateur |
 
 Les rappels sont posés sur chaque téléphone par WorkManager, à partir des sorties du carnet (les siennes et
-celles de l'autre membre) : rien ne part du téléphone, pas de service de notifications push. Le texte de la
+celles des autres membres) : rien ne part du téléphone, pas de service de notifications push. Le texte de la
 notification (nom du resto, jour, heure) peut s'afficher sur l'écran verrouillé selon les réglages Android.
 Pas d'`SCHEDULE_EXACT_ALARM` : un rappel peut arriver quelques minutes en retard, c'est assumé.
 
@@ -107,7 +107,7 @@ faits sur le téléphone ; elles sont couvertes par `JournalApplierTest`, `Folde
 
 - **Le journal est en clair dans le dossier partagé.** Noms, notes, commentaires et photos y sont
   lisibles par quiconque accède au dossier : l'hébergeur s'il s'agit d'un nuage (Nextcloud, Drive…),
-  ou un autre appareil synchronisé. À préférer : Syncthing entre les deux téléphones, ou un dossier
+  ou un autre appareil synchronisé. À préférer : Syncthing entre les téléphones du carnet, ou un dossier
   chiffré. Le serveur auto-hébergé (AJI-20, option B) devra chiffrer et authentifier.
 - **Qui peut écrire dans le dossier peut se faire passer pour un membre** : rien n'est signé
   cryptographiquement en V1. Les validations ci-dessus limitent les dégâts (tailles, forme,

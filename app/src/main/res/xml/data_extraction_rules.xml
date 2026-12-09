@@ -2,7 +2,7 @@
 <!--
   Décidé en revue sécurité (AJI-13) : rien ne part dans la sauvegarde Google ni dans un transfert
   d'appareil. Le carnet (noms, notes, photos, identifiants du carnet et du membre) n'a pas à quitter
-  le téléphone en dehors du dossier de synchro choisi par l'utilisateur ; l'autre membre en garde
+  le téléphone en dehors du dossier de synchro choisi par l'utilisateur ; les autres membres en gardent
   une copie complète, ce qui sert de sauvegarde. Voir docs/SECURITY.md.
 -->
 <data-extraction-rules>

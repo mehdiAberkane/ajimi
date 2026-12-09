@@ -64,7 +64,7 @@ class RestaurantRepository @Inject constructor(
         return after.id
     }
 
-    /** Suppression douce : le resto disparaît des deux téléphones, mais reste dans le journal. */
+    /** Suppression douce : le resto disparaît de tous les téléphones, mais reste dans le journal. */
     suspend fun delete(id: String, now: Long = System.currentTimeMillis()) {
         session.patch(EntityType.RESTAURANT, id, mapOf(JournalEntry.FIELD_DELETED_AT to JsonPrimitive(now)))
     }

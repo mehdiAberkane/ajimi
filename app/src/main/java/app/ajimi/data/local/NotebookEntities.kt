@@ -123,7 +123,7 @@ data class PhotoEntity(
 )
 
 /**
- * Une sortie prévue, partagée entre les deux membres. [restaurantId] vide : resto pas encore choisi,
+ * Une sortie prévue, partagée entre les membres du carnet. [restaurantId] vide : resto pas encore choisi,
  * c'est [title] qui la nomme. Le rappel ([reminderMinutes] avant) est notifié sur chaque téléphone.
  */
 @Serializable
@@ -149,7 +149,7 @@ data class FieldClockEntity(
     val hlc: String,
 )
 
-/** Le journal local : les changements faits ici (à envoyer) et ceux reçus de l'autre membre. */
+/** Le journal local : les changements faits ici (à envoyer) et ceux reçus des autres membres. */
 @Entity(tableName = "journal", indices = [Index("pushed"), Index("hlc")])
 data class JournalEntryEntity(
     @PrimaryKey val id: String,

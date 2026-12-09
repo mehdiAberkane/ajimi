@@ -36,7 +36,7 @@ class PhotoRepository @Inject constructor(
         return true
     }
 
-    /** Retire la photo de la visite, chez les deux membres. Le fichier reste tant qu'une autre visite peut s'en servir. */
+    /** Retire la photo de la visite, chez tous les membres. Le fichier reste tant qu'une autre visite peut s'en servir. */
     suspend fun delete(id: String, now: Long = System.currentTimeMillis()) {
         session.patch(EntityType.PHOTO, id, mapOf(JournalEntry.FIELD_DELETED_AT to JsonPrimitive(now)))
     }

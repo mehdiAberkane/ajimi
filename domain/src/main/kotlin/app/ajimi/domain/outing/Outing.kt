@@ -9,7 +9,7 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 /**
- * Une sortie prévue, partagée entre les deux membres : un resto du carnet (ou un simple titre,
+ * Une sortie prévue, partagée entre les membres du carnet : un resto du carnet (ou un simple titre,
  * « resto à choisir »), un jour, une heure, et un rappel par notification.
  */
 data class OutingFields(

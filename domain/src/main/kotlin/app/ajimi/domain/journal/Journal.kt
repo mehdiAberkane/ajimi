@@ -27,7 +27,7 @@ enum class EntityType(val wire: String) {
 /**
  * Une entrée du journal : un changement d'une entité, sur un ou plusieurs champs.
  *
- * Toute écriture, locale ou reçue de l'autre membre, passe par une entrée : rejouer le journal
+ * Toute écriture, locale ou reçue d'un autre membre, passe par une entrée : rejouer le journal
  * redonne donc toujours le même carnet. Une suppression est un changement du champ `deletedAt`.
  */
 @Serializable

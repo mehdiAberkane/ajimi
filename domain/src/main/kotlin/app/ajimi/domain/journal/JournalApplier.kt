@@ -17,7 +17,7 @@ interface JournalPersistence {
 
     /**
      * Garde l'entrée dans le journal local.
-     * @param pushed vrai si elle vient de l'autre membre ou a déjà été envoyée.
+     * @param pushed vrai si elle vient d'un autre membre ou a déjà été envoyée.
      * @param applied faux si elle attend une version plus récente de l'app pour être appliquée.
      */
     suspend fun recordEntry(entry: JournalEntry, pushed: Boolean, applied: Boolean)
@@ -41,7 +41,7 @@ enum class ApplyOutcome {
 }
 
 /**
- * Applique les entrées du journal, qu'elles viennent de ce téléphone ou de l'autre membre :
+ * Applique les entrées du journal, qu'elles viennent de ce téléphone ou des autres membres :
  * les deux passent par le même chemin, ce qui garantit que rejouer le journal redonne le même carnet.
  */
 class JournalApplier(

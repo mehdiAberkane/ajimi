@@ -53,7 +53,7 @@ object TastedDishes {
 
     /**
      * « Prends le… » : les plats que les membres aiment, toutes visites confondues. Moyenne d'au moins
-     * [RECOMMEND_AVERAGE], aucun membre sous [MEMBER_VETO] en moyenne ; ceux notés par les deux d'abord.
+     * [RECOMMEND_AVERAGE], aucun membre sous [MEMBER_VETO] en moyenne ; ceux notés par plusieurs membres d'abord.
      * @param dishes (nom, note de chaque membre : id du membre → note).
      */
     fun recommend(dishes: List<Pair<String, Map<String, Int>>>, max: Int = 3): List<RecommendedDish> =
