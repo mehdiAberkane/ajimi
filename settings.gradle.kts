@@ -19,3 +19,4 @@ rootProject.name = "ajimi"
 include(":app")
 include(":domain")
 include(":sync")
+include(":server")

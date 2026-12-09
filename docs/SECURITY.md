@@ -119,6 +119,20 @@ Ces règles sont dans `JournalApplier` (module `domain`), par lequel passent aus
 faits sur le téléphone ; elles sont couvertes par `JournalApplierTest`, `FolderSyncBackendTest` et
 `PhotoSyncTest`.
 
+## Serveur de synchro (AJI-20)
+
+Le serveur auto-hébergé (`server/`, voir `docs/SERVER.md`) n'est pas encore utilisé par l'appli.
+- **Authentification** : un jeton secret par membre, 32 octets aléatoires ; seule son empreinte SHA-256
+  est en base. Un jeton se retire (`revoke`).
+- **Cloisonnement** : le carnet et le membre sont déduits du jeton, jamais de l'adresse. Une entrée
+  d'un autre carnet ou au nom d'un autre membre est refusée (le dossier partagé, lui, ne peut pas
+  l'empêcher : chaque téléphone le vérifie à la lecture). Les photos sont rangées par carnet.
+- **Bornes** : corps de taille annoncée obligatoire ; lot ≤ 4 Mo et 5 000 entrées ; entrée ≤ 256 Ko ;
+  photo ≤ 20 Mo, SHA-256 vérifié ; pages ≤ 5 000 entrées.
+- **Journaux** : ni requêtes, ni corps, ni identifiants, ni jetons.
+- **Exposition** : HTTP sur `127.0.0.1` par défaut ; TLS par un reverse proxy, limites de débit et
+  sauvegardes avec AJI-37. Le conteneur tourne sans root.
+
 ## Risques restants
 
 - **Le journal est en clair dans le dossier partagé.** Noms, notes, commentaires et photos y sont
