@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/** `null` tant que le carnet n'est pas lu. */
+/** Les épingles des restos du carnet, à tester comme testés. */
 internal fun mapPins(lists: RestaurantLists): MapPins = MapPins.of(
     (lists.toTry + lists.tried).map {
         MapPlace(
@@ -31,6 +31,7 @@ internal fun mapPins(lists: RestaurantLists): MapPins = MapPins.of(
 
 @HiltViewModel
 class MapViewModel @Inject constructor(restaurants: RestaurantRepository) : ViewModel() {
+    /** `null` tant que le carnet n'est pas lu. */
     val pins: StateFlow<MapPins?> = restaurants.observeLists()
         .map(::mapPins)
         .flowOn(Dispatchers.Default)
