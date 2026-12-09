@@ -62,6 +62,10 @@ import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.domain.restaurant.RestaurantShare
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.launch
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.domain.visit.Money
@@ -99,6 +103,9 @@ fun RestaurantDetailScreen(
         if (taken && visitId != null && uri != null) viewModel.addPhoto(visitId, uri.toUri(), onPhotoDone) else CameraCapture.clear(context)
     }
     var visitToDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
 
     when (val current = state) {
         RestaurantDetailState.Loading -> Unit
@@ -114,8 +121,13 @@ fun RestaurantDetailScreen(
                 RestaurantInfo(current.restaurant, current.average)
                 if (current.recommended.isNotEmpty()) RecommendedSection(current.recommended)
                 if (current.tastedDishes.isNotEmpty()) TastedDishesSection(current.tastedDishes)
-                OutlinedButton(onClick = { onPlan(id) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.outing_plan))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onPlan(id) }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.outing_plan))
+                    }
+                    OutlinedButton(onClick = { sharing = true }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.share))
+                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onEdit(id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.edit)) }
@@ -165,6 +177,31 @@ fun RestaurantDetailScreen(
                 viewModel.deletePhoto(viewed.id)
             },
             onDismiss = { viewing = null },
+        )
+    }
+
+    if (sharing && loaded != null) {
+        val share = shareOf(loaded)
+        AlertDialog(
+            onDismissRequest = { sharing = false },
+            title = { Text(stringResource(R.string.share_title)) },
+            text = { Text(stringResource(R.string.share_explain)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    sharing = false
+                    val shareColors = ShareColors(
+                        colors.background.toArgb(), colors.surfaceContainer.toArgb(), colors.onSurface.toArgb(),
+                        colors.onSurfaceVariant.toArgb(), colors.primary.toArgb(),
+                    )
+                    scope.launch { ShareRestaurant.sendImage(context, share, shareColors) }
+                }) { Text(stringResource(R.string.share_as_image)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    sharing = false
+                    ShareRestaurant.sendText(context, share)
+                }) { Text(stringResource(R.string.share_as_text)) }
+            },
         )
     }
 
@@ -436,4 +473,13 @@ private fun Field(label: Int, value: String) {
         Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyLarge)
     }
+}
+
+/** Les plats à prendre sont ceux que le carnet recommande (« Prends le… »). */
+private fun shareOf(state: RestaurantDetailState.Loaded): RestaurantShare {
+    val r = state.restaurant
+    return RestaurantShare.of(
+        r.name, r.address, r.district, r.cuisine, r.priceLevel, r.sourceUrl, r.latitude, r.longitude, state.average,
+        state.recommended.map { it.name },
+    )
 }
