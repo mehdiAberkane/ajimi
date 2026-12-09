@@ -35,6 +35,8 @@ import app.ajimi.R
 import app.ajimi.ui.navigation.SettingsRoute
 import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
+import app.ajimi.ui.navigation.MapRoute
+import app.ajimi.ui.map.MapScreen
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.RestaurantEditRoute
@@ -135,6 +137,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             composable<ToTryRoute> { RestaurantListScreen(tried = false, onOpen = open) }
             composable<TriedRoute> { RestaurantListScreen(tried = true, onOpen = open) }
             composable<TonightRoute> { TonightScreen(onOpen = open) }
+            composable<MapRoute> { MapScreen(onOpen = open) }
             composable<SettingsRoute> {
                 SettingsScreen(
                     onPeople = { navController.navigate(PeopleRoute) },

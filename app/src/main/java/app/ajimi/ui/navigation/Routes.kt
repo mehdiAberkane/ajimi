@@ -18,6 +18,10 @@ data object TriedRoute
 @Serializable
 data object TonightRoute
 
+/** La carte des restos. */
+@Serializable
+data object MapRoute
+
 @Serializable
 data object SettingsRoute
 
@@ -56,6 +60,7 @@ enum class TopLevelTab(
 ) {
     TO_TRY(ToTryRoute, R.string.tab_to_try, Icons.Outlined.Place),
     TRIED(TriedRoute, R.string.tab_tried, Icons.Outlined.CheckCircle),
+    MAP(MapRoute, R.string.tab_map, MapIcon),
     TONIGHT(TonightRoute, R.string.tab_tonight, Icons.Outlined.Search),
 }
 

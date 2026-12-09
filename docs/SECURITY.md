@@ -32,6 +32,11 @@ Rien d'autre que :
    requête par seconde, sur appui d'un bouton. Pas de géocodage inverse : la position de
    « Je suis ici » reste sur le téléphone.
 3. **La vérification des mises à jour** : lecture de `latest.json` et de l'APK sur GitHub, en HTTPS.
+4. **Le fond de carte** (AJI-14, onglet « Carte ») : style, tuiles, polices et icônes demandés à
+   OpenFreeMap (`tiles.openfreemap.org`), en HTTPS, sans clé ni compte. Le serveur voit l'adresse IP
+   et la zone affichée, jamais les restos, les épingles ni les notes : elles sont dessinées sur le
+   téléphone. Rien n'est demandé tant qu'aucun resto n'a de position, ni hors de l'onglet Carte.
+   MapLibre n'envoie pas de télémétrie.
 
 Un lien partagé (AJI-10) est lu hors ligne : la page n'est ouverte que si l'utilisateur touche
 « Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.

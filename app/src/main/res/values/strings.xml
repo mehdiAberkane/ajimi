@@ -5,6 +5,11 @@
     <string name="tab_to_try">À tester</string>
     <string name="tab_tried">Testés</string>
     <string name="tab_tonight">Ce soir ?</string>
+    <string name="tab_map">Carte</string>
+    <string name="map_empty">Aucun resto n\'a encore de position. Ajoutez-en un par son adresse pour le voir sur la carte.</string>
+    <string name="map_to_try">À tester</string>
+    <string name="map_tried">Testé</string>
+    <string name="map_loved">Aimé (7/10 ou plus)</string>
 
     <string name="to_try_empty_title">Aucun resto à tester</string>
     <string name="to_try_empty_body">Touche + pour noter un resto repéré.</string>
@@ -62,6 +67,11 @@
     <string name="sync_now">Synchroniser</string>
     <string name="sync_last">Dernière synchro : %1$s</string>
     <string name="sync_folder_unavailable">Le dossier n\'est plus accessible : choisis-le à nouveau.</string>
+    <plurals name="map_without_position">
+        <item quantity="one">%d resto sans position, absent de la carte</item>
+        <item quantity="many">%d restos sans position, absents de la carte</item>
+        <item quantity="other">%d restos sans position, absents de la carte</item>
+    </plurals>
     <plurals name="sync_rejected">
         <item quantity="one">%1$d changement reçu a été ignoré car illisible.</item>
         <item quantity="many">%1$d changements reçus ont été ignorés car illisibles.</item>
