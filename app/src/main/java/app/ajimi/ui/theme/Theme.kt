@@ -2,10 +2,13 @@ package app.ajimi.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 
 // Une palette chaude, « terre cuite et bouillon », la même sur tous les téléphones :
 // pas de couleurs dynamiques, pour que tous les membres voient le même carnet.
@@ -16,7 +19,7 @@ private val BrothLight = Color(0xFFE9C38A)
 private val Herb = Color(0xFF4F6B3A)
 private val HerbLight = Color(0xFFB4D29A)
 
-private val LightColors = lightColorScheme(
+internal val AjimiLightColors = lightColorScheme(
     primary = Terracotta,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFFFDBD0),
@@ -38,7 +41,7 @@ private val LightColors = lightColorScheme(
     outline = Color(0xFF85736D),
 )
 
-private val DarkColors = darkColorScheme(
+internal val AjimiDarkColors = darkColorScheme(
     primary = TerracottaLight,
     onPrimary = Color(0xFF5F1600),
     primaryContainer = Color(0xFF8A3016),
@@ -60,13 +63,29 @@ private val DarkColors = darkColorScheme(
     outline = Color(0xFFA08C86),
 )
 
+/** Le thème choisi dans « Apparence » ; par défaut, la palette Ajimi qui suit le mode du téléphone. */
 @Composable
 fun AjimiTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    palette: Palette = Palette.DEFAULT,
+    mode: ThemeMode = ThemeMode.SYSTEM,
     content: @Composable () -> Unit,
 ) {
+    val dark = palette.isDark(mode, isSystemInDarkTheme())
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = palette.scheme(dark),
+        typography = if (palette.monospace) MonospaceTypography else MaterialTheme.typography,
         content = content,
+    )
+}
+
+private val MonospaceTypography: Typography by lazy {
+    val base = Typography()
+    fun TextStyle.mono() = copy(fontFamily = FontFamily.Monospace)
+    base.copy(
+        displayLarge = base.displayLarge.mono(), displayMedium = base.displayMedium.mono(), displaySmall = base.displaySmall.mono(),
+        headlineLarge = base.headlineLarge.mono(), headlineMedium = base.headlineMedium.mono(), headlineSmall = base.headlineSmall.mono(),
+        titleLarge = base.titleLarge.mono(), titleMedium = base.titleMedium.mono(), titleSmall = base.titleSmall.mono(),
+        bodyLarge = base.bodyLarge.mono(), bodyMedium = base.bodyMedium.mono(), bodySmall = base.bodySmall.mono(),
+        labelLarge = base.labelLarge.mono(), labelMedium = base.labelMedium.mono(), labelSmall = base.labelSmall.mono(),
     )
 }

@@ -1,14 +1,19 @@
 package app.ajimi
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.ajimi.data.appearance.AppearanceStore
 import app.ajimi.data.sync.SyncWorker
 import app.ajimi.ui.AjimiAppRoot
 import app.ajimi.ui.RootState
@@ -26,13 +31,24 @@ class MainActivity : ComponentActivity() {
     private val root: RootViewModel by viewModels()
 
     @Inject lateinit var shareInbox: ShareInbox
+    @Inject lateinit var appearanceStore: AppearanceStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            AjimiTheme {
+            val appearance by appearanceStore.appearance.collectAsStateWithLifecycle()
+            val dark = appearance.palette.isDark(appearance.mode, isSystemInDarkTheme())
+            // Icônes de la barre d'état lisibles sur le fond choisi, même s'il n'est pas celui du téléphone.
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                    navigationBarStyle = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                )
+                onDispose {}
+            }
+            AjimiTheme(appearance.palette, appearance.mode) {
                 val state by root.state.collectAsStateWithLifecycle()
                 val invitation by root.pendingInvitation.collectAsStateWithLifecycle()
                 when (state) {
