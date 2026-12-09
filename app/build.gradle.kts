@@ -27,6 +27,14 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
+        // La carte (MapLibre) embarque du code natif : seulement les processeurs des téléphones,
+        // pas ceux des émulateurs x86, pour ne pas alourdir l'APK de ~27 Mo.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+
+    packaging {
+        // Bibliothèques natives compressées dans l'APK : téléchargement (mise à jour depuis l'app) bien plus léger.
+        jniLibs.useLegacyPackaging = true
     }
 
     buildTypes {
@@ -54,6 +62,8 @@ android {
     lint {
         abortOnError = true
         checkDependencies = true
+        // Choix assumé : l'app vise les téléphones (ARM), pas les Chromebooks x86 (voir abiFilters).
+        disable += "ChromeOsAbiSupport"
     }
 }
 
@@ -73,6 +83,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.zxing.core)
+    implementation(libs.maplibre.android)
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.work.runtime)
 
