@@ -44,6 +44,7 @@ fun SettingsScreen(
     onImport: () -> Unit,
     onStats: () -> Unit,
     onBackup: () -> Unit,
+    onAppearance: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel(),
 ) {
@@ -72,6 +73,10 @@ fun SettingsScreen(
             }
         }
         HorizontalDivider(Modifier.padding(top = 8.dp))
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.appearance_explain)) },
+            modifier = Modifier.clickable(onClick = onAppearance),
+        ) { Text(stringResource(R.string.appearance_title)) }
         ListItem(
             supportingContent = { Text(stringResource(R.string.people_explain)) },
             modifier = Modifier.clickable(onClick = onPeople),

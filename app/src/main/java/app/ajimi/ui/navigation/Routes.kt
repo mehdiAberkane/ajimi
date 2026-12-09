@@ -81,3 +81,7 @@ data class DishEditRoute(val visitId: String, val dishId: String? = null)
 /** La sauvegarde du carnet : export et restauration. */
 @Serializable
 data object BackupRoute
+
+/** Palette et mode clair / sombre, propres à ce téléphone. */
+@Serializable
+data object AppearanceRoute
