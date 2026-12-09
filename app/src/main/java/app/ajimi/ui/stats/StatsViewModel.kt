@@ -5,12 +5,15 @@ import androidx.lifecycle.viewModelScope
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RatingEntity
+import app.ajimi.data.local.RestaurantDao
+import app.ajimi.data.local.StatRestaurantRow
 import app.ajimi.data.local.StatVisitRow
 import app.ajimi.data.local.VisitDao
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.domain.stats.PersonalStats
 import app.ajimi.domain.stats.PersonalStatsCalculator
+import app.ajimi.domain.stats.StatRestaurant
 import app.ajimi.domain.stats.StatVisit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -31,18 +34,21 @@ internal fun statsState(
     members: List<MemberEntity>,
     me: String?,
     today: LocalDate,
+    restaurants: List<StatRestaurantRow> = emptyList(),
 ): StatsState {
     val scores = ratings.groupBy { it.targetId }.mapValues { (_, list) -> list.associate { it.memberId to it.score } }
     val visits = rows.map {
         StatVisit(it.restaurantId, it.restaurantName, it.cuisine, it.dateEpochDay, it.pricePaidCents, scores[it.visitId].orEmpty())
     }
     val others = members.filter { it.id != me }.map { it.name }
-    return StatsState(true, PersonalStatsCalculator.compute(visits, me, today), others)
+    val all = restaurants.map { StatRestaurant(it.id, it.name, it.cuisine) }
+    return StatsState(true, PersonalStatsCalculator.compute(visits, me, today, all), others)
 }
 
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     visitDao: VisitDao,
+    restaurantDao: RestaurantDao,
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
 ) : ViewModel() {
@@ -51,8 +57,9 @@ class StatsViewModel @Inject constructor(
         visitDao.observeAllVisitRatings(),
         memberDao.observeActive(),
         observeNotebookStatus(),
-    ) { rows, ratings, members, status ->
-        statsState(rows, ratings, members, (status as? NotebookStatus.Configured)?.memberId, LocalDate.now())
+        restaurantDao.observeForStats(),
+    ) { rows, ratings, members, status, restaurants ->
+        statsState(rows, ratings, members, (status as? NotebookStatus.Configured)?.memberId, LocalDate.now(), restaurants)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
 }

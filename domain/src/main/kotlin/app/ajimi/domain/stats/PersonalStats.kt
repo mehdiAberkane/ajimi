@@ -22,7 +22,31 @@ data class StatVisit(
 /** Le budget d'un mois : total payé et nombre de visites (dont celles avec un prix). */
 data class MonthBudget(val month: YearMonth, val totalCents: Long, val visits: Int, val pricedVisits: Int)
 
-data class CuisineCount(val cuisine: String, val visits: Int)
+/** Un resto du carnet, avec ou sans visite. */
+data class StatRestaurant(val id: String, val name: String, val cuisine: String)
+
+/** Une cuisine : ses restos au carnet (dont testés) et ses visites. */
+data class CuisineCount(val cuisine: String, val restaurants: Int, val tried: Int, val visits: Int)
+
+/** Un resto où l'on revient : nombre de visites. */
+data class Regular(val restaurantId: String, val name: String, val visits: Int)
+
+/** Vue d'ensemble du carnet. */
+data class Overview(
+    val restaurants: Int,
+    val toTry: Int,
+    val tried: Int,
+    val visits: Int,
+    /** Moyenne de toutes les notes de visites, tous membres ; `null` sans note. */
+    val averageScore: Double?,
+    /** Moyenne de mes notes ; `null` si je n'ai rien noté. */
+    val myAverageScore: Double?,
+    val ratings: Int,
+    /** Dépense moyenne par visite, sur les visites avec un prix ; `null` sans prix. */
+    val averageSpendCents: Long?,
+    val totalSpentCents: Long,
+    val pricedVisits: Int,
+)
 
 data class TopRestaurant(val restaurantId: String, val name: String, val average: Double, val visits: Int)
 
@@ -32,6 +56,7 @@ data class Disagreement(val restaurantId: String, val name: String, val mine: Do
 }
 
 data class PersonalStats(
+    val overview: Overview,
     val totalVisits: Int,
     val thisMonth: MonthBudget,
     val lastMonth: MonthBudget,
@@ -42,13 +67,18 @@ data class PersonalStats(
     /** Écart moyen entre vos moyennes sur ces restos ; `null` s'il n'y en a pas. */
     val averageGap: Double?,
     val disagreements: List<Disagreement>,
+    /** Nombre de notes données pour chaque valeur, de 1 (index 0) à 10. */
+    val scoreSpread: List<Int>,
+    val regulars: List<Regular>,
 ) {
-    val isEmpty: Boolean get() = totalVisits == 0
+    /** Ni resto ni visite : rien à montrer. */
+    val isEmpty: Boolean get() = totalVisits == 0 && overview.restaurants == 0
 }
 
 object PersonalStatsCalculator {
     const val TOP_SIZE = 10
-    const val CUISINES_SIZE = 5
+    const val CUISINES_SIZE = 8
+    const val REGULARS_SIZE = 5
     const val DISAGREEMENTS_SIZE = 3
 
     /** Écart minimal pour parler de désaccord. */
@@ -58,8 +88,10 @@ object PersonalStatsCalculator {
      * @param me le membre de ce téléphone. Ses notes sont comparées à celles de tous les autres membres
      * réunis, qu'ils soient un ou quarante ; seul dans le carnet, pas de comparaison.
      * Les visites sans date (importées) comptent partout sauf dans le budget du mois.
+     * [restaurants] : tous les restos du carnet, testés ou non ; un resto d'une visite absent de la
+     * liste compte quand même.
      */
-    fun compute(visits: List<StatVisit>, me: String?, today: LocalDate): PersonalStats {
+    fun compute(visits: List<StatVisit>, me: String?, today: LocalDate, restaurants: List<StatRestaurant> = emptyList()): PersonalStats {
         val month = YearMonth.from(today)
         val byRestaurant = visits.groupBy { it.restaurantId }
 
@@ -68,11 +100,44 @@ object PersonalStatsCalculator {
             TopRestaurant(group.first().restaurantId, group.first().restaurantName, average, group.size)
         }.let { Ranking.byAverage(it, TopRestaurant::average, TopRestaurant::name) }.take(TOP_SIZE)
 
-        val cuisines = visits.filter { it.cuisine.isNotBlank() }
+        val visitedIds = byRestaurant.keys
+        // Les restos du carnet, plus ceux d'une visite qui manqueraient à la liste.
+        val allRestaurants = restaurants.associateBy { it.id } +
+            byRestaurant.filterKeys { id -> restaurants.none { it.id == id } }
+                .mapValues { (id, group) -> StatRestaurant(id, group.first().restaurantName, group.first().cuisine) }
+
+        val cuisines = allRestaurants.values.filter { it.cuisine.isNotBlank() }
             .groupBy { TextKey.of(it.cuisine) }.values
-            .map { CuisineCount(it.first().cuisine, it.size) }
-            .sortedWith(compareByDescending<CuisineCount> { it.visits }.thenBy { TextKey.of(it.cuisine) })
+            .map { group ->
+                CuisineCount(
+                    cuisine = group.first().cuisine,
+                    restaurants = group.size,
+                    tried = group.count { it.id in visitedIds },
+                    visits = group.sumOf { byRestaurant[it.id]?.size ?: 0 },
+                )
+            }
+            .sortedWith(compareByDescending<CuisineCount> { it.restaurants }.thenByDescending { it.visits }.thenBy { TextKey.of(it.cuisine) })
             .take(CUISINES_SIZE)
+
+        val allScores = visits.flatMap { it.scores.values }.filter { it in 1..10 }
+        val priced = visits.mapNotNull { it.pricePaidCents }
+        val tried = allRestaurants.keys.count { it in visitedIds }
+        val overview = Overview(
+            restaurants = allRestaurants.size,
+            toTry = allRestaurants.size - tried,
+            tried = tried,
+            visits = visits.size,
+            averageScore = Score.average(allScores),
+            myAverageScore = me?.let { m -> Score.average(visits.mapNotNull { it.scores[m] }) },
+            ratings = allScores.size,
+            averageSpendCents = priced.takeIf { it.isNotEmpty() }?.let { Math.round(it.average()) },
+            totalSpentCents = priced.sum(),
+            pricedVisits = priced.size,
+        )
+        val regulars = byRestaurant.values.filter { it.size >= 2 }
+            .map { Regular(it.first().restaurantId, it.first().restaurantName, it.size) }
+            .sortedWith(compareByDescending<Regular> { it.visits }.thenBy { TextKey.of(it.name) })
+            .take(REGULARS_SIZE)
 
         val compared = if (me == null) emptyList() else byRestaurant.values.mapNotNull { group ->
             val mine = Score.average(group.mapNotNull { it.scores[me] }) ?: return@mapNotNull null
@@ -82,6 +147,7 @@ object PersonalStatsCalculator {
         }
 
         return PersonalStats(
+            overview = overview,
             totalVisits = visits.size,
             thisMonth = budget(visits, month),
             lastMonth = budget(visits, month.minusMonths(1)),
@@ -92,6 +158,8 @@ object PersonalStatsCalculator {
             disagreements = compared.filter { it.gap >= DISAGREEMENT_GAP }
                 .sortedWith(compareByDescending<Disagreement> { it.gap }.thenBy { TextKey.of(it.name) })
                 .take(DISAGREEMENTS_SIZE),
+            scoreSpread = (1..10).map { value -> allScores.count { it == value } },
+            regulars = regulars,
         )
     }
 

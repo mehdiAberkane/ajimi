@@ -36,12 +36,51 @@ class PersonalStatsTest {
     }
 
     @Test
-    fun `cuisines are counted by visit, accents and case ignored`() {
+    fun `cuisines count restaurants of the notebook, tried or not, accents and case ignored`() {
         val stats = PersonalStatsCalculator.compute(
-            listOf(visit("a", "Japonais"), visit("b", "japonais"), visit("c", "Thaï"), visit("d", "")),
-            me = "me", today = today,
+            listOf(visit("a", "Japonais"), visit("a", "Japonais"), visit("c", "Thaï")),
+            me = "me",
+            today = today,
+            restaurants = listOf(
+                StatRestaurant("a", "A", "Japonais"),
+                StatRestaurant("b", "B", "japonais"),
+                StatRestaurant("c", "C", "Thaï"),
+                StatRestaurant("d", "D", ""),
+            ),
         )
-        assertEquals(listOf(CuisineCount("Japonais", 2), CuisineCount("Thaï", 1)), stats.cuisines)
+        assertEquals(listOf(CuisineCount("Japonais", 2, 1, 2), CuisineCount("Thaï", 1, 1, 1)), stats.cuisines)
+    }
+
+    @Test
+    fun `the overview counts restaurants to try and tried, scores and spending`() {
+        val stats = PersonalStatsCalculator.compute(
+            listOf(
+                visit("a", price = 3000, scores = mapOf("me" to 8, "you" to 6)),
+                visit("a", price = 2000, scores = mapOf("me" to 10)),
+                visit("e", scores = mapOf("you" to 6)),
+            ),
+            me = "me",
+            today = today,
+            restaurants = listOf(StatRestaurant("a", "A", ""), StatRestaurant("b", "B", ""), StatRestaurant("c", "C", "")),
+        )
+        val o = stats.overview
+        // « e » a une visite mais manque à la liste : il compte quand même, comme testé.
+        assertEquals(listOf(4, 2, 2, 3), listOf(o.restaurants, o.toTry, o.tried, o.visits))
+        assertEquals(7.5, o.averageScore)
+        assertEquals(9.0, o.myAverageScore)
+        assertEquals(4, o.ratings)
+        assertEquals(2500L, o.averageSpendCents)
+        assertEquals(5000L, o.totalSpentCents)
+        assertEquals(listOf(0, 0, 0, 0, 0, 2, 0, 1, 0, 1), stats.scoreSpread)
+        assertEquals(listOf(Regular("a", "A", 2)), stats.regulars)
+    }
+
+    @Test
+    fun `restaurants to try alone are not an empty notebook`() {
+        val stats = PersonalStatsCalculator.compute(emptyList(), "me", today, listOf(StatRestaurant("a", "A", "")))
+        assertTrue(!stats.isEmpty)
+        assertNull(stats.overview.averageScore)
+        assertNull(stats.overview.averageSpendCents)
     }
 
     @Test

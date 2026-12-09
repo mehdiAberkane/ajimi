@@ -1,6 +1,14 @@
 package app.ajimi.ui.stats
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.stats.MonthBudget
+import app.ajimi.domain.stats.Overview
 import app.ajimi.domain.stats.PersonalStats
 import app.ajimi.domain.visit.Money
 import app.ajimi.ui.components.EmptyState
@@ -41,6 +50,7 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Overview(stats.overview)
         Section(R.string.stats_budget) {
             BudgetLine(R.string.stats_this_month, stats.thisMonth)
             BudgetLine(R.string.stats_last_month, stats.lastMonth)
@@ -50,11 +60,12 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
                 stats.cuisines.forEach { c ->
                     Row {
                         Text(c.cuisine, modifier = Modifier.weight(1f))
-                        Text(pluralStringResource(R.plurals.visit_count, c.visits, c.visits))
+                        Text(stringResource(R.string.stats_cuisine_line, c.restaurants, c.tried), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
+        if (stats.overview.ratings > 0) ScoreSpread(stats.scoreSpread)
         Section(R.string.stats_top) {
             if (stats.top.isEmpty()) Text(stringResource(R.string.stats_top_empty))
             stats.top.forEachIndexed { index, r ->
@@ -65,8 +76,83 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
                 }
             }
         }
+        if (stats.regulars.isNotEmpty()) {
+            Section(R.string.stats_regulars) {
+                stats.regulars.forEach { r ->
+                    Row(Modifier.fillMaxWidth().clickable { onOpen(r.restaurantId) }.padding(vertical = 4.dp)) {
+                        Text(r.name, modifier = Modifier.weight(1f))
+                        Text(pluralStringResource(R.plurals.visit_count, r.visits, r.visits), color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
         // Seul dans le carnet : rien à comparer, la section n'a pas lieu d'être.
         if (state.others.isNotEmpty()) Gaps(stats, state.others, onOpen)
+    }
+}
+
+@Composable
+private fun Overview(o: Overview) {
+    Section(R.string.stats_overview) {
+        Figure(R.string.stats_restaurants, o.restaurants.toString())
+        Figure(R.string.stats_to_try, o.toTry.toString())
+        Figure(R.string.stats_tried, o.tried.toString())
+        Figure(R.string.stats_visits, o.visits.toString())
+        o.averageScore?.let {
+            Figure(R.string.stats_average_score, stringResource(R.string.stats_average_value, Ranking.format(it), o.ratings))
+        }
+        o.myAverageScore?.let { Figure(R.string.stats_my_average_score, stringResource(R.string.average_out_of_ten, Ranking.format(it))) }
+        o.averageSpendCents?.let { Figure(R.string.stats_average_spend, Money.format(it)) }
+        if (o.pricedVisits > 0) {
+            Figure(R.string.stats_total_spent, Money.format(o.totalSpentCents))
+            if (o.pricedVisits < o.visits) {
+                Text(
+                    stringResource(R.string.stats_budget_unpriced, o.pricedVisits, o.visits),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Figure(label: Int, value: String) {
+    Row {
+        Text(stringResource(label), modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+/** Une barre par note, de 10 en haut à 1 en bas, longue comme son nombre de notes. */
+@Composable
+private fun ScoreSpread(spread: List<Int>) {
+    val max = spread.maxOrNull()?.takeIf { it > 0 } ?: return
+    Section(R.string.stats_spread) {
+        (10 downTo 1).forEach { score ->
+            val count = spread[score - 1]
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(score.toString(), modifier = Modifier.width(28.dp), style = MaterialTheme.typography.labelLarge)
+                Box(Modifier.weight(1f).height(14.dp)) {
+                    if (count > 0) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(count.toFloat() / max)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(MaterialTheme.colorScheme.primary),
+                        )
+                    }
+                }
+                Text(
+                    count.toString(),
+                    modifier = Modifier.width(40.dp),
+                    textAlign = TextAlign.End,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

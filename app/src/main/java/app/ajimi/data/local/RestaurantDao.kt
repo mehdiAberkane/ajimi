@@ -36,4 +36,10 @@ interface RestaurantDao {
 
     @Query("SELECT * FROM restaurant WHERE id = :id AND deletedAt IS NULL")
     suspend fun get(id: String): RestaurantEntity?
+
+    /** Tous les restos du carnet, testés ou non, pour les statistiques. */
+    @Query("SELECT id, name, cuisine FROM restaurant WHERE deletedAt IS NULL")
+    fun observeForStats(): Flow<List<StatRestaurantRow>>
 }
+
+data class StatRestaurantRow(val id: String, val name: String, val cuisine: String)
