@@ -13,3 +13,6 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+# Données du serveur lancé en local
+server/data/
+data/
