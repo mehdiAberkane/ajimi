@@ -18,8 +18,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Le nom du job (« build ») est celui du contrôle obligatoire du ruleset de main : ne pas le renommer.
   build:
-    name: Tests, lint et build
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
