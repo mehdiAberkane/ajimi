@@ -6,8 +6,8 @@ import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.domain.backup.CsvWriter
+import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.visit.VisitDate
-import java.time.LocalDate
 
 /** Les copies lisibles du carnet, pour un tableur. Elles ne servent pas à la restauration. */
 internal class BackupCsv(
@@ -55,7 +55,7 @@ internal class BackupCsv(
         raters.map { scores[type to id]?.get(it.id)?.toString().orEmpty() }
 
     companion object {
-        fun date(epochDay: Long): String = if (VisitDate.isKnown(epochDay)) LocalDate.ofEpochDay(epochDay).toString() else ""
+        fun date(epochDay: Long): String = if (VisitDate.isKnown(epochDay)) FieldBounds.day(epochDay).toString() else ""
 
         /** 2350 → « 23,50 ». */
         fun euros(cents: Long?): String = cents?.let { "%d,%02d".format(it / 100, it % 100) }.orEmpty()

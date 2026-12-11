@@ -1,5 +1,6 @@
 package app.ajimi.domain.stats
 
+import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.text.TextKey
 import app.ajimi.domain.visit.Score
@@ -165,7 +166,7 @@ object PersonalStatsCalculator {
 
     private fun budget(visits: List<StatVisit>, month: YearMonth): MonthBudget {
         val inMonth = visits.filter {
-            VisitDate.isKnown(it.dateEpochDay) && YearMonth.from(LocalDate.ofEpochDay(it.dateEpochDay)) == month
+            VisitDate.isKnown(it.dateEpochDay) && YearMonth.from(FieldBounds.day(it.dateEpochDay)) == month
         }
         val priced = inMonth.mapNotNull { it.pricePaidCents }
         return MonthBudget(month, priced.sum(), inMonth.size, priced.size)

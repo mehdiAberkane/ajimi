@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ajimi.data.OutingRepository
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.outing.OutingDraft
 import app.ajimi.domain.outing.OutingError
 import app.ajimi.domain.outing.OutingForm
@@ -76,7 +77,7 @@ class OutingEditViewModel @Inject constructor(
                     draft = OutingDraft(
                         restaurantId = o.restaurantId,
                         title = o.title,
-                        date = LocalDate.ofEpochDay(o.dateEpochDay),
+                        date = FieldBounds.day(o.dateEpochDay),
                         time = OutingTime.time(o.minuteOfDay),
                         note = o.note,
                         reminder = Reminder.of(o.reminderMinutes),
@@ -89,7 +90,7 @@ class OutingEditViewModel @Inject constructor(
                     loaded = true,
                     draft = OutingDraft(
                         restaurantId = chosen?.id.orEmpty(),
-                        date = route.dateEpochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now(),
+                        date = route.dateEpochDay?.let(FieldBounds::day) ?: LocalDate.now(),
                     ),
                     restaurant = chosen,
                 )
@@ -113,7 +114,7 @@ class OutingEditViewModel @Inject constructor(
 
     fun clearRestaurant() = mutable.update { it.copy(restaurant = null, draft = it.draft.copy(restaurantId = "")) }
 
-    fun date(epochDay: Long) = mutable.update { it.copy(draft = it.draft.copy(date = LocalDate.ofEpochDay(epochDay))) }
+    fun date(epochDay: Long) = mutable.update { it.copy(draft = it.draft.copy(date = FieldBounds.day(epochDay))) }
     fun time(hour: Int, minute: Int) = mutable.update { it.copy(draft = it.draft.copy(time = LocalTime.of(hour, minute))) }
     fun note(value: String) = mutable.update { it.copy(draft = it.draft.copy(note = value.take(OutingForm.MAX_NOTE + 20)), errors = emptySet()) }
     fun reminder(value: Reminder) = mutable.update { it.copy(draft = it.draft.copy(reminder = value)) }

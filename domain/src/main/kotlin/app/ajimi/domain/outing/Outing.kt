@@ -1,5 +1,6 @@
 package app.ajimi.domain.outing
 
+import app.ajimi.domain.journal.FieldBounds
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -91,7 +92,7 @@ object OutingTime {
 
     /** Le moment de la sortie, dans le fuseau du téléphone. */
     fun start(dateEpochDay: Long, minuteOfDay: Int, zone: ZoneId): Instant =
-        LocalDate.ofEpochDay(dateEpochDay).atTime(time(minuteOfDay)).atZone(zone).toInstant()
+        FieldBounds.day(dateEpochDay).atTime(time(minuteOfDay)).atZone(zone).toInstant()
 
     /** Quand rappeler la sortie ; `null` sans rappel, ou si le moment est déjà passé. */
     fun reminderAt(dateEpochDay: Long, minuteOfDay: Int, reminderMinutes: Int?, zone: ZoneId, now: Instant): Instant? {

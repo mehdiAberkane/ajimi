@@ -1,6 +1,7 @@
 package app.ajimi.domain.journal
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -173,5 +174,61 @@ class JournalApplierTest {
         val own = remote("member-b", EntityType.RATING, "visit:v1:member-b", buildJsonObject { put("memberId", "member-b"); put("score", 9) })
         assertEquals(ApplyOutcome.APPLIED, applier.apply(own, true))
         assertEquals(ApplyOutcome.APPLIED, applier.apply(remote("member-b", EntityType.MEMBER, "member-b", buildJsonObject { put("name", "Sarah") }), true))
+    }
+
+    @Test
+    fun `values out of the range the app can write are rejected, for every type`() = runTest {
+        val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
+        val huge = Long.MAX_VALUE
+        val bad: List<Pair<EntityType, JsonObject>> = listOf(
+            EntityType.MEMBER to buildJsonObject { put("name", "x".repeat(41)) },
+            EntityType.RESTAURANT to buildJsonObject { put("name", "x".repeat(101)) },
+            EntityType.RESTAURANT to buildJsonObject { put("priceLevel", 9) },
+            EntityType.RESTAURANT to buildJsonObject { put("latitude", 91.0) },
+            EntityType.RESTAURANT to buildJsonObject { put("longitude", "nord") },
+            EntityType.RESTAURANT to buildJsonObject { put("createdAt", huge) },
+            EntityType.RESTAURANT to buildJsonObject { put("deletedAt", -1) },
+            EntityType.RESTAURANT to buildJsonObject { put("tags", JsonArray(listOf(JsonPrimitive("x".repeat(31))))) },
+            EntityType.VISIT to buildJsonObject { put("dateEpochDay", huge) },
+            EntityType.VISIT to buildJsonObject { put("dateEpochDay", FieldBounds.FIRST_DAY - 1) },
+            EntityType.VISIT to buildJsonObject { put("pricePaidCents", -5) },
+            EntityType.VISIT to buildJsonObject { put("comment", "x".repeat(2001)) },
+            EntityType.DISH to buildJsonObject { put("name", "x".repeat(81)) },
+            EntityType.PERSON to buildJsonObject { put("name", "x".repeat(41)) },
+            EntityType.VISIT_PERSON to buildJsonObject { put("visitId", "x".repeat(201)) },
+            EntityType.PHOTO to buildJsonObject { put("sha256", "../../etc/passwd") },
+            EntityType.PHOTO to buildJsonObject { put("width", huge) },
+            EntityType.OUTING to buildJsonObject { put("dateEpochDay", huge) },
+            EntityType.OUTING to buildJsonObject { put("minuteOfDay", 1440) },
+            EntityType.OUTING to buildJsonObject { put("reminderMinutes", -60) },
+            EntityType.OUTING to buildJsonObject { put("reminderMinutes", 10_081) },
+            EntityType.OUTING to buildJsonObject { put("title", "x".repeat(101)) },
+        )
+        bad.forEach { (type, fields) ->
+            assertEquals(ApplyOutcome.REJECTED, applier.apply(remote("member-b", type, "e1", fields), true), "$type $fields")
+        }
+        val rating = buildJsonObject { put("score", 11) }
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(remote("member-b", EntityType.RATING, "visit:v1:member-b", rating), true))
+    }
+
+    @Test
+    fun `values at the edges of what the app writes are accepted`() = runTest {
+        val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
+        val good: List<Pair<EntityType, JsonObject>> = listOf(
+            // Date inconnue d'une visite importée.
+            EntityType.VISIT to buildJsonObject { put("dateEpochDay", 0); put("pricePaidCents", null as Long?) },
+            EntityType.VISIT to buildJsonObject { put("dateEpochDay", FieldBounds.LAST_DAY); put("pricePaidCents", 100_000_00L) },
+            EntityType.OUTING to buildJsonObject {
+                put("dateEpochDay", FieldBounds.FIRST_DAY); put("minuteOfDay", 1439); put("reminderMinutes", null as Int?)
+            },
+            EntityType.OUTING to buildJsonObject { put("reminderMinutes", 24 * 60); put("deletedAt", null as Long?) },
+            EntityType.RESTAURANT to buildJsonObject { put("latitude", -90.0); put("longitude", 180.0); put("priceLevel", 4) },
+            EntityType.PHOTO to buildJsonObject { put("sha256", "a".repeat(64)); put("width", 1600); put("height", 1200) },
+            // Un champ inconnu (version plus récente) n'est pas contrôlé ici.
+            EntityType.DISH to buildJsonObject { put("spiciness", 99_999) },
+        )
+        good.forEachIndexed { i, (type, fields) ->
+            assertEquals(ApplyOutcome.APPLIED, applier.apply(remote("member-b", type, "e$i", fields), true), "$type $fields")
+        }
     }
 }

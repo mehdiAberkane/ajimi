@@ -44,4 +44,16 @@ class RestaurantShareTest {
         assertNull(share(address = "").link)
         assertNull(share(sourceUrl = "javascript:alert(1)", address = "").link)
     }
+
+    @Test
+    fun `received texts are cut to the form lengths`() {
+        val share = RestaurantShare.of(
+            "n".repeat(10_000), "a".repeat(10_000), "d".repeat(500), "c".repeat(500), 2, "", null, null, null,
+            listOf("p".repeat(1000)),
+        )
+        assertEquals(RestaurantForm.NAME_MAX, share.name.length)
+        assertEquals(RestaurantForm.ADDRESS_MAX, share.address.length)
+        assertEquals(2 * RestaurantForm.SHORT_MAX + "€€".length + 2 * " · ".length, share.details.length)
+        assertEquals(app.ajimi.domain.dish.DishForm.NAME_MAX, share.dishes.single().length)
+    }
 }
