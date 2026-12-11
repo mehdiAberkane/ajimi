@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Une version doit être publiée depuis une semaine : le temps qu'un paquet piégé soit retiré (zizmor).
+    cooldown:
+      default-days: 7
     groups:
       androidx:
         patterns: ["androidx.*"]
@@ -18,3 +21,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Une version doit être publiée depuis une semaine : le temps qu'un paquet piégé soit retiré (zizmor).
+    cooldown:
+      default-days: 7
