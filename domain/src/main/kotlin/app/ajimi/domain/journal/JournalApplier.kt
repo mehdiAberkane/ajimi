@@ -110,6 +110,7 @@ class JournalApplier(
             Hlc.parse(entry.hlc)?.node == entry.authorId &&
             entry.fields.isNotEmpty() &&
             hasSaneFields(entry.fields) &&
+            knownType(entry.entityType).let { it == null || FieldBounds.accepts(it, entry.fields) } &&
             respectsOwnership(entry)
 
     /**

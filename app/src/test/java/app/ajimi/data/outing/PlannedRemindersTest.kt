@@ -36,4 +36,14 @@ class PlannedRemindersTest {
     fun `without a resto the title names the reminder`() {
         assertEquals("Anniversaire", plannedReminders(listOf(row("c", 60, title = "Anniversaire")), zone, now).single().name)
     }
+
+    @Test
+    fun `a row with values out of range is skipped without stopping the others`() {
+        val forged = OutingRow(
+            OutingEntity(id = "x", dateEpochDay = Long.MAX_VALUE, minuteOfDay = Int.MIN_VALUE, reminderMinutes = Int.MAX_VALUE),
+            null,
+        )
+        val tooFar = OutingRow(OutingEntity(id = "y", dateEpochDay = Long.MIN_VALUE, reminderMinutes = 60), null)
+        assertEquals(listOf("a"), plannedReminders(listOf(forged, tooFar, row("a", 60)), zone, now).map { it.outingId })
+    }
 }

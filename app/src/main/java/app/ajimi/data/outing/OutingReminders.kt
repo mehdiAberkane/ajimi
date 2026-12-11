@@ -9,6 +9,7 @@ import app.ajimi.data.OutingRepository
 import app.ajimi.data.local.OutingRow
 import app.ajimi.domain.outing.OutingTime
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,7 +29,10 @@ internal data class PlannedReminder(val outingId: String, val at: Instant, val n
 
 internal fun plannedReminders(rows: List<OutingRow>, zone: ZoneId, now: Instant): List<PlannedReminder> = rows.mapNotNull { row ->
     val outing = row.outing
-    val at = OutingTime.reminderAt(outing.dateEpochDay, outing.minuteOfDay, outing.reminderMinutes, zone, now) ?: return@mapNotNull null
+    // Une ligne illisible ne doit pas empêcher les autres rappels, ni faire planter le démarrage.
+    val at = runCatching {
+        OutingTime.reminderAt(outing.dateEpochDay, outing.minuteOfDay, outing.reminderMinutes, zone, now)
+    }.getOrNull() ?: return@mapNotNull null
     PlannedReminder(outing.id, at, row.restaurantName?.takeIf { it.isNotBlank() } ?: outing.title, outing.dateEpochDay, outing.minuteOfDay)
 }
 
@@ -42,7 +46,8 @@ class OutingReminders @Inject constructor(
     private val outings: OutingRepository,
 ) {
     private val started = AtomicBoolean(false)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Une erreur imprévue laisse les rappels tels qu'ils étaient, au lieu de faire planter l'app au démarrage.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
 
     fun start() {
         if (!started.compareAndSet(false, true)) return

@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import app.ajimi.R
+import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.outing.OutingTime
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -28,7 +29,7 @@ class OutingReminderWorker(context: Context, params: WorkerParameters) : Corouti
         val name = inputData.getString(KEY_NAME).orEmpty()
         val day = inputData.getLong(KEY_DAY, LocalDate.now().toEpochDay())
         val time = OutingTime.time(inputData.getInt(KEY_MINUTE, 0)).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-        val date = LocalDate.ofEpochDay(day)
+        val date = FieldBounds.day(day)
         val today = LocalDate.now()
         val text = when (date) {
             today -> context.getString(R.string.outing_reminder_today, time)

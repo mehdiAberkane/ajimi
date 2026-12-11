@@ -1,5 +1,6 @@
 package app.ajimi.domain.restaurant
 
+import app.ajimi.domain.dish.DishForm
 import java.net.URLEncoder
 
 /**
@@ -38,13 +39,17 @@ data class RestaurantShare(
             dishes: List<String>,
         ): RestaurantShare {
             val price = priceLevel?.let { "€".repeat(it.coerceIn(1, 4)) }
-            val details = listOf(cuisine.trim(), price.orEmpty(), district.trim()).filter { it.isNotEmpty() }.joinToString(" · ")
+            val details = listOf(cuisine, price.orEmpty(), district)
+                .map { it.trim().take(RestaurantForm.SHORT_MAX) }
+                .filter { it.isNotEmpty() }
+                .joinToString(" · ")
             return RestaurantShare(
-                name = name.trim(),
+                // Bornés comme dans les formulaires : un texte reçu démesuré ne doit pas donner une image géante.
+                name = name.trim().take(RestaurantForm.NAME_MAX),
                 details = details,
-                address = address.trim(),
+                address = address.trim().take(RestaurantForm.ADDRESS_MAX),
                 score = average?.let(Ranking::format),
-                dishes = dishes.map(String::trim).filter(String::isNotEmpty).distinctBy(String::lowercase).take(DISHES_MAX),
+                dishes = dishes.map { it.trim().take(DishForm.NAME_MAX) }.filter(String::isNotEmpty).distinctBy(String::lowercase).take(DISHES_MAX),
                 link = link(name, address, sourceUrl, latitude, longitude),
             )
         }
