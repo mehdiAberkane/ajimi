@@ -106,3 +106,11 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+// Versions exactes des bibliothèques livrées dans l'application (AJI-38) : la CI les note dans un verrou
+// Gradle (-Pajimi.lock --write-locks) et y cherche les vulnérabilités connues (OSV-Scanner). Le verrou
+// n'est pas commité : les PR de Dependabot n'ont pas à le régénérer.
+if (providers.gradleProperty("ajimi.lock").isPresent) {
+    configurations.matching { it.name == "releaseRuntimeClasspath" }
+        .configureEach { resolutionStrategy.activateDependencyLocking() }
+}

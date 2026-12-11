@@ -17,7 +17,8 @@ permissions: {}
 
 jobs:
   checks:
-    uses: ./.github/workflows/ci.yml
+    # La syntaxe « $/ » conseillée par zizmor ne se vérifie qu'en publiant : on garde « ./ », éprouvé.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
     permissions:
       contents: read
 
