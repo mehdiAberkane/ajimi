@@ -5,17 +5,23 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+  # Chaque jeudi : une vulnérabilité publiée pendant une période sans développement est signalée.
+  # Seul le job « Vulnérabilités des dépendances » tourne alors.
+  schedule:
+    - cron: "0 6 * * 4"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: Tests, lint et build
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,3 +50,77 @@ jobs:
             **/build/reports/
             **/build/test-results/
           retention-days: 7
+
+  secrets:
+    name: Secrets dans l'historique
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Tout l'historique : un secret retiré d'un fichier reste lisible dans les anciens commits.
+          fetch-depth: 0
+
+      # Binaire officiel, version publiée depuis plus de deux semaines, vérifié par son empreinte.
+      - name: Installer gitleaks 8.30.1
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Chercher des secrets (clés, mots de passe, jetons)
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose --exit-code 1 .'
+
+  dependencies:
+    name: Vulnérabilités des dépendances
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # Les versions exactes livrées dans l'app et le serveur, notées dans un verrou Gradle non commité.
+      - name: Noter les dépendances livrées
+        run: >-
+          ./gradlew --console=plain -Pajimi.lock --write-locks
+          :app:dependencies --configuration releaseRuntimeClasspath
+          :server:dependencies --configuration runtimeClasspath
+
+      # Binaire officiel, version publiée depuis plus de deux semaines, vérifié par son empreinte.
+      - name: Installer OSV-Scanner 2.7.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
+          echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+
+      - name: Chercher les vulnérabilités connues
+        run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile=app/gradle.lockfile --lockfile=server/gradle.lockfile'
+
+  workflows:
+    name: Sécurité des workflows
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # zizmor : injections, droits trop larges, actions non épinglées… Résultats dans le journal du job.
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false

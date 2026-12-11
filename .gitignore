@@ -16,3 +16,6 @@ keystore.properties
 # Données du serveur lancé en local
 server/data/
 data/
+
+# Verrous Gradle écrits par la CI pour OSV-Scanner (AJI-38), jamais commités.
+*gradle.lockfile

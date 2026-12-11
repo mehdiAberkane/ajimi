@@ -29,3 +29,9 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.ktor.server.test.host)
 }
+
+// Versions exactes livrées dans le serveur, notées par la CI pour OSV-Scanner (voir app/build.gradle.kts).
+if (providers.gradleProperty("ajimi.lock").isPresent) {
+    configurations.matching { it.name == "runtimeClasspath" }
+        .configureEach { resolutionStrategy.activateDependencyLocking() }
+}

@@ -1,0 +1,73 @@
+name: CodeQL
+
+# Analyse statique de sécurité (SAST) du code Kotlin, AJI-38. Les alertes vont dans l'onglet
+# Security du dépôt ; sur une PR, GitHub signale celles qu'elle ajoute. Une fois par semaine aussi,
+# pour profiter des nouvelles règles sans attendre un changement du code.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyse CodeQL (Kotlin)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Cache de compilation désactivé : CodeQL lit le code pendant que Kotlin le compile ; une
+      # tâche reprise du cache ne serait pas analysée.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-disabled: true
+
+      # Kotlin ne s'analyse qu'en compilant (le mode « none » ne lit que Java).
+      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+          queries: security-extended
+
+      # Compilateur Kotlin dans le processus de Gradle, sans démon : CodeQL doit le voir tourner.
+      - name: Compiler
+        run: >-
+          ./gradlew --console=plain --no-daemon --no-build-cache --no-configuration-cache
+          -Pkotlin.compiler.execution.strategy=in-process
+          :domain:compileKotlin :sync:compileKotlin :server:compileKotlin
+          :app:compileDebugKotlin :app:compileReleaseKotlin
+
+      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        with:
+          category: "/language:java-kotlin"
+
+      # Zéro alerte ne prouve rien si CodeQL n'a rien lu (version de Kotlin trop récente pour lui,
+      # compilation reprise d'un cache) : chaque fichier Kotlin livré doit être dans la base.
+      - name: Vérifier que tout le code Kotlin a été analysé
+        env:
+          DB: ${{ runner.temp }}/codeql_databases/java
+        run: |
+          expected=$(find app/src/main domain/src/main sync/src/main server/src/main -name '*.kt' | wc -l)
+          analyzed=$(unzip -Z1 "$DB/src.zip" | grep -cE '/(app|domain|sync|server)/src/main/.*\.kt$' || true)
+          echo "Fichiers Kotlin : $analyzed analysés sur $expected"
+          test "$expected" -gt 0
+          test "$analyzed" -eq "$expected"
