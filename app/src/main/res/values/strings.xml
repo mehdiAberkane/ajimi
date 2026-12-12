@@ -85,6 +85,20 @@
     <string name="map_empty">Aucun resto n\'a encore de position. Ajoutez-en un par son adresse pour le voir sur la carte.</string>
     <string name="map_to_try">À tester</string>
     <string name="map_tried">Testé</string>
+    <string name="trip_open">Virée (GPX)</string>
+    <string name="trip_reading">Lecture…</string>
+    <string name="trip_unreadable">Ce fichier n\'est pas une trace GPX lisible (10 Mo au plus).</string>
+    <string name="trip_close">Fermer</string>
+    <string name="trip_none">Aucun resto près du tracé</string>
+    <string name="trip_radius">%1$d km</string>
+    <string name="trip_distance">%1$.1f km</string>
+    <plurals name="trip_found">
+        <item quantity="one">%d resto près du tracé</item>
+        <item quantity="many">%d restos près du tracé</item>
+        <item quantity="other">%d restos près du tracé</item>
+    </plurals>
+    <string name="tag_terrace">Terrasse</string>
+    <string name="tag_bike_parking">Parking moto</string>
     <string name="map_loved">Aimé (7/10 ou plus)</string>
 
     <string name="to_try_empty_title">Aucun resto à tester</string>

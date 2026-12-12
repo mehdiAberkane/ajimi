@@ -68,4 +68,13 @@ class RestaurantFormTest {
         assertEquals("", hours(""))
         assertTrue(RestaurantForm.validate(RestaurantDraft(name = "A", openingHours = "x".repeat(201))) is RestaurantForm.Result.Invalid)
     }
+
+    @Test
+    fun `a tag is added then removed from the typed text, whatever its case`() {
+        assertEquals("brunch, Terrasse", Tags.toggle("brunch", "Terrasse"))
+        assertEquals("brunch", Tags.toggle("brunch, terrasse", "Terrasse"))
+        assertEquals("Terrasse", Tags.toggle("", "Terrasse"))
+        assertEquals(true, Tags.contains(" TERRASSE ", "Terrasse"))
+        assertEquals(false, Tags.contains("grande terrasse", "Terrasse"))
+    }
 }

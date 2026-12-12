@@ -9,6 +9,7 @@ data class MapPlace(
     val visitCount: Int,
     /** Moyenne sur 10 des visites, `null` sans note. */
     val average: Double?,
+    val tags: List<String> = emptyList(),
 )
 
 enum class PinKind {
@@ -22,7 +23,14 @@ enum class PinKind {
     LOVED,
 }
 
-data class Pin(val id: String, val name: String, val latitude: Double, val longitude: Double, val kind: PinKind)
+data class Pin(
+    val id: String,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val kind: PinKind,
+    val tags: List<String> = emptyList(),
+)
 
 /** Le rectangle qui contient toutes les épingles. */
 data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double) {
@@ -45,7 +53,7 @@ data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
         fun of(places: List<MapPlace>): MapPins {
             val (located, missing) = places.partition { hasPosition(it.latitude, it.longitude) }
             val pins = located.map {
-                Pin(it.id, it.name, it.latitude!!, it.longitude!!, kind(it.visitCount, it.average))
+                Pin(it.id, it.name, it.latitude!!, it.longitude!!, kind(it.visitCount, it.average), it.tags)
             }
             return MapPins(pins, missing.size)
         }

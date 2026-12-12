@@ -2,18 +2,29 @@ package app.ajimi.ui.map
 
 import android.content.Context
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,8 +48,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.domain.map.Bounds
+import app.ajimi.domain.map.GpxTrack
 import app.ajimi.domain.map.MapPins
+import app.ajimi.domain.map.Pin
 import app.ajimi.domain.map.PinKind
+import app.ajimi.domain.map.RoadTrip
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -48,10 +63,12 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 /**
@@ -61,12 +78,15 @@ import org.maplibre.geojson.Point
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val SOURCE = "ajimi-pins"
 private const val LAYER = "ajimi-pins-layer"
+private const val TRACK_SOURCE = "ajimi-track"
+private const val TRACK_LAYER = "ajimi-track-layer"
 private const val KIND = "kind"
 private const val ID = "id"
 
 private val TO_TRY_COLOR = Color(0xFFE0892B)
 private val TRIED_COLOR = Color(0xFF5B7DB1)
 private val LOVED_COLOR = Color(0xFFB7472A)
+private val TRACK_COLOR = Color(0xFF6A3FA0)
 
 @Composable
 fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel()) {
@@ -79,22 +99,87 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
         }
         return
     }
-    Box(Modifier.fillMaxSize()) {
-        PinMap(current, onOpen, Modifier.fillMaxSize())
-        // En haut : le bas de la carte garde le logo et l'attribution d'OpenStreetMap, qui doivent rester visibles.
-        Legend(current, Modifier.align(Alignment.TopStart).padding(12.dp))
+    val trip by viewModel.trip.collectAsStateWithLifecycle()
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    // Beaucoup d'applis enregistrent un GPX sans type reconnu : on laisse tout choisir, la lecture trie.
+    val pickTrack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), viewModel::openTrack)
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            PinMap(current, trip, onOpen, Modifier.fillMaxSize())
+            // En haut : le bas de la carte garde le logo et l'attribution d'OpenStreetMap, qui doivent rester visibles.
+            Legend(current, Modifier.align(Alignment.TopStart).padding(12.dp))
+            if (trip == null) {
+                TrackButton(status, { pickTrack.launch(arrayOf("*/*")) }, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+            }
+        }
+        trip?.let { TripPanel(it, viewModel::setRadius, viewModel::closeTrip, onOpen, Modifier.fillMaxWidth().weight(1f)) }
     }
 }
 
 @Composable
-private fun PinMap(pins: MapPins, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun TrackButton(status: TrackStatus, onClick: () -> Unit, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (status == TrackStatus.UNREADABLE) {
+            Card(Modifier.widthIn(max = 200.dp)) {
+                Text(
+                    stringResource(R.string.trip_unreadable),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(8.dp),
+                )
+            }
+        }
+        FilledTonalButton(onClick = onClick, enabled = status != TrackStatus.READING) {
+            Text(stringResource(if (status == TrackStatus.READING) R.string.trip_reading else R.string.trip_open))
+        }
+    }
+}
+
+/** Sous la carte : le rayon, puis les restos le long du tracé, du plus proche au plus éloigné. */
+@Composable
+private fun TripPanel(trip: Trip, onRadius: (Int) -> Unit, onClose: () -> Unit, onOpen: (String) -> Unit, modifier: Modifier) {
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (trip.nearby.isEmpty()) stringResource(R.string.trip_none)
+                else pluralStringResource(R.plurals.trip_found, trip.nearby.size, trip.nearby.size),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onClose) { Text(stringResource(R.string.trip_close)) }
+        }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RoadTrip.RADII_KM.forEach { km ->
+                FilterChip(
+                    selected = km == trip.radiusKm,
+                    onClick = { onRadius(km) },
+                    label = { Text(stringResource(R.string.trip_radius, km)) },
+                )
+            }
+        }
+        LazyColumn(Modifier.fillMaxWidth()) {
+            items(trip.nearby, key = { it.pin.id }) { near ->
+                ListItem(
+                    headlineContent = { Text(near.pin.name) },
+                    supportingContent = near.pin.tags.takeIf { it.isNotEmpty() }?.let { tags -> { Text(tags.joinToString(" · ")) } },
+                    trailingContent = { Text(stringResource(R.string.trip_distance, near.distanceKm)) },
+                    modifier = Modifier.clickable { onOpen(near.pin.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinMap(pins: MapPins, trip: Trip?, onOpen: (String) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val open by rememberUpdatedState(onOpen)
     val view = remember { mapView(context) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
-    var framed by remember { mutableStateOf(false) }
+    // Ce qui est déjà cadré : la trace, ou tout le carnet (`Unit`). On ne recadre pas quand un resto change.
+    var framed by remember { mutableStateOf<Any?>(null) }
 
     DisposableEffect(lifecycle, view) {
         val observer = LifecycleEventObserver { _, event ->
@@ -112,6 +197,9 @@ private fun PinMap(pins: MapPins, onOpen: (String) -> Unit, modifier: Modifier) 
             loaded.uiSettings.isRotateGesturesEnabled = false
             loaded.uiSettings.isTiltGesturesEnabled = false
             loaded.setStyle(Style.Builder().fromUri(STYLE_URL)) { ready ->
+                // Le tracé d'abord : les épingles se dessinent par-dessus.
+                ready.addSource(GeoJsonSource(TRACK_SOURCE))
+                ready.addLayer(trackLayer())
                 ready.addSource(GeoJsonSource(SOURCE))
                 ready.addLayer(pinLayer())
                 style = ready
@@ -130,12 +218,17 @@ private fun PinMap(pins: MapPins, onOpen: (String) -> Unit, modifier: Modifier) 
         }
     }
 
-    LaunchedEffect(style, pins) {
+    LaunchedEffect(style, trip?.track) {
+        style?.getSourceAs<GeoJsonSource>(TRACK_SOURCE)?.setGeoJson(trackFeatures(trip?.track))
+    }
+    LaunchedEffect(style, pins, trip) {
         val ready = style ?: return@LaunchedEffect
-        ready.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(features(pins))
-        if (!framed) {
-            map?.let { frame(it, pins) }
-            framed = true
+        ready.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(features(trip?.nearby?.map { it.pin } ?: pins.pins))
+        val target = trip?.track ?: Unit
+        if (framed !== target) {
+            // La carte vient de changer de hauteur : on cadre une fois la nouvelle taille connue.
+            view.post { map?.let { frame(it, trip?.track?.bounds ?: pins.bounds, view.resources.displayMetrics.density) } }
+            framed = target
         }
     }
 
@@ -161,8 +254,20 @@ private fun pinLayer() = CircleLayer(LAYER, SOURCE).withProperties(
     ),
 )
 
-private fun features(pins: MapPins): FeatureCollection = FeatureCollection.fromFeatures(
-    pins.pins.map { pin ->
+private fun trackLayer() = LineLayer(TRACK_LAYER, TRACK_SOURCE).withProperties(
+    PropertyFactory.lineColor(TRACK_COLOR.toArgb()),
+    PropertyFactory.lineWidth(4f),
+    PropertyFactory.lineOpacity(0.8f),
+)
+
+private fun trackFeatures(track: GpxTrack?): FeatureCollection = FeatureCollection.fromFeatures(
+    track?.segments.orEmpty().map { segment ->
+        Feature.fromGeometry(LineString.fromLngLats(segment.map { Point.fromLngLat(it.longitude, it.latitude) }))
+    },
+)
+
+private fun features(pins: List<Pin>): FeatureCollection = FeatureCollection.fromFeatures(
+    pins.map { pin ->
         Feature.fromGeometry(Point.fromLngLat(pin.longitude, pin.latitude)).apply {
             addStringProperty(ID, pin.id)
             addStringProperty(KIND, pin.kind.name)
@@ -170,12 +275,16 @@ private fun features(pins: MapPins): FeatureCollection = FeatureCollection.fromF
     },
 )
 
-private fun frame(map: MapLibreMap, pins: MapPins) {
-    val bounds = pins.bounds ?: return
+private fun frame(map: MapLibreMap, bounds: Bounds?, density: Float) {
+    if (bounds == null) return
     val update = if (bounds.isPoint) {
         CameraUpdateFactory.newLatLngZoom(LatLng(bounds.north, bounds.east), 14.0)
     } else {
-        CameraUpdateFactory.newLatLngBounds(LatLngBounds.from(bounds.north, bounds.east, bounds.south, bounds.west), 96)
+        // En haut, la place de la légende ; en bas, celle de l'attribution et du bouton.
+        val side = (36 * density).toInt()
+        CameraUpdateFactory.newLatLngBounds(
+            LatLngBounds.from(bounds.north, bounds.east, bounds.south, bounds.west), side, (112 * density).toInt(), side, (56 * density).toInt(),
+        )
     }
     map.moveCamera(update)
 }

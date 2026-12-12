@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -46,6 +47,7 @@ import app.ajimi.R
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
+import app.ajimi.domain.restaurant.Tags
 import app.ajimi.domain.restaurant.SharedLink
 
 @Composable
@@ -128,6 +130,17 @@ fun RestaurantEditScreen(
             draft.tags, { v -> viewModel.edit { it.copy(tags = v) } }, R.string.restaurant_tags, 400,
             help = R.string.restaurant_tags_help,
         )
+        // Des tags comme les autres, en un appui : utiles le long d'une virée (onglet Carte).
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(R.string.tag_terrace, R.string.tag_bike_parking).forEach { label ->
+                val tag = stringResource(label)
+                FilterChip(
+                    selected = Tags.contains(draft.tags, tag),
+                    onClick = { viewModel.edit { it.copy(tags = Tags.toggle(it.tags, tag)) } },
+                    label = { Text(tag) },
+                )
+            }
+        }
         TextInput(
             draft.openingHours, { v -> viewModel.edit { it.copy(openingHours = v) } }, R.string.restaurant_hours, OpeningHours.MAX_LENGTH,
             help = if (draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null) R.string.restaurant_hours_help
