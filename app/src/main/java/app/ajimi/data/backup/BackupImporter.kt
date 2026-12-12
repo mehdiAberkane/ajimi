@@ -8,6 +8,7 @@ import app.ajimi.data.takeout.TakeoutFiles.Companion.readAtMost
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.journal.ApplyOutcome
 import app.ajimi.domain.journal.Hlc
+import app.ajimi.domain.journal.applyReceived
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -72,8 +73,10 @@ class BackupImporter @Inject constructor(
                     val outcome = if (journalEntry == null) {
                         ApplyOutcome.REJECTED
                     } else {
-                        Hlc.parse(journalEntry.hlc)?.let(parts.clock::receive)
-                        parts.applier.apply(journalEntry, fromRemote = false)
+                        // L'horloge n'avance qu'après une entrée acceptée (AJI-40).
+                        parts.applier.applyReceived(journalEntry, fromRemote = false).also { outcome ->
+                            if (outcome != ApplyOutcome.REJECTED) Hlc.parse(journalEntry.hlc)?.let(parts.clock::receive)
+                        }
                     }
                     when (outcome) {
                         ApplyOutcome.APPLIED, ApplyOutcome.DEFERRED -> applied++

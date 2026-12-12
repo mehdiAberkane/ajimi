@@ -49,4 +49,23 @@ class HlcTest {
         assertFalse(clock.receive(Hlc(1_000_000, 0, "b")))
         assertTrue(clock.now().wallMillis == 1_000L)
     }
+
+    @Test
+    fun `a full counter moves to the next millisecond instead of throwing`() {
+        val clock = HlcClock("a", { 1_000L }, initial = Hlc(1_000, Hlc.MAX_COUNTER, "a"))
+        assertEquals(Hlc(1_001, 0, "a"), clock.now())
+        assertTrue(clock.now() > Hlc(1_001, 0, "a"))
+    }
+
+    @Test
+    fun `a remote counter at the maximum is refused, one below moves the clock without breaking it`() {
+        val clock = HlcClock("a", { 1_000L })
+        assertFalse(clock.receive(Hlc(2_000, Hlc.MAX_COUNTER, "b")))
+        assertEquals(1_000L, clock.now().wallMillis)
+
+        val almost = Hlc(2_000, Hlc.MAX_COUNTER - 1, "b")
+        assertTrue(clock.receive(almost))
+        assertEquals(Hlc(2_001, 0, "a"), clock.now())
+        assertTrue(clock.now() > almost)
+    }
 }

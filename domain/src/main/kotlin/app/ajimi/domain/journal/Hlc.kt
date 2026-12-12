@@ -52,15 +52,19 @@ class HlcClock(
     @Synchronized
     fun now(): Hlc {
         val wall = wallClock()
-        last = if (wall > last.wallMillis) Hlc(wall, 0, node) else Hlc(last.wallMillis, last.counter + 1, node)
+        last = if (wall > last.wallMillis) Hlc(wall, 0, node) else next(last.wallMillis, last.counter + 1)
         return last
     }
 
-    /** Fait avancer l'horloge après un changement reçu. Faux si [remote] est trop loin dans le futur. */
+    /**
+     * Fait avancer l'horloge après un changement reçu.
+     * Faux si [remote] est trop loin dans le futur, ou porte un compteur au maximum : aucun téléphone
+     * n'écrit 100 000 changements dans la même milliseconde, c'est une entrée forgée (AJI-40).
+     */
     @Synchronized
     fun receive(remote: Hlc): Boolean {
         val wall = wallClock()
-        if (remote.wallMillis - wall > maxDriftMillis) return false
+        if (remote.wallMillis - wall > maxDriftMillis || remote.counter >= Hlc.MAX_COUNTER) return false
         val maxWall = maxOf(wall, last.wallMillis, remote.wallMillis)
         val counter = when {
             maxWall == last.wallMillis && maxWall == remote.wallMillis -> maxOf(last.counter, remote.counter) + 1
@@ -68,9 +72,13 @@ class HlcClock(
             maxWall == remote.wallMillis -> remote.counter + 1
             else -> 0
         }
-        last = Hlc(maxWall, counter, node)
+        last = next(maxWall, counter)
         return true
     }
+
+    /** Le compteur plein, on passe à la milliseconde suivante plutôt que de lever (AJI-40). */
+    private fun next(wall: Long, counter: Int): Hlc =
+        if (counter > Hlc.MAX_COUNTER) Hlc(wall + 1, 0, node) else Hlc(wall, counter, node)
 
     @Synchronized
     fun last(): Hlc = last

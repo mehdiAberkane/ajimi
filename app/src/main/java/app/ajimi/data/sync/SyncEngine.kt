@@ -5,6 +5,7 @@ import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.HlcClock
 import app.ajimi.domain.journal.JournalApplier
 import app.ajimi.domain.journal.JournalEntry
+import app.ajimi.domain.journal.applyReceived
 import app.ajimi.sync.SyncBackend
 import app.ajimi.sync.SyncCursor
 import app.ajimi.sync.SyncEnvelope
@@ -70,9 +71,11 @@ class SyncEngine(
                 rejected++
                 continue
             }
-            // Un téléphone très en avance ne fait pas avancer notre horloge, mais son changement est gardé.
-            clock.receive(hlc)
-            when (applier.apply(entry, fromRemote = true)) {
+            val outcome = applier.applyReceived(entry, fromRemote = true)
+            // Seulement une fois l'entrée acceptée : une entrée refusée ne touche pas notre horloge (AJI-40).
+            // Un téléphone très en avance ne la fait pas avancer non plus, mais son changement est gardé.
+            if (outcome != ApplyOutcome.REJECTED) clock.receive(hlc)
+            when (outcome) {
                 ApplyOutcome.APPLIED -> {
                     applied++
                     changes += entry

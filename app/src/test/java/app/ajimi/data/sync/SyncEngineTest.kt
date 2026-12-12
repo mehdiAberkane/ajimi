@@ -1,11 +1,13 @@
 package app.ajimi.data.sync
 
 import app.ajimi.domain.journal.EntityType
+import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.HlcClock
 import app.ajimi.domain.journal.InMemoryJournalPersistence
 import app.ajimi.domain.journal.JournalApplier
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.JournalWriter
+import app.ajimi.domain.journal.UuidV7
 import app.ajimi.sync.InMemorySyncBackend
 import app.ajimi.sync.SyncBackend
 import app.ajimi.sync.SyncCursor
@@ -20,6 +22,7 @@ import kotlinx.serialization.json.put
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SyncEngineTest {
 
@@ -157,5 +160,80 @@ class SyncEngineTest {
         )
         val report = Phone("member-a", notebook, shared) { 1_000L }.engine.run()
         assertEquals(2, report.rejected)
+    }
+
+    /** Une entrée déposée telle quelle dans le dossier ou sur le serveur, sans passer par un téléphone. */
+    private fun forged(hlc: Hlc, fields: kotlinx.serialization.json.JsonObject) = EnvelopeCodec.encode(
+        JournalEntry(
+            id = UuidV7.generate(), notebookId = notebook, authorId = hlc.node, hlc = hlc.encode(),
+            schemaVersion = JournalEntry.SCHEMA_VERSION, entityType = EntityType.RESTAURANT.wire,
+            entityId = "forged-" + hlc.counter, fields = fields,
+        ),
+    )
+
+    @Test
+    fun `a forged entry with a full clock counter neither blocks the sync nor local writes`() = runTest {
+        val backend = InMemorySyncBackend()
+        var wall = 1_000_000L
+        val a = Phone("member-a", notebook, backend) { wall }
+        // Scénario A : compteur au maximum, heure un peu en avance.
+        // Scénario B : compteur au maximum moins un, heure en avance de 23 h.
+        backend.push(
+            listOf(
+                forged(Hlc(wall + 5_000, Hlc.MAX_COUNTER, "member-b"), buildJsonObject { put("name", "A") }),
+                forged(Hlc(wall + 23 * 3_600_000L, Hlc.MAX_COUNTER - 1, "member-b"), buildJsonObject { put("name", "B") }),
+            ),
+        )
+        val report = a.engine.run()
+        assertEquals(2, report.received)
+
+        // La synchro est allée au bout : la suivante ne relit rien, et une écriture locale passe.
+        assertEquals(0, a.engine.run().received)
+        val entry = a.writer.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("name", "Chez Lu") })
+        assertTrue(Hlc.parse(entry.hlc)!! > Hlc(wall + 23 * 3_600_000L, Hlc.MAX_COUNTER - 1, "member-b"))
+        wall += 1
+        a.writer.write(EntityType.RESTAURANT, "r2", buildJsonObject { put("name", "Takara") })
+    }
+
+    @Test
+    fun `an entry that makes the applier throw is rejected and the sync goes on`() = runTest {
+        val backend = InMemorySyncBackend()
+        val store = InMemoryJournalPersistence()
+        val throwing = object : app.ajimi.domain.journal.JournalPersistence by store {
+            override suspend fun saveState(type: EntityType, id: String, state: kotlinx.serialization.json.JsonObject): Boolean {
+                if (id == "boom") throw IllegalStateException("valeur imprévue")
+                return store.saveState(type, id, state)
+            }
+        }
+        val clock = HlcClock("member-a", { 1_000L })
+        var saved: SyncCursor? = null
+        val engine = SyncEngine(
+            backend, JournalApplier(throwing, notebook), clock,
+            object : SyncOutbox {
+                override suspend fun pending(limit: Int) = emptyList<JournalEntry>()
+                override suspend fun markPushed(ids: List<String>) = Unit
+            },
+            object : SyncCursorStore {
+                override suspend fun load() = saved
+                override suspend fun save(cursor: SyncCursor) {
+                    saved = cursor
+                }
+            },
+        )
+        val boom = EnvelopeCodec.encode(
+            JournalEntry(
+                id = UuidV7.generate(), notebookId = notebook, authorId = "member-b", hlc = Hlc(5_000, 0, "member-b").encode(),
+                schemaVersion = JournalEntry.SCHEMA_VERSION, entityType = EntityType.RESTAURANT.wire,
+                entityId = "boom", fields = buildJsonObject { put("name", "X") },
+            ),
+        )
+        backend.push(listOf(boom, forged(Hlc(6_000, 0, "member-b"), buildJsonObject { put("name", "Ok") })))
+
+        val report = engine.run()
+        assertEquals(1, report.rejected)
+        assertEquals(1, report.applied)
+        // L'horloge n'a pas avancé jusqu'à l'entrée refusée seule : elle suit l'entrée acceptée.
+        assertEquals(6_000L, clock.last().wallMillis)
+        assertEquals(0, engine.run().received)
     }
 }
