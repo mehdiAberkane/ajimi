@@ -113,4 +113,13 @@ object Tags {
             .take(MAX_COUNT)
 
     fun format(tags: List<String>): String = tags.joinToString(", ")
+
+    /** Le texte saisi contient-il ce tag, casse ignorée ? */
+    fun contains(text: String, tag: String): Boolean = parse(text).any { it.equals(tag, ignoreCase = true) }
+
+    /** Ajoute le tag au texte saisi, ou le retire s'il y est déjà. */
+    fun toggle(text: String, tag: String): String {
+        val tags = parse(text)
+        return format(if (contains(text, tag)) tags.filterNot { it.equals(tag, ignoreCase = true) } else tags + tag)
+    }
 }

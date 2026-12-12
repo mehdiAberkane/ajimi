@@ -56,6 +56,11 @@ l'utilisateur : rien n'est envoyé à Google ni ailleurs, et l'archive n'est pas
 CSV sont décompressés, chacun borné à 2 Mo et 5 000 lignes, 20 Mo et 5 000 entrées au plus par
 archive ; seuls les liens Google Maps sont gardés.
 
+Une trace GPX ouverte depuis la carte (AJI-59) est lue hors ligne, bornée à 10 Mo et 200 000 balises,
+sans analyseur XML (ni entité, ni référence externe). Elle n'est gardée qu'en mémoire : ni enregistrée,
+ni synchronisée, ni sauvegardée. La carte se cadre sur elle : le serveur de tuiles voit donc la région
+parcourue, mais pas le tracé, dessiné sur le téléphone.
+
 Partager une fiche (AJI-22) passe par le menu de partage d'Android, vers l'appli que l'utilisateur
 choisit : Ajimi n'envoie rien lui-même. Ne sont partagés que le nom, la cuisine, la gamme de prix,
 le quartier, l'adresse, la moyenne du carnet, les plats recommandés et un lien vers le lieu (celui
