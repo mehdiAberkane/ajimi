@@ -14,6 +14,9 @@ data class StatVisitRow(
     val pricePaidCents: Long?,
 )
 
+/** La moyenne d'un critère pour un resto, tous membres et toutes visites confondus. */
+data class CriterionAverageRow(val restaurantId: String, val targetType: String, val average: Double)
+
 @Dao
 interface VisitDao {
     @Query(
@@ -41,6 +44,27 @@ interface VisitDao {
         """,
     )
     fun observeVisitRatings(restaurantId: String): Flow<List<RatingEntity>>
+
+    /** Les notes par critère (`visit-food`…) des visites actives d'un resto. */
+    @Query(
+        """
+        SELECT rt.* FROM rating rt JOIN visit v ON rt.targetId = v.id
+        WHERE v.restaurantId = :restaurantId AND v.deletedAt IS NULL
+            AND rt.targetType LIKE 'visit-%' AND rt.deletedAt IS NULL
+        """,
+    )
+    fun observeCriterionRatings(restaurantId: String): Flow<List<RatingEntity>>
+
+    @Query(
+        """
+        SELECT v.restaurantId, rt.targetType, AVG(rt.score) AS average
+        FROM rating rt JOIN visit v ON rt.targetId = v.id
+        WHERE v.deletedAt IS NULL AND rt.deletedAt IS NULL
+            AND rt.targetType LIKE 'visit-%' AND rt.score BETWEEN 1 AND 10
+        GROUP BY v.restaurantId, rt.targetType
+        """,
+    )
+    fun observeCriterionAverages(): Flow<List<CriterionAverageRow>>
 
     @Query("SELECT * FROM visit WHERE id = :id AND deletedAt IS NULL")
     suspend fun get(id: String): VisitEntity?

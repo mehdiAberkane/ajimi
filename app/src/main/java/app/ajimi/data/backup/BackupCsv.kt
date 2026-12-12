@@ -7,6 +7,7 @@ import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.domain.backup.CsvWriter
 import app.ajimi.domain.journal.FieldBounds
+import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.VisitDate
 
 /** Les copies lisibles du carnet, pour un tableur. Elles ne servent pas à la restauration. */
@@ -35,10 +36,10 @@ internal class BackupCsv(
     )
 
     fun visits(): String = CsvWriter.table(
-        listOf("Restaurant", "Date", "Prix payé (€)") + raters.map { "Note ${it.name}" } + "Commentaire",
+        listOf("Restaurant", "Date", "Prix payé (€)") + raters.map { "Note ${it.name}" } + raters.map { "Critères ${it.name}" } + "Commentaire",
         visits.filter { it.restaurantId in restaurantNames }.map {
             listOf(restaurantNames.getValue(it.restaurantId), date(it.dateEpochDay), euros(it.pricePaidCents)) +
-                notes(RatingEntity.TARGET_VISIT, it.id) + it.comment
+                notes(RatingEntity.TARGET_VISIT, it.id) + criteria(it.id) + it.comment
         },
     )
 
@@ -53,6 +54,21 @@ internal class BackupCsv(
 
     private fun notes(type: String, id: String): List<String> =
         raters.map { scores[type to id]?.get(it.id)?.toString().orEmpty() }
+
+    /** « Cuisine 8, Calme 6 », une colonne par membre. */
+    private fun criteria(visitId: String): List<String> = raters.map { member ->
+        Criterion.entries.mapNotNull { c ->
+            scores[c.target to visitId]?.get(member.id)?.let { "${criterionName(c)} $it" }
+        }.joinToString(", ")
+    }
+
+    private fun criterionName(criterion: Criterion) = when (criterion) {
+        Criterion.FOOD -> "Cuisine"
+        Criterion.SERVICE -> "Service"
+        Criterion.MOOD -> "Ambiance"
+        Criterion.CALM -> "Calme"
+        Criterion.VALUE -> "Qualité-prix"
+    }
 
     companion object {
         fun date(epochDay: Long): String = if (VisitDate.isKnown(epochDay)) FieldBounds.day(epochDay).toString() else ""

@@ -220,6 +220,13 @@
     <string name="visit_delete_title">Supprimer cette visite ?</string>
     <string name="visit_delete_body">Elle disparaîtra du carnet, avec ses notes, sur tous les téléphones.</string>
     <string name="your_score">Ta note</string>
+    <string name="criteria_show">Détailler par critère</string>
+    <string name="criteria_hide">Masquer les critères</string>
+    <string name="criterion_food">Cuisine</string>
+    <string name="criterion_service">Service</string>
+    <string name="criterion_mood">Ambiance</string>
+    <string name="criterion_calm">Calme</string>
+    <string name="criterion_value">Qualité-prix</string>
     <string name="score_you">toi %1$d</string>
     <string name="score_member">%1$s %2$d</string>
     <string name="visit_people">Avec qui</string>
@@ -331,6 +338,12 @@
     <string name="tonight_status">Envie de</string>
     <string name="tonight_status_all">Tout</string>
     <string name="tonight_status_safe">Valeur sûre</string>
+    <string name="tonight_criteria">Points forts</string>
+    <string name="tonight_food">Bonne cuisine</string>
+    <string name="tonight_service">Bon service</string>
+    <string name="tonight_mood">Belle ambiance</string>
+    <string name="tonight_calm">Calme pour discuter</string>
+    <string name="tonight_value">Bon rapport qualité-prix</string>
     <string name="tonight_budget">Budget</string>
     <string name="tonight_any">Peu importe</string>
     <string name="tonight_up_to">Jusqu\'à %1$s</string>

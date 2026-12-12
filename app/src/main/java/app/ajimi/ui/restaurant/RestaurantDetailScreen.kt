@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -68,7 +69,10 @@ import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.launch
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
+import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Money
+import app.ajimi.ui.components.CriteriaAverages
+import app.ajimi.ui.components.CriteriaScores
 import app.ajimi.ui.components.ScoreRow
 
 @Composable
@@ -118,7 +122,7 @@ fun RestaurantDetailScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                RestaurantInfo(current.restaurant, current.average)
+                RestaurantInfo(current.restaurant, current.average, current.criteria)
                 if (current.recommended.isNotEmpty()) RecommendedSection(current.recommended)
                 if (current.tastedDishes.isNotEmpty()) TastedDishesSection(current.tastedDishes)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -144,24 +148,28 @@ fun RestaurantDetailScreen(
                     Text(stringResource(R.string.visits_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 current.visits.forEach { visit ->
-                    VisitCard(
-                        visit,
-                        onRate = { score -> viewModel.rate(visit.visit.id, score) },
-                        onEdit = { onEditVisit(id, visit.visit.id) },
-                        onDish = { dishId -> onDish(visit.visit.id, dishId) },
-                        onGallery = {
-                            photoVisit = visit.visit.id
-                            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                        onCamera = {
-                            photoVisit = visit.visit.id
-                            val uri = CameraCapture.newUri(context)
-                            cameraUri = uri.toString()
-                            camera.launch(uri)
-                        },
-                        onPhoto = { viewing = it },
-                        onDelete = { visitToDelete = visit.visit.id },
-                    )
+                    // Les critères dépliés suivent leur visite, pas sa place dans la liste.
+                    key(visit.visit.id) {
+                        VisitCard(
+                            visit,
+                            onRate = { score -> viewModel.rate(visit.visit.id, score) },
+                            onCriterion = { criterion, score -> viewModel.rate(visit.visit.id, criterion, score) },
+                            onEdit = { onEditVisit(id, visit.visit.id) },
+                            onDish = { dishId -> onDish(visit.visit.id, dishId) },
+                            onGallery = {
+                                photoVisit = visit.visit.id
+                                gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            onCamera = {
+                                photoVisit = visit.visit.id
+                                val uri = CameraCapture.newUri(context)
+                                cameraUri = uri.toString()
+                                camera.launch(uri)
+                            },
+                            onPhoto = { viewing = it },
+                            onDelete = { visitToDelete = visit.visit.id },
+                        )
+                    }
                 }
             }
         }
@@ -230,7 +238,7 @@ fun RestaurantDetailScreen(
 }
 
 @Composable
-private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?) {
+private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?, criteria: Map<Criterion, Double>) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(restaurant.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
@@ -242,6 +250,7 @@ private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?) {
                 )
             }
         }
+        CriteriaAverages(criteria)
         Field(R.string.restaurant_address, restaurant.address)
         Field(R.string.restaurant_district, restaurant.district)
         Field(R.string.restaurant_cuisine, restaurant.cuisine)
@@ -268,6 +277,7 @@ private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?) {
 private fun VisitCard(
     visit: VisitUi,
     onRate: (Int?) -> Unit,
+    onCriterion: (Criterion, Int?) -> Unit,
     onEdit: () -> Unit,
     onDish: (String?) -> Unit,
     onGallery: () -> Unit,
@@ -299,9 +309,11 @@ private fun VisitCard(
 
             val scores = scoresText(visit.myScore, visit.others)
             if (scores.isNotEmpty()) Text(scores, style = MaterialTheme.typography.bodyMedium)
+            CriteriaAverages(visit.criteria)
 
             Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelMedium)
             ScoreRow(selected = visit.myScore, onSelect = onRate)
+            CriteriaScores(mine = visit.myCriteria, onScore = onCriterion)
 
             if (visit.dishes.isNotEmpty()) {
                 Text(stringResource(R.string.dishes), style = MaterialTheme.typography.labelMedium)
