@@ -7,6 +7,7 @@ import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.data.visitsWithRatings
+import app.ajimi.domain.visit.Criterion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -58,6 +59,30 @@ class DetailStateTest {
         assertEquals(listOf(MemberScore("Sarah", 6)), padThai.others)
         assertEquals(7.0, padThai.average)
         assertEquals(listOf("Pad thaï", "Curry"), loaded.tastedDishes.map { it.name })
+    }
+
+    @Test
+    fun `criteria show mine and the members' average, without touching the score`() {
+        fun criterion(target: String, visit: String, member: String, score: Int) =
+            RatingEntity(RatingEntity.idFor(target, visit, member), target, visit, member, score)
+        val visits = listOf(VisitEntity("v1", "r1", dateEpochDay = 1), VisitEntity("v2", "r1", dateEpochDay = 2))
+        val criteria = listOf(
+            criterion("visit-calm", "v1", "me", 9),
+            criterion("visit-calm", "v1", "sarah", 6),
+            criterion("visit-food", "v1", "sarah", 8),
+            criterion("visit-calm", "v2", "sarah", 3),
+            // Un critère d'une version plus récente, et une note hors bornes.
+            criterion("visit-parking", "v1", "me", 2),
+            criterion("visit-service", "v1", "me", 0),
+        )
+        val loaded = assertIs<RestaurantDetailState.Loaded>(
+            detailState(RestaurantEntity("r1"), visitsWithRatings(visits, listOf(rating("v1", "me", 5)), criteria), emptyList(), me = "me"),
+        )
+        val v1 = loaded.visits.first()
+        assertEquals(mapOf(Criterion.CALM to 9), v1.myCriteria)
+        assertEquals(mapOf(Criterion.FOOD to 8.0, Criterion.CALM to 7.5), v1.criteria)
+        assertEquals(mapOf(Criterion.FOOD to 8.0, Criterion.CALM to 6.0), loaded.criteria)
+        assertEquals(5.0, loaded.average)
     }
 
     @Test

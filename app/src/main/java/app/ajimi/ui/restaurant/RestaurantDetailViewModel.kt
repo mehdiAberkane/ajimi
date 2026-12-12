@@ -24,6 +24,7 @@ import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.dish.TastedDishes
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Score
 import app.ajimi.ui.navigation.RestaurantRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -54,6 +55,9 @@ data class VisitUi(
     val people: List<String> = emptyList(),
     val dishes: List<DishUi> = emptyList(),
     val photos: List<PhotoEntity> = emptyList(),
+    /** Mes notes par critère. */
+    val myCriteria: Map<Criterion, Int> = emptyMap(),
+    val criteria: Map<Criterion, Double> = emptyMap(),
 )
 
 sealed interface RestaurantDetailState {
@@ -66,6 +70,7 @@ sealed interface RestaurantDetailState {
         val average: Double?,
         val tastedDishes: List<TastedDish> = emptyList(),
         val recommended: List<RecommendedDish> = emptyList(),
+        val criteria: Map<Criterion, Double> = emptyMap(),
     ) : RestaurantDetailState
 }
 
@@ -97,6 +102,8 @@ internal fun detailState(
                 DishUi(d.dish, me?.let { d.scores[it] }, others(d.scores), Score.average(d.scores.values))
             },
             photos = photosByVisit[v.visit.id].orEmpty(),
+            myCriteria = v.criteria.mapNotNull { (criterion, scores) -> scores[me]?.let { criterion to it } }.toMap(),
+            criteria = Criterion.averages(criterionScores(v)),
         )
     }
     return RestaurantDetailState.Loaded(
@@ -105,8 +112,12 @@ internal fun detailState(
         Score.average(visits.flatMap { it.scores.values }),
         TastedDishes.summarize(dishes.map { it.dish.name to it.scores.values }),
         TastedDishes.recommend(dishes.map { it.dish.name to it.scores }),
+        Criterion.averages(visits.flatMap(::criterionScores)),
     )
 }
+
+private fun criterionScores(visit: VisitWithRatings): List<Pair<Criterion, Int>> =
+    visit.criteria.flatMap { (criterion, scores) -> scores.values.map { criterion to it } }
 
 @HiltViewModel
 class RestaurantDetailViewModel @Inject constructor(
@@ -157,6 +168,10 @@ class RestaurantDetailViewModel @Inject constructor(
 
     fun rate(visitId: String, score: Int?) {
         viewModelScope.launch { visits.rate(visitId, score) }
+    }
+
+    fun rate(visitId: String, criterion: Criterion, score: Int?) {
+        viewModelScope.launch { visits.rate(visitId, criterion, score) }
     }
 
     /** @param onDone reçoit faux si l'image n'a pas pu être lue. */

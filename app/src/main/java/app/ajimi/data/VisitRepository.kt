@@ -1,31 +1,53 @@
 package app.ajimi.data
 
 import app.ajimi.data.journal.NotebookSession
+import app.ajimi.data.local.CriterionAverageRow
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.VisitDao
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Score
 import app.ajimi.domain.visit.VisitFields
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Une visite et la note de chaque membre (id du membre → note de 1 à 10). */
-data class VisitWithRatings(val visit: VisitEntity, val scores: Map<String, Int>) {
+data class VisitWithRatings(
+    val visit: VisitEntity,
+    val scores: Map<String, Int>,
+    /** Les notes par critère : critère → (id du membre → note). */
+    val criteria: Map<Criterion, Map<String, Int>> = emptyMap(),
+) {
     val average: Double? get() = Score.average(scores.values)
 }
 
-internal fun visitsWithRatings(visits: List<VisitEntity>, ratings: List<RatingEntity>): List<VisitWithRatings> {
+internal fun visitsWithRatings(
+    visits: List<VisitEntity>,
+    ratings: List<RatingEntity>,
+    criterionRatings: List<RatingEntity> = emptyList(),
+): List<VisitWithRatings> {
     val byVisit = ratings.filter { Score.isValid(it.score) }.groupBy { it.targetId }
+    val criteriaByVisit = criterionRatings.filter { Score.isValid(it.score) }.groupBy { it.targetId }
     return visits.map { visit ->
-        VisitWithRatings(visit, byVisit[visit.id].orEmpty().associate { it.memberId to it.score })
+        val criteria = criteriaByVisit[visit.id].orEmpty()
+            .mapNotNull { rating -> Criterion.of(rating.targetType)?.let { it to rating } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, list) -> list.associate { it.memberId to it.score } }
+        VisitWithRatings(visit, byVisit[visit.id].orEmpty().associate { it.memberId to it.score }, criteria)
     }
 }
+
+internal fun criteriaByRestaurant(rows: List<CriterionAverageRow>): Map<String, Map<Criterion, Double>> =
+    rows.mapNotNull { row -> Criterion.of(row.targetType)?.let { Triple(row.restaurantId, it, row.average) } }
+        .groupBy { it.first }
+        .mapValues { (_, list) -> list.associate { it.second to it.third } }
 
 @Singleton
 class VisitRepository @Inject constructor(
@@ -34,7 +56,16 @@ class VisitRepository @Inject constructor(
     private val ratings: RatingWriter,
 ) {
     fun observeForRestaurant(restaurantId: String): Flow<List<VisitWithRatings>> =
-        combine(dao.observeForRestaurant(restaurantId), dao.observeVisitRatings(restaurantId), ::visitsWithRatings)
+        combine(
+            dao.observeForRestaurant(restaurantId),
+            dao.observeVisitRatings(restaurantId),
+            dao.observeCriterionRatings(restaurantId),
+            ::visitsWithRatings,
+        )
+
+    /** Id du resto → moyenne de chaque critère noté. */
+    fun observeCriterionAverages(): Flow<Map<String, Map<Criterion, Double>>> =
+        dao.observeCriterionAverages().map(::criteriaByRestaurant)
 
     suspend fun get(id: String): VisitEntity? = dao.get(id)
 
@@ -53,4 +84,7 @@ class VisitRepository @Inject constructor(
 
     /** Ma note pour une visite ; `null` la retire. */
     suspend fun rate(visitId: String, score: Int?) = ratings.rate(RatingEntity.TARGET_VISIT, visitId, score)
+
+    /** Ma note sur un critère ; `null` la retire. */
+    suspend fun rate(visitId: String, criterion: Criterion, score: Int?) = ratings.rate(criterion.target, visitId, score)
 }

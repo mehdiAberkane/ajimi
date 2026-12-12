@@ -2,6 +2,7 @@ package app.ajimi.domain.tonight
 
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.text.TextKey
+import app.ajimi.domain.visit.Criterion
 import java.time.LocalDateTime
 import kotlin.random.Random
 
@@ -18,6 +19,8 @@ data class Candidate(
     val personIds: Set<String> = emptySet(),
     /** Horaires lisibles ; `null` s'ils sont inconnus. */
     val hours: OpeningHours? = null,
+    /** Moyenne de chaque critère noté. */
+    val criteria: Map<Criterion, Double> = emptyMap(),
 )
 
 enum class Status {
@@ -37,11 +40,16 @@ data class TonightFilter(
     val withPerson: String? = null,
     /** Écarter les restos qu'on sait fermés à cette heure ; ceux sans horaires connus restent proposés. */
     val openNow: Boolean = false,
+    /** Critères à bien noter : on demande une qualité connue, un resto jamais noté dessus est donc écarté. */
+    val criteria: Set<Criterion> = emptySet(),
 )
 
 object Tonight {
     /** Une « valeur sûre » : au moins cette moyenne sur 10. */
     const val SAFE_BET_AVERAGE = 7.0
+
+    /** Un critère est un point fort à partir de cette moyenne sur 10. */
+    const val GOOD_CRITERION_AVERAGE = 7.0
 
     fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): Boolean {
         if (f.openNow && c.hours != null && !c.hours.isOpen(now)) return false
@@ -49,6 +57,7 @@ object Tonight {
         if (f.cuisines.isNotEmpty() && TextKey.of(c.cuisine) !in f.cuisines.map(TextKey::of)) return false
         if (f.maxPrice != null && c.priceLevel != null && c.priceLevel > f.maxPrice) return false
         if (f.withPerson != null && f.withPerson !in c.personIds) return false
+        if (f.criteria.any { (c.criteria[it] ?: 0.0) < GOOD_CRITERION_AVERAGE }) return false
         return when (f.status) {
             Status.ALL -> true
             Status.TO_TRY -> c.visitCount == 0

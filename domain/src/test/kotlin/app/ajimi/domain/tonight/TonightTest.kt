@@ -1,5 +1,6 @@
 package app.ajimi.domain.tonight
 
+import app.ajimi.domain.visit.Criterion
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,6 +25,19 @@ class TonightTest {
         assertEquals(listOf("lu"), ids(TonightFilter(status = Status.SAFE_BET)))
         assertEquals(listOf("lu"), ids(TonightFilter(withPerson = "julie")))
         assertEquals(listOf("za"), ids(TonightFilter(districts = setOf("Oberkampf"), status = Status.TO_TRY)))
+    }
+
+    @Test
+    fun `a wanted criterion must be known and good`() {
+        val calm = lu.copy(criteria = mapOf(Criterion.CALM to 7.0, Criterion.FOOD to 9.0))
+        val loud = bo.copy(criteria = mapOf(Criterion.CALM to 6.9, Criterion.FOOD to 8.0))
+        val all = listOf(calm, loud, ki)
+        fun ids(vararg wanted: Criterion) = Tonight.filter(all, TonightFilter(criteria = wanted.toSet())).map { it.id }
+        assertEquals(listOf("lu", "bo", "ki"), ids())
+        assertEquals(listOf("lu"), ids(Criterion.CALM))
+        assertEquals(listOf("lu", "bo"), ids(Criterion.FOOD))
+        assertEquals(listOf("lu"), ids(Criterion.FOOD, Criterion.CALM))
+        assertEquals(emptyList(), ids(Criterion.SERVICE))
     }
 
     @Test

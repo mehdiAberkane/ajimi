@@ -34,6 +34,7 @@ import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.TonightFilter
+import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.restaurant.priceLabel
 
@@ -110,6 +111,19 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
             )
         }
 
+        if (state.criteria.isNotEmpty()) {
+            Label(R.string.tonight_criteria)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.criteria.forEach { c ->
+                    FilterChip(
+                        selected = c in f.criteria,
+                        onClick = { viewModel.toggleCriterion(c) },
+                        label = { Text(stringResource(wish(c))) },
+                    )
+                }
+            }
+        }
+
         Label(R.string.tonight_budget)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = f.maxPrice == null, onClick = { viewModel.maxPrice(null) }, label = { Text(stringResource(R.string.tonight_any)) })
@@ -151,6 +165,14 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
             }
         }
     }
+}
+
+private fun wish(criterion: Criterion): Int = when (criterion) {
+    Criterion.FOOD -> R.string.tonight_food
+    Criterion.SERVICE -> R.string.tonight_service
+    Criterion.MOOD -> R.string.tonight_mood
+    Criterion.CALM -> R.string.tonight_calm
+    Criterion.VALUE -> R.string.tonight_value
 }
 
 @Composable

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.data.VisitRepository
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantPerson
 import app.ajimi.domain.tonight.Candidate
@@ -12,6 +13,7 @@ import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.visit.Criterion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,19 +28,26 @@ data class TonightState(
     val districts: List<String> = emptyList(),
     val cuisines: List<String> = emptyList(),
     val people: List<PersonSummary> = emptyList(),
+    /** Les critères notés au moins une fois dans le carnet. */
+    val criteria: List<Criterion> = emptyList(),
     val results: List<Candidate> = emptyList(),
     val total: Int = 0,
     /** Le resto tiré au sort, s'il fait toujours partie des résultats. */
     val picked: Candidate? = null,
 )
 
-internal fun candidates(lists: RestaurantLists, links: List<RestaurantPerson>): List<Candidate> {
+internal fun candidates(
+    lists: RestaurantLists,
+    links: List<RestaurantPerson>,
+    criteria: Map<String, Map<Criterion, Double>> = emptyMap(),
+): List<Candidate> {
     val people = links.groupBy({ it.restaurantId }, { it.personId })
     return (lists.toTry + lists.tried).map { s ->
         val r = s.restaurant
         Candidate(
             r.id, r.name, r.district, r.cuisine, r.priceLevel, s.visitCount, s.averageScore, people[r.id].orEmpty().toSet(),
             hours = OpeningHours.parse(r.openingHours),
+            criteria = criteria[r.id].orEmpty(),
         )
     }
 }
@@ -47,11 +56,14 @@ internal fun candidates(lists: RestaurantLists, links: List<RestaurantPerson>): 
 class TonightViewModel @Inject constructor(
     restaurants: RestaurantRepository,
     persons: PersonRepository,
+    visits: VisitRepository,
 ) : ViewModel() {
     private val filter = MutableStateFlow(TonightFilter())
     private val pickedId = MutableStateFlow<String?>(null)
 
-    private val all = combine(restaurants.observeLists(), persons.observeRestaurantPeople(), ::candidates)
+    private val all = combine(
+        restaurants.observeLists(), persons.observeRestaurantPeople(), visits.observeCriterionAverages(), ::candidates,
+    )
 
     val state: StateFlow<TonightState> = combine(all, persons.observeAll(), filter, pickedId) { all, people, f, picked ->
         val results = Tonight.filter(all, f)
@@ -60,6 +72,7 @@ class TonightViewModel @Inject constructor(
             districts = Tonight.choices(all.map { it.district }),
             cuisines = Tonight.choices(all.map { it.cuisine }),
             people = people.filter { it.visitCount > 0 },
+            criteria = Criterion.entries.filter { c -> c in f.criteria || all.any { c in it.criteria } },
             results = results,
             total = all.size,
             picked = results.firstOrNull { it.id == picked },
@@ -77,6 +90,7 @@ class TonightViewModel @Inject constructor(
     fun status(value: Status) = change { it.copy(status = value) }
     fun withPerson(id: String?) = change { it.copy(withPerson = id) }
     fun toggleOpenNow() = change { it.copy(openNow = !it.openNow) }
+    fun toggleCriterion(value: Criterion) = change { f -> f.copy(criteria = f.criteria.toggle(value)) }
     fun reset() = change { TonightFilter() }
 
     /** « Au hasard » : un autre resto à chaque appui, tant qu'il y a le choix. */
@@ -84,5 +98,5 @@ class TonightViewModel @Inject constructor(
         pickedId.value = Tonight.pick(state.value.results, previous = pickedId.value)?.id
     }
 
-    private fun Set<String>.toggle(value: String) = if (value in this) this - value else this + value
+    private fun <T> Set<T>.toggle(value: T) = if (value in this) this - value else this + value
 }

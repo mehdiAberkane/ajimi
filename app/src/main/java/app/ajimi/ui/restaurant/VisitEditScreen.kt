@@ -35,6 +35,7 @@ import app.ajimi.R
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitDate
 import app.ajimi.domain.visit.VisitForm
+import app.ajimi.ui.components.CriteriaScores
 import app.ajimi.ui.components.PeoplePicker
 import app.ajimi.ui.components.ScoreRow
 
@@ -92,6 +93,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
         if (viewModel.isNew) {
             Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelLarge)
             ScoreRow(selected = state.score, onSelect = viewModel::score)
+            CriteriaScores(mine = state.criteria, onScore = viewModel::score)
             Text(
                 stringResource(R.string.visit_score_later),
                 style = MaterialTheme.typography.bodySmall,

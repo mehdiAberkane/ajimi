@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.domain.person.PersonName
+import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Money
 import app.ajimi.domain.visit.VisitDraft
 import app.ajimi.domain.visit.VisitError
@@ -28,6 +29,7 @@ data class VisitEditState(
     val draft: VisitDraft = VisitDraft(today()),
     /** Ma note, donnée en même temps que la visite ; on peut aussi la donner plus tard depuis la fiche. */
     val score: Int? = null,
+    val criteria: Map<Criterion, Int> = emptyMap(),
     /** « Avec qui » : des noms ; les personnes nouvelles sont créées à l'enregistrement. */
     val people: List<String> = emptyList(),
     val peopleQuery: String = "",
@@ -67,6 +69,10 @@ class VisitEditViewModel @Inject constructor(
 
     fun score(score: Int?) = mutable.update { it.copy(score = score) }
 
+    fun score(criterion: Criterion, score: Int?) = mutable.update {
+        it.copy(criteria = if (score == null) it.criteria - criterion else it.criteria + (criterion to score))
+    }
+
     fun peopleQuery(query: String) = mutable.update { it.copy(peopleQuery = query) }
 
     fun addPerson(name: String) = mutable.update { state ->
@@ -88,7 +94,10 @@ class VisitEditViewModel @Inject constructor(
                     val id = repository.save(route.visitId, route.restaurantId, result.fields)
                     val personIds = current.people.mapNotNull { persons.findOrCreate(it) }.toSet()
                     persons.setVisitPeople(id, personIds)
-                    if (isNew && current.score != null) repository.rate(id, current.score)
+                    if (isNew) {
+                        if (current.score != null) repository.rate(id, current.score)
+                        current.criteria.forEach { (criterion, score) -> repository.rate(id, criterion, score) }
+                    }
                     mutable.update { it.copy(busy = false) }
                     onSaved()
                 }

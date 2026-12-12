@@ -24,6 +24,8 @@ class BackupCsvTest {
         ratings = listOf(
             RatingEntity("visit:v1:a", RatingEntity.TARGET_VISIT, "v1", "a", 8),
             RatingEntity("dish:d1:b", RatingEntity.TARGET_DISH, "d1", "b", 9),
+            RatingEntity("visit-calm:v1:b", "visit-calm", "v1", "b", 6),
+            RatingEntity("visit-food:v1:b", "visit-food", "v1", "b", 8),
         ),
     )
 
@@ -37,9 +39,9 @@ class BackupCsvTest {
     @Test
     fun `visits carry each member's note, and formulas are neutralised`() {
         val rows = lines(csv.visits())
-        assertEquals("Restaurant;Date;Prix payé (€);Note Alex;Note Sam;Commentaire", rows[0])
-        assertEquals("Chez Lu;2026-12-01;\"23,50\";8;;'=1+1", rows[1])
-        assertEquals("Chez Lu;;;;;", rows[2])
+        assertEquals("Restaurant;Date;Prix payé (€);Note Alex;Note Sam;Critères Alex;Critères Sam;Commentaire", rows[0])
+        assertEquals("Chez Lu;2026-12-01;\"23,50\";8;;;\"Cuisine 8, Calme 6\";'=1+1", rows[1])
+        assertEquals("Chez Lu;;;;;;;", rows[2])
         assertEquals(3, rows.size)
     }
 
