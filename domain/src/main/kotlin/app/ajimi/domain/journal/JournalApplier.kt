@@ -3,6 +3,7 @@ package app.ajimi.domain.journal
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.time.DateTimeException
 
 /** Le stockage dont le journal a besoin ; implémenté par Room dans l'app, en mémoire dans les tests. */
 interface JournalPersistence {
@@ -148,6 +149,23 @@ class JournalApplier(
         private const val FIELD_MEMBER_ID = "memberId"
         private val fieldName = Regex("^[A-Za-z][A-Za-z0-9_]*$")
     }
+}
+
+/**
+ * Applique une entrée venue d'ailleurs (synchro, sauvegarde) : une valeur imprévue qui fait lever le code
+ * la fait refuser, au lieu d'arrêter la synchro ou la restauration à chaque essai (AJI-40).
+ * Les erreurs de la base (disque plein…) ne sont pas attrapées : l'entrée serait perdue.
+ */
+suspend fun JournalApplier.applyReceived(entry: JournalEntry, fromRemote: Boolean): ApplyOutcome = try {
+    apply(entry, fromRemote)
+} catch (_: IllegalArgumentException) {
+    ApplyOutcome.REJECTED
+} catch (_: IllegalStateException) {
+    ApplyOutcome.REJECTED
+} catch (_: ArithmeticException) {
+    ApplyOutcome.REJECTED
+} catch (_: DateTimeException) {
+    ApplyOutcome.REJECTED
 }
 
 /** Écrit les changements de ce téléphone : une entrée datée par l'horloge, signée par le membre. */
