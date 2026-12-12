@@ -11,6 +11,8 @@ data class VisitedRestaurant(
     /** Moyenne sur 10 des notes des visites, tous membres confondus. */
     val average: Double?,
     val lastVisitDay: Long?,
+    /** Ni fermé, ni en travaux. */
+    val available: Boolean = true,
 )
 
 /** « Ça fait 3 mois que vous n'êtes pas retournés chez X (9/10) ». */
@@ -46,7 +48,7 @@ object LongTimeNoSee {
         val day = today.toEpochDay()
         if (lastReminderDay != null && day - lastReminderDay < GAP_DAYS) return null
         return restaurants.asSequence()
-            .filter { it.name.isNotBlank() && it.id !in planned }
+            .filter { it.available && it.name.isNotBlank() && it.id !in planned }
             .filter { (it.average ?: 0.0) >= MIN_AVERAGE }
             .filter { r -> remindedOn[r.id]?.let { day - it >= SAME_AGAIN_DAYS } ?: true }
             .mapNotNull { r ->

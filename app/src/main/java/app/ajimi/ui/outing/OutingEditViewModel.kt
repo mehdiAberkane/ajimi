@@ -23,8 +23,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import javax.inject.Inject
 
 data class RestaurantChoice(val id: String, val name: String)
@@ -48,6 +50,20 @@ internal fun suggest(restaurants: List<RestaurantChoice>, query: String, max: In
         .sortedWith(compareBy<RestaurantChoice> { !TextKey.of(it.name).startsWith(key) }.thenBy { TextKey.of(it.name) })
         .take(max)
         .toList()
+}
+
+/** Ce qu'on préremplit dans l'appli d'agenda du téléphone. */
+data class PhoneEvent(val title: String, val location: String, val note: String, val startMillis: Long, val endMillis: Long)
+
+internal fun phoneEvent(draft: OutingDraft, restaurantName: String?, address: String, zone: ZoneId): PhoneEvent {
+    val start = OutingTime.start(draft.date.toEpochDay(), draft.time.toSecondOfDay() / 60, zone)
+    return PhoneEvent(
+        title = restaurantName ?: draft.title.trim(),
+        location = address,
+        note = draft.note.trim(),
+        startMillis = start.toEpochMilli(),
+        endMillis = start.plus(Duration.ofHours(2)).toEpochMilli(),
+    )
 }
 
 @HiltViewModel
@@ -118,6 +134,15 @@ class OutingEditViewModel @Inject constructor(
     fun time(hour: Int, minute: Int) = mutable.update { it.copy(draft = it.draft.copy(time = LocalTime.of(hour, minute))) }
     fun note(value: String) = mutable.update { it.copy(draft = it.draft.copy(note = value.take(OutingForm.MAX_NOTE + 20)), errors = emptySet()) }
     fun reminder(value: Reminder) = mutable.update { it.copy(draft = it.draft.copy(reminder = value)) }
+
+    /** La sortie telle qu'affichée, pour l'agenda du téléphone. */
+    fun phoneEvent(onReady: (PhoneEvent) -> Unit) {
+        val current = mutable.value
+        viewModelScope.launch {
+            val place = current.restaurant?.let { restaurants.get(it.id) }
+            onReady(phoneEvent(current.draft, current.restaurant?.name, place?.address.orEmpty(), ZoneId.systemDefault()))
+        }
+    }
 
     fun save(onDone: () -> Unit) {
         val current = mutable.value

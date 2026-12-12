@@ -35,6 +35,7 @@ internal fun mapPins(lists: RestaurantLists): MapPins = MapPins.of(
             visitCount = it.visitCount,
             average = it.averageScore,
             tags = it.restaurant.tags,
+            available = it.restaurant.status.isAvailable,
         )
     },
 )

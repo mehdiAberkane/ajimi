@@ -59,6 +59,9 @@ internal fun RestaurantEntity.toDraft() = RestaurantDraft(
     latitude = latitude,
     longitude = longitude,
     openingHours = openingHours,
+    status = status,
+    phone = phone,
+    bookingUrl = bookingUrl,
 )
 
 internal fun SharedPlace.toDraft() = RestaurantDraft(name = name, address = address, sourceUrl = url, latitude = latitude, longitude = longitude)
@@ -137,6 +140,7 @@ class RestaurantEditViewModel @Inject constructor(
                 latitude = place.latitude,
                 longitude = place.longitude,
                 openingHours = d.openingHours.ifBlank { place.openingHours },
+                phone = d.phone.ifBlank { place.phone },
             ),
             search = null,
             errors = emptySet(),

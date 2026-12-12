@@ -73,6 +73,8 @@
     <string name="outing_reminder_1h">1 h avant</string>
     <string name="outing_reminder_3h">3 h avant</string>
     <string name="outing_reminder_day_before">La veille</string>
+    <string name="outing_phone_calendar">Ajouter à l\'agenda du téléphone</string>
+    <string name="outing_phone_calendar_none">Aucune appli d\'agenda sur ce téléphone.</string>
     <string name="outing_open">Voir la sortie</string>
     <string name="outing_delete">Supprimer la sortie</string>
     <string name="outing_delete_confirm">Supprimer cette sortie du carnet ?</string>
@@ -319,6 +321,18 @@
     <string name="photo_camera">Prendre une photo</string>
     <string name="photo_unreadable">Cette image n\'a pas pu être lue.</string>
     <string name="photo_remove">Retirer la photo</string>
+    <string name="place_status">État du lieu</string>
+    <string name="place_status_open">Ouvert</string>
+    <string name="place_status_works">En travaux</string>
+    <string name="place_status_closed_short">Fermé</string>
+    <string name="place_status_closed">Fermé définitivement</string>
+    <string name="place_status_help">Reste dans le carnet, mais n\'est plus proposé ni rappelé.</string>
+    <string name="restaurant_phone">Téléphone</string>
+    <string name="restaurant_phone_error">Ce numéro n\'est pas valable.</string>
+    <string name="restaurant_call">Appeler</string>
+    <string name="restaurant_call_no_app">Aucune appli pour appeler.</string>
+    <string name="restaurant_booking">Lien de réservation</string>
+    <string name="restaurant_book">Réserver</string>
     <string name="restaurant_link">Lien</string>
     <string name="restaurant_link_error">Seuls les liens web (https://…) sont acceptés.</string>
     <string name="restaurant_link_open">Ouvrir le lien</string>

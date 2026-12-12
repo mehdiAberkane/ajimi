@@ -41,6 +41,13 @@ class TonightTest {
     }
 
     @Test
+    fun `a closed place is never proposed`() {
+        val closed = lu.copy(available = false)
+        assertEquals(listOf("ki"), Tonight.filter(listOf(closed, ki), TonightFilter()).map { it.id })
+        assertEquals(emptyList(), Tonight.filter(listOf(closed), TonightFilter(status = Status.SAFE_BET)))
+    }
+
+    @Test
     fun `choices have no duplicates`() {
         assertEquals(listOf("Bastille", "Oberkampf", "Opéra"), Tonight.choices(all.map { it.district }))
         assertEquals(listOf("Brasserie", "Japonais", "Thaï"), Tonight.choices(all.map { it.cuisine }))

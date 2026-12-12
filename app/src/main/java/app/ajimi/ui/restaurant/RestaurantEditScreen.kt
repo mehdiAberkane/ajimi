@@ -40,11 +40,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.restaurant.PhoneNumber
+import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.Tags
@@ -146,6 +149,34 @@ fun RestaurantEditScreen(
             help = if (draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null) R.string.restaurant_hours_help
             else R.string.restaurant_hours_unreadable,
         )
+        Text(stringResource(R.string.place_status), style = MaterialTheme.typography.labelLarge)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            val choices = listOf(
+                PlaceStatus.OPEN to R.string.place_status_open,
+                PlaceStatus.WORKS to R.string.place_status_works,
+                PlaceStatus.CLOSED to R.string.place_status_closed_short,
+            )
+            choices.forEachIndexed { index, (status, label) ->
+                SegmentedButton(
+                    selected = draft.status == status,
+                    onClick = { viewModel.edit { it.copy(status = status) } },
+                    shape = SegmentedButtonDefaults.itemShape(index, choices.size),
+                    icon = {},
+                ) { Text(stringResource(label)) }
+            }
+        }
+        if (!draft.status.isAvailable) Hint(R.string.place_status_help)
+
+        TextInput(
+            draft.phone, { v -> viewModel.edit { it.copy(phone = v) } }, R.string.restaurant_phone, PhoneNumber.MAX_LENGTH,
+            error = if (RestaurantError.INVALID_PHONE in state.errors) R.string.restaurant_phone_error else null,
+            keyboard = KeyboardType.Phone,
+        )
+        TextInput(
+            draft.bookingUrl, { v -> viewModel.edit { it.copy(bookingUrl = v.trim()) } }, R.string.restaurant_booking, SharedLink.URL_MAX,
+            error = if (RestaurantError.INVALID_BOOKING in state.errors) R.string.restaurant_link_error else null,
+            keyboard = KeyboardType.Uri,
+        )
         TextInput(draft.recommendedBy, { v -> viewModel.edit { it.copy(recommendedBy = v) } }, R.string.restaurant_recommended_by, RestaurantForm.SHORT_MAX)
         TextInput(
             draft.note, { v -> viewModel.edit { it.copy(note = v) } }, R.string.restaurant_note, RestaurantForm.NOTE_MAX,
@@ -229,6 +260,7 @@ private fun TextInput(
     error: Int? = null,
     help: Int? = null,
     singleLine: Boolean = true,
+    keyboard: KeyboardType = KeyboardType.Text,
 ) {
     OutlinedTextField(
         value = value,
@@ -239,7 +271,7 @@ private fun TextInput(
         supportingText = (error ?: help)?.let { { Text(stringResource(it)) } },
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 3,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, keyboardType = keyboard),
         modifier = Modifier.fillMaxWidth(),
     )
 }

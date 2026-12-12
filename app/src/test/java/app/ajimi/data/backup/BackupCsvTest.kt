@@ -14,7 +14,7 @@ class BackupCsvTest {
     private val day = LocalDate.of(2026, 12, 1).toEpochDay()
     private val csv = BackupCsv(
         members = listOf(MemberEntity("a", "Alex"), MemberEntity("b", "Sam")),
-        restaurants = listOf(RestaurantEntity("r1", name = "Chez Lu", cuisine = "Thaï", priceLevel = 2, tags = listOf("terrasse", "calme"))),
+        restaurants = listOf(RestaurantEntity("r1", name = "Chez Lu", cuisine = "Thaï", priceLevel = 2, tags = listOf("terrasse", "calme"), placeStatus = "closed", phone = "01 99 00 00 00")),
         visits = listOf(
             VisitEntity("v1", restaurantId = "r1", dateEpochDay = day, pricePaidCents = 2350, comment = "=1+1"),
             VisitEntity("v2", restaurantId = "r1", dateEpochDay = 0),
@@ -33,7 +33,7 @@ class BackupCsvTest {
 
     @Test
     fun `restaurants are one row each`() {
-        assertEquals("Chez Lu;;;Thaï;€€;\"terrasse, calme\";;;;;;", lines(csv.restaurants())[1])
+        assertEquals("Chez Lu;;;Thaï;€€;\"terrasse, calme\";;;;;;;Fermé définitivement;01 99 00 00 00;", lines(csv.restaurants())[1])
     }
 
     @Test

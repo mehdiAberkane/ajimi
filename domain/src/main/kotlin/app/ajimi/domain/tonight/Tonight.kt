@@ -21,6 +21,8 @@ data class Candidate(
     val hours: OpeningHours? = null,
     /** Moyenne de chaque critère noté. */
     val criteria: Map<Criterion, Double> = emptyMap(),
+    /** Ni fermé, ni en travaux. */
+    val available: Boolean = true,
 )
 
 enum class Status {
@@ -52,6 +54,7 @@ object Tonight {
     const val GOOD_CRITERION_AVERAGE = 7.0
 
     fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): Boolean {
+        if (!c.available) return false
         if (f.openNow && c.hours != null && !c.hours.isOpen(now)) return false
         if (f.districts.isNotEmpty() && TextKey.of(c.district) !in f.districts.map(TextKey::of)) return false
         if (f.cuisines.isNotEmpty() && TextKey.of(c.cuisine) !in f.cuisines.map(TextKey::of)) return false

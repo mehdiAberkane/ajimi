@@ -59,7 +59,7 @@ class LongTimeReminders @Inject constructor(
     suspend fun check(now: LocalTime = LocalTime.now(), today: LocalDate = LocalDate.now()) {
         if (!enabled.value || now !in DAY_START..DAY_END || !OutingReminderWorker.canNotify(context)) return
         val restaurants = db.restaurantDao().observeSummaries().first().map {
-            VisitedRestaurant(it.restaurant.id, it.restaurant.name, it.averageScore, it.lastVisitEpochDay)
+            VisitedRestaurant(it.restaurant.id, it.restaurant.name, it.averageScore, it.lastVisitEpochDay, it.restaurant.status.isAvailable)
         }
         val planned = db.outingDao().observeFrom(today.toEpochDay()).first().map { it.outing.restaurantId }.toSet()
         val reminder = LongTimeNoSee.pick(restaurants, today, planned, remindedOn(), prefs.getLong(KEY_LAST, -1).takeIf { it >= 0 })

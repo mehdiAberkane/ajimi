@@ -1,6 +1,7 @@
 package app.ajimi.domain.geo
 
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.RestaurantForm
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -18,6 +19,8 @@ data class Place(
     val label: String,
     /** Les horaires saisis dans OpenStreetMap (`opening_hours`), s'il y en a. */
     val openingHours: String = "",
+    /** Le téléphone saisi dans OpenStreetMap, s'il y en a un. */
+    val phone: String = "",
 )
 
 /**
@@ -71,6 +74,7 @@ object Nominatim {
             longitude = lon,
             label = clean(r.displayName, 300),
             openingHours = clean(r.extratags?.get("opening_hours").orEmpty(), OpeningHours.MAX_LENGTH),
+            phone = PhoneNumber.first(r.extratags?.let { it["phone"] ?: it["contact:phone"] }.orEmpty()),
         )
     }
 
