@@ -15,9 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.data.appearance.AppearanceStore
 import app.ajimi.data.OpenInbox
-import app.ajimi.data.OpenTarget
 import app.ajimi.data.notify.LongTimeReminders
-import app.ajimi.widget.TonightWidget
 import app.ajimi.data.sync.SyncWorker
 import app.ajimi.ui.AjimiAppRoot
 import app.ajimi.ui.RootState
@@ -81,10 +79,11 @@ class MainActivity : ComponentActivity() {
         when (intent?.action) {
             Intent.ACTION_VIEW -> handleInvitation(intent)
             Intent.ACTION_SEND -> handleShare(intent)
-            TonightWidget.ACTION_TONIGHT -> openInbox.offer(OpenTarget.Tonight)
-            TonightWidget.ACTION_RESTAURANT -> intent.getStringExtra(TonightWidget.EXTRA_ID)
-                ?.takeIf { it.length <= 64 }
-                ?.let { openInbox.offer(OpenTarget.Restaurant(it)) }
+            null -> Unit
+            else -> OpenLink.read(intent)?.let {
+                openInbox.offer(it)
+                OpenLink.dismissNotification(this, intent)
+            }
         }
     }
 

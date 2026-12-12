@@ -6,10 +6,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Un écran à ouvrir, demandé de l'extérieur de l'appli (le widget « Ce soir ? »). */
+/** Un écran à ouvrir, demandé de l'extérieur de l'appli (une notification, le widget « Ce soir ? »). */
 sealed interface OpenTarget {
     data object Tonight : OpenTarget
+    data object Calendar : OpenTarget
     data class Restaurant(val id: String) : OpenTarget
+    data class Outing(val id: String) : OpenTarget
+    /** Le resto d'une sortie, ou la sortie elle-même s'il n'est pas choisi. */
+    data class OutingPlace(val id: String) : OpenTarget
 }
 
 /** La dernière demande d'ouverture, en attente que la navigation la prenne. */

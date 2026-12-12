@@ -30,11 +30,14 @@ class PlannedRemindersTest {
         assertEquals(listOf("a"), planned.map { it.outingId })
         assertEquals(ZonedDateTime.of(2030, 6, 14, 19, 0, 0, 0, zone).toInstant(), planned.single().at)
         assertEquals("Takara", planned.single().name)
+        assertEquals(true, planned.single().hasPlace)
     }
 
     @Test
     fun `without a resto the title names the reminder`() {
-        assertEquals("Anniversaire", plannedReminders(listOf(row("c", 60, title = "Anniversaire")), zone, now).single().name)
+        val reminder = plannedReminders(listOf(row("c", 60, title = "Anniversaire")), zone, now).single()
+        assertEquals("Anniversaire", reminder.name)
+        assertEquals(false, reminder.hasPlace)
     }
 
     @Test

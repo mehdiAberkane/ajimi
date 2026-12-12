@@ -1,9 +1,9 @@
 package app.ajimi.data.outing
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -12,7 +12,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import app.ajimi.OpenLink
 import app.ajimi.R
+import app.ajimi.data.OpenTarget
 import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.outing.OutingTime
 import java.time.LocalDate
@@ -41,21 +43,46 @@ class OutingReminderWorker(context: Context, params: WorkerParameters) : Corouti
             )
         }
         createChannel(context)
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, id.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        }
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_outing)
             .setContentTitle(name.ifBlank { context.getString(R.string.outing_untitled) })
             .setContentText(text)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(open)
+            .setContentIntent(OpenLink.pending(context, OpenTarget.OutingPlace(id)))
             .setAutoCancel(true)
+            .setGroup(GROUP)
+            .apply {
+                // Sans resto, toucher la notification ouvre déjà la sortie.
+                if (inputData.getBoolean(KEY_HAS_PLACE, false)) {
+                    val outing = OpenLink.pending(context, OpenTarget.Outing(id), notification = id.hashCode())
+                    addAction(0, context.getString(R.string.outing_open), outing)
+                }
+            }
             .build()
         @Suppress("MissingPermission") // Vérifiée par canNotify.
         NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+        if (reminderIds(context).any { it != id.hashCode() }) showSummary(context)
         return Result.success()
+    }
+
+    /**
+     * Plusieurs rappels à la fois : Android les replie en une seule notification, qui n'ouvrirait que
+     * l'appli. Avec notre propre résumé, la toucher ouvre l'agenda.
+     */
+    private fun showSummary(context: Context) {
+        val summary = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification_outing)
+            .setContentTitle(context.getString(R.string.outing_channel))
+            .setGroup(GROUP)
+            .setGroupSummary(true)
+            // Les rappels ont déjà sonné.
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setContentIntent(OpenLink.pending(context, OpenTarget.Calendar))
+            .setAutoCancel(true)
+            .build()
+        @Suppress("MissingPermission") // Vérifiée par canNotify.
+        NotificationManagerCompat.from(context).notify(SUMMARY_TAG, SUMMARY_ID, summary)
     }
 
     companion object {
@@ -63,7 +90,24 @@ class OutingReminderWorker(context: Context, params: WorkerParameters) : Corouti
         const val KEY_NAME = "name"
         const val KEY_DAY = "day"
         const val KEY_MINUTE = "minute"
+        const val KEY_HAS_PLACE = "place"
         const val CHANNEL = "outings"
+        private const val GROUP = "outings"
+        private const val SUMMARY_TAG = "outings-summary"
+        private const val SUMMARY_ID = 0
+
+        /** Les rappels affichés, sans leur résumé. */
+        private fun reminderIds(context: Context): List<Int> =
+            context.getSystemService(NotificationManager::class.java).activeNotifications
+                .filter { it.notification.channelId == CHANNEL && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+                .map { it.id }
+
+        /** Retire le rappel [id], et le résumé s'il n'en reste pas d'autre. */
+        fun dismiss(context: Context, id: Int) {
+            val manager = NotificationManagerCompat.from(context)
+            manager.cancel(id)
+            if (reminderIds(context).none { it != id }) manager.cancel(SUMMARY_TAG, SUMMARY_ID)
+        }
 
         fun canNotify(context: Context): Boolean =
             (

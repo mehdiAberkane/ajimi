@@ -7,7 +7,9 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
+import app.ajimi.OpenLink
 import app.ajimi.R
+import app.ajimi.data.OpenTarget
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.data.sync.SyncReport
@@ -64,9 +66,11 @@ class ChangeNotifier @Inject constructor(
         }
 
         createChannel()
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, NOTIFICATION_ID, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        }
+        // Une seule fiche : on l'ouvre. Plusieurs : l'appli, sans choisir à la place de l'utilisateur.
+        val open = changes.onlyRestaurant?.let { OpenLink.pending(context, OpenTarget.Restaurant(it)) }
+            ?: context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+                PendingIntent.getActivity(context, NOTIFICATION_ID, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            }
         val style = NotificationCompat.InboxStyle().also { inbox -> lines.forEach(inbox::addLine) }
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_notebook)
