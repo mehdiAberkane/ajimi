@@ -2,7 +2,6 @@ package app.ajimi.data.notify
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -12,7 +11,9 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import app.ajimi.OpenLink
 import app.ajimi.R
+import app.ajimi.data.OpenTarget
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.domain.notify.LongTimeNoSee
@@ -89,16 +90,13 @@ class LongTimeReminders @Inject constructor(
         val channel = NotificationChannel(CHANNEL, context.getString(R.string.long_time_channel), NotificationManager.IMPORTANCE_LOW)
             .apply { description = context.getString(R.string.long_time_channel_description) }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-            PendingIntent.getActivity(context, NOTIFICATION_ID, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        }
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_notebook)
             .setContentTitle(context.getString(R.string.long_time_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setContentIntent(open)
+            .setContentIntent(OpenLink.pending(context, OpenTarget.Restaurant(reminder.id)))
             .setAutoCancel(true)
             .build()
         @Suppress("MissingPermission") // Vérifiée par canNotify.

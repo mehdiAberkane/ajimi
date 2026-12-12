@@ -73,6 +73,7 @@
     <string name="outing_reminder_1h">1 h avant</string>
     <string name="outing_reminder_3h">3 h avant</string>
     <string name="outing_reminder_day_before">La veille</string>
+    <string name="outing_open">Voir la sortie</string>
     <string name="outing_delete">Supprimer la sortie</string>
     <string name="outing_delete_confirm">Supprimer cette sortie du carnet ?</string>
     <string name="outing_notifications_off">Les notifications sont coupées pour Ajimi : les rappels des sorties ne s\'afficheront pas sur ce téléphone.</string>

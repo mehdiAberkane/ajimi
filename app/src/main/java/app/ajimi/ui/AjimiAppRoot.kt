@@ -32,7 +32,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.ajimi.R
-import app.ajimi.data.OpenTarget
 import app.ajimi.ui.navigation.SettingsRoute
 import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
@@ -78,10 +77,12 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
     }
     val openTarget by shareViewModel.openTarget.collectAsStateWithLifecycle()
     LaunchedEffect(openTarget) {
-        when (val target = openTarget) {
-            null -> return@LaunchedEffect
-            OpenTarget.Tonight -> navController.navigateToTab(TopLevelTab.TONIGHT)
-            is OpenTarget.Restaurant -> navController.navigate(RestaurantRoute(target.id)) { launchSingleTop = true }
+        val route = shareViewModel.routeFor(openTarget ?: return@LaunchedEffect)
+        val tab = TopLevelTab.entries.firstOrNull { it.route == route }
+        when {
+            tab != null -> navController.navigateToTab(tab)
+            // Pas launchSingleTop : il garderait l'écran du resto déjà ouvert, avec ses données.
+            !navController.isShowing(route) -> navController.navigate(route)
         }
         shareViewModel.consumeOpenTarget()
     }
@@ -201,6 +202,16 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                 )
             }
         }
+    }
+}
+
+/** Cette fiche ou cette sortie est déjà à l'écran. */
+private fun NavHostController.isShowing(route: Any): Boolean {
+    val entry = currentBackStackEntry ?: return false
+    return when {
+        entry.destination.has(RestaurantRoute::class) -> entry.toRoute<RestaurantRoute>() == route
+        entry.destination.has(OutingEditRoute::class) -> entry.toRoute<OutingEditRoute>() == route
+        else -> false
     }
 }
 

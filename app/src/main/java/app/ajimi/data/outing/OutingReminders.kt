@@ -25,7 +25,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Un rappel à poser : quand, et ce que dira la notification. */
-internal data class PlannedReminder(val outingId: String, val at: Instant, val name: String, val dateEpochDay: Long, val minuteOfDay: Int)
+internal data class PlannedReminder(
+    val outingId: String,
+    val at: Instant,
+    val name: String,
+    val dateEpochDay: Long,
+    val minuteOfDay: Int,
+    /** Un resto du carnet est choisi. */
+    val hasPlace: Boolean,
+)
 
 internal fun plannedReminders(rows: List<OutingRow>, zone: ZoneId, now: Instant): List<PlannedReminder> = rows.mapNotNull { row ->
     val outing = row.outing
@@ -33,7 +41,10 @@ internal fun plannedReminders(rows: List<OutingRow>, zone: ZoneId, now: Instant)
     val at = runCatching {
         OutingTime.reminderAt(outing.dateEpochDay, outing.minuteOfDay, outing.reminderMinutes, zone, now)
     }.getOrNull() ?: return@mapNotNull null
-    PlannedReminder(outing.id, at, row.restaurantName?.takeIf { it.isNotBlank() } ?: outing.title, outing.dateEpochDay, outing.minuteOfDay)
+    PlannedReminder(
+        outing.id, at, row.restaurantName?.takeIf { it.isNotBlank() } ?: outing.title, outing.dateEpochDay, outing.minuteOfDay,
+        hasPlace = row.restaurantName != null,
+    )
 }
 
 /**
@@ -72,6 +83,7 @@ class OutingReminders @Inject constructor(
                         .putString(OutingReminderWorker.KEY_NAME, reminder.name)
                         .putLong(OutingReminderWorker.KEY_DAY, reminder.dateEpochDay)
                         .putInt(OutingReminderWorker.KEY_MINUTE, reminder.minuteOfDay)
+                        .putBoolean(OutingReminderWorker.KEY_HAS_PLACE, reminder.hasPlace)
                         .build(),
                 )
                 .addTag(TAG)

@@ -70,4 +70,14 @@ class NotebookChangesTest {
         assertTrue(changes.isEmpty)
         assertTrue(changes.authors.isEmpty())
     }
+
+    @Test
+    fun `a single restaurant can be opened, several cannot`() {
+        val added = entry("restaurant", "r1", "you", "name" to "Takara", "createdAt" to 1)
+        val visit = entry("visit", "v1", "you", "restaurantId" to "r1", "createdAt" to 1)
+        val other = entry("restaurant", "r2", "you", "cuisine" to "Thaï")
+        assertEquals("r1", NotebookChanges.of(listOf(added, visit), "me").onlyRestaurant)
+        assertEquals(null, NotebookChanges.of(listOf(added, other), "me").onlyRestaurant)
+        assertEquals(null, NotebookChanges.of(emptyList(), "me").onlyRestaurant)
+    }
 }

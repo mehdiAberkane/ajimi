@@ -9,8 +9,9 @@ import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.edit
-import app.ajimi.MainActivity
+import app.ajimi.OpenLink
 import app.ajimi.R
+import app.ajimi.data.OpenTarget
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.Ranking
@@ -84,9 +85,9 @@ class TonightWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_details, details)
             views.setViewVisibility(R.id.widget_details, if (details.isEmpty()) View.GONE else View.VISIBLE)
         }
-        val tonight = open(context, ACTION_TONIGHT, null, REQUEST_TONIGHT)
+        val tonight = OpenLink.pending(context, OpenTarget.Tonight)
         views.setOnClickPendingIntent(R.id.widget_title, tonight)
-        views.setOnClickPendingIntent(R.id.widget_pick, pick?.let { open(context, ACTION_RESTAURANT, it.id, REQUEST_RESTAURANT) } ?: tonight)
+        views.setOnClickPendingIntent(R.id.widget_pick, pick?.let { OpenLink.pending(context, OpenTarget.Restaurant(it.id)) } ?: tonight)
         val another = Intent(context, TonightWidget::class.java).setAction(ACTION_ANOTHER)
         views.setOnClickPendingIntent(
             R.id.widget_another,
@@ -95,23 +96,10 @@ class TonightWidget : AppWidgetProvider() {
         manager.updateAppWidget(ids, views)
     }
 
-    private fun open(context: Context, action: String, id: String?, request: Int): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
-            .setAction(action)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .apply { id?.let { putExtra(EXTRA_ID, it) } }
-        return PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    }
-
     companion object {
-        const val ACTION_TONIGHT = "app.ajimi.action.TONIGHT"
-        const val ACTION_RESTAURANT = "app.ajimi.action.RESTAURANT"
-        const val EXTRA_ID = "id"
         private const val ACTION_ANOTHER = "app.ajimi.action.WIDGET_ANOTHER"
         private const val PREFS = "widget"
         private const val KEY_LAST = "last"
-        private const val REQUEST_TONIGHT = 1
-        private const val REQUEST_RESTAURANT = 2
         private const val REQUEST_ANOTHER = 3
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }

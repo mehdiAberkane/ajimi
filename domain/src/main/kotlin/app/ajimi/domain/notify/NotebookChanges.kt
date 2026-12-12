@@ -24,6 +24,9 @@ data class NotebookChanges(
 ) {
     val isEmpty: Boolean get() = added.isEmpty() && changed.isEmpty()
 
+    /** Le seul resto concerné, ou `null` s'il y en a plusieurs. */
+    val onlyRestaurant: String? get() = (added + changed).singleOrNull()
+
     companion object {
         private const val CREATED_AT = "createdAt"
         private const val RESTAURANT_ID = "restaurantId"
