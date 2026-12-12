@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.ajimi.domain.restaurant.PlaceStatus
 import kotlinx.serialization.Serializable
 
 // Les entités du carnet. Chacune est aussi @Serializable : le journal les manipule en JSON,
@@ -38,9 +39,15 @@ data class RestaurantEntity(
     val longitude: Double? = null,
     /** Horaires au format OpenStreetMap `opening_hours`, ou un texte libre si on ne sait pas le lire. */
     @ColumnInfo(defaultValue = "") val openingHours: String = "",
+    /** Voir [PlaceStatus.wire] : vide si ouvert. */
+    @ColumnInfo(defaultValue = "") val placeStatus: String = "",
+    @ColumnInfo(defaultValue = "") val phone: String = "",
+    @ColumnInfo(defaultValue = "") val bookingUrl: String = "",
     val createdAt: Long = 0,
     val deletedAt: Long? = null,
-)
+) {
+    val status: PlaceStatus get() = PlaceStatus.of(placeStatus)
+}
 
 @Serializable
 @Entity(tableName = "visit", indices = [Index("restaurantId"), Index("deletedAt")])

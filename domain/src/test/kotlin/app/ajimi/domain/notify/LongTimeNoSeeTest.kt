@@ -38,6 +38,8 @@ class LongTimeNoSeeTest {
         // Un rappel il y a 3 jours : rien cette semaine.
         assertNull(LongTimeNoSee.pick(restaurants, today, lastReminderDay = day - 3))
         assertEquals("a", LongTimeNoSee.pick(restaurants, today, lastReminderDay = day - 7)?.id)
+        // a a fermé : on ne propose pas d'y retourner.
+        assertEquals("b", LongTimeNoSee.pick(restaurants.map { it.copy(available = it.id != "a") }, today)?.id)
         // a rappelé il y a un mois : pas encore ; il y a 3 mois : de nouveau.
         assertEquals("b", LongTimeNoSee.pick(restaurants, today, remindedOn = mapOf("a" to day - 30))?.id)
         assertEquals("a", LongTimeNoSee.pick(restaurants, today, remindedOn = mapOf("a" to day - 90))?.id)

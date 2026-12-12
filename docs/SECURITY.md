@@ -51,6 +51,11 @@ Rien d'autre que :
 Un lien partagé (AJI-10) est lu hors ligne : la page n'est ouverte que si l'utilisateur touche
 « Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.
 
+Le lien de réservation (AJI-62) passe par le même contrôle, à la saisie et avant ouverture. « Appeler »
+ouvre le clavier du téléphone avec le numéro, sans permission d'appel ; les codes de service (`*`, `#`)
+sont refusés. « Ajouter à l'agenda du téléphone » ouvre l'appli d'agenda sur un événement prérempli
+(resto, adresse, note, heure), que l'utilisateur valide ; il peut alors être synchronisé par cette appli.
+
 L'import des listes Google Maps (AJI-27) lit hors ligne l'archive Takeout choisie par
 l'utilisateur : rien n'est envoyé à Google ni ailleurs, et l'archive n'est pas copiée. Seuls les
 CSV sont décompressés, chacun borné à 2 Mo et 5 000 lignes, 20 Mo et 5 000 entrées au plus par

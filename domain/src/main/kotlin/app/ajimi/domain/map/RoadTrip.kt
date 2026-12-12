@@ -43,9 +43,9 @@ object RoadTrip {
     val RADII_KM = listOf(2, 5, 10, 20)
     const val DEFAULT_RADIUS_KM = 5
 
-    /** Chaque resto avec sa distance au tracé, du plus proche au plus éloigné, jusqu'à [maxKm]. */
+    /** Chaque resto avec sa distance au tracé, du plus proche au plus éloigné, jusqu'à [maxKm] ; ni fermé ni en travaux. */
     fun nearby(track: GpxTrack, pins: List<Pin>, maxKm: Double): List<NearbyPin> =
-        pins.mapNotNull { pin ->
+        pins.filter { it.available }.mapNotNull { pin ->
             val place = TrackPoint(pin.latitude, pin.longitude)
             val scale = Geo.scaleAt(place)
             val distance = track.segments.minOf { segment ->

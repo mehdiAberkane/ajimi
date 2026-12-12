@@ -66,7 +66,10 @@ class TonightWidget : AppWidgetProvider() {
         val db = EntryPointAccessors.fromApplication(context, Deps::class.java).database()
         val candidates = runCatching { db.restaurantDao().observeSummaries().first() }.getOrDefault(emptyList()).map { s ->
             val r = s.restaurant
-            Candidate(r.id, r.name, r.district, r.cuisine, r.priceLevel, s.visitCount, s.averageScore, hours = OpeningHours.parse(r.openingHours))
+            Candidate(
+                r.id, r.name, r.district, r.cuisine, r.priceLevel, s.visitCount, s.averageScore,
+                hours = OpeningHours.parse(r.openingHours), available = r.status.isAvailable,
+            )
         }.filter { it.name.isNotBlank() }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val pick = Tonight.pick(Tonight.filter(candidates, TonightFilter(openNow = true)), prefs.getString(KEY_LAST, null))

@@ -18,6 +18,9 @@ data class RestaurantDraft(
     val longitude: Double? = null,
     /** Horaires, de préférence au format OpenStreetMap (« Mo-Fr 12:00-14:30 ») ; le français est accepté. */
     val openingHours: String = "",
+    val status: PlaceStatus = PlaceStatus.OPEN,
+    val phone: String = "",
+    val bookingUrl: String = "",
 )
 
 /** Une fiche nettoyée et bornée, prête à être écrite dans le journal. */
@@ -34,9 +37,12 @@ data class RestaurantFields(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val openingHours: String = "",
+    val status: PlaceStatus = PlaceStatus.OPEN,
+    val phone: String = "",
+    val bookingUrl: String = "",
 )
 
-enum class RestaurantError { NAME_REQUIRED, TOO_LONG, INVALID_PRICE, INVALID_LINK }
+enum class RestaurantError { NAME_REQUIRED, TOO_LONG, INVALID_PRICE, INVALID_LINK, INVALID_PHONE, INVALID_BOOKING }
 
 object RestaurantForm {
     const val NAME_MAX = 100
@@ -72,6 +78,10 @@ object RestaurantForm {
         if (draft.priceLevel != null && draft.priceLevel !in PRICE_MIN..PRICE_MAX) errors += RestaurantError.INVALID_PRICE
         val url = draft.sourceUrl.trim()
         if (url.isNotEmpty() && !SharedLink.isSafeUrl(url)) errors += RestaurantError.INVALID_LINK
+        val phone = line(draft.phone)
+        if (phone.isNotEmpty() && PhoneNumber.dial(phone) == null) errors += RestaurantError.INVALID_PHONE
+        val bookingUrl = draft.bookingUrl.trim()
+        if (bookingUrl.isNotEmpty() && !SharedLink.isSafeUrl(bookingUrl)) errors += RestaurantError.INVALID_BOOKING
         if (errors.isNotEmpty()) return Result.Invalid(errors)
         // Des coordonnées incomplètes ou hors limites ne valent rien : on les oublie.
         val position = if (draft.latitude != null && draft.longitude != null &&
@@ -85,7 +95,7 @@ object RestaurantForm {
             RestaurantFields(
                 name, address, district, cuisine, draft.priceLevel, Tags.parse(draft.tags), recommendedBy, note,
                 sourceUrl = url, latitude = position?.first, longitude = position?.second,
-                openingHours = openingHours,
+                openingHours = openingHours, status = draft.status, phone = phone, bookingUrl = bookingUrl,
             ),
         )
     }

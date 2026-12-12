@@ -48,6 +48,7 @@ internal fun candidates(
             r.id, r.name, r.district, r.cuisine, r.priceLevel, s.visitCount, s.averageScore, people[r.id].orEmpty().toSet(),
             hours = OpeningHours.parse(r.openingHours),
             criteria = criteria[r.id].orEmpty(),
+            available = r.status.isAvailable,
         )
     }
 }

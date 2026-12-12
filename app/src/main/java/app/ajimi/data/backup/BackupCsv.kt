@@ -7,6 +7,7 @@ import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.domain.backup.CsvWriter
 import app.ajimi.domain.journal.FieldBounds
+import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.VisitDate
 
@@ -25,12 +26,13 @@ internal class BackupCsv(
     private val raters = members.filter { it.deletedAt == null }
 
     fun restaurants(): String = CsvWriter.table(
-        listOf("Nom", "Adresse", "Quartier", "Cuisine", "Prix", "Tags", "Recommandé par", "Note", "Horaires", "Lien", "Latitude", "Longitude"),
+        listOf("Nom", "Adresse", "Quartier", "Cuisine", "Prix", "Tags", "Recommandé par", "Note", "Horaires", "Lien", "Latitude", "Longitude", "État", "Téléphone", "Réservation"),
         restaurants.map {
             listOf(
                 it.name, it.address, it.district, it.cuisine, it.priceLevel?.let { level -> "€".repeat(level) }.orEmpty(),
                 it.tags.joinToString(", "), it.recommendedBy, it.note, it.openingHours, it.sourceUrl,
                 it.latitude?.toString().orEmpty(), it.longitude?.toString().orEmpty(),
+                statusName(it.status), it.phone, it.bookingUrl,
             )
         },
     )
@@ -68,6 +70,12 @@ internal class BackupCsv(
         Criterion.MOOD -> "Ambiance"
         Criterion.CALM -> "Calme"
         Criterion.VALUE -> "Qualité-prix"
+    }
+
+    private fun statusName(status: PlaceStatus) = when (status) {
+        PlaceStatus.OPEN -> ""
+        PlaceStatus.WORKS -> "En travaux"
+        PlaceStatus.CLOSED -> "Fermé définitivement"
     }
 
     companion object {

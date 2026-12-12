@@ -6,6 +6,8 @@ import app.ajimi.domain.notebook.MemberName
 import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.OutingTime
 import app.ajimi.domain.person.PersonName
+import app.ajimi.domain.restaurant.PhoneNumber
+import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
@@ -97,6 +99,11 @@ object FieldBounds {
             "recommendedBy" to Text(RestaurantForm.SHORT_MAX),
             "note" to Text(RestaurantForm.NOTE_MAX),
             "sourceUrl" to Text(SharedLink.URL_MAX),
+            // Pas de liste fermée : un état ajouté plus tard ne doit pas faire refuser la fiche. Lien et numéro
+            // sont contrôlés avant d'être ouverts ou composés.
+            "placeStatus" to Text(PlaceStatus.WIRE_MAX),
+            "phone" to Text(PhoneNumber.MAX_LENGTH),
+            "bookingUrl" to Text(SharedLink.URL_MAX),
             // Réécrites au format OSM, des horaires saisis peuvent allonger un peu.
             "openingHours" to Text(2 * OpeningHours.MAX_LENGTH),
             "priceLevel" to Whole(RestaurantForm.PRICE_MIN.toLong()..RestaurantForm.PRICE_MAX.toLong(), nullable = true),

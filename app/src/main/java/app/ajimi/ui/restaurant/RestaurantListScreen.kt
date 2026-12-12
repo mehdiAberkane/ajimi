@@ -1,5 +1,6 @@
 package app.ajimi.ui.restaurant
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.local.RestaurantSummary
+import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.ui.components.EmptyState
 
@@ -113,7 +115,13 @@ private fun RestaurantRow(summary: RestaurantSummary, tried: Boolean, modifier: 
             ).joinToString(" · ")
             val visits = if (tried) pluralStringResource(R.plurals.visit_count, summary.visitCount, summary.visitCount) else null
             val line = listOfNotNull(details.takeIf { it.isNotEmpty() }, visits).joinToString(" — ")
-            if (line.isNotEmpty()) Text(line)
+            val status = placeStatusLabel(r.status)
+            if (line.isNotEmpty() || status != null) {
+                Column {
+                    if (line.isNotEmpty()) Text(line)
+                    status?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                }
+            }
         },
         trailingContent = {
             if (tried) {
@@ -126,6 +134,14 @@ private fun RestaurantRow(summary: RestaurantSummary, tried: Boolean, modifier: 
         },
         modifier = modifier,
     )
+}
+
+/** « En travaux », « Fermé définitivement » ; rien si c'est ouvert. */
+@StringRes
+internal fun placeStatusLabel(status: PlaceStatus): Int? = when (status) {
+    PlaceStatus.OPEN -> null
+    PlaceStatus.WORKS -> R.string.place_status_works
+    PlaceStatus.CLOSED -> R.string.place_status_closed
 }
 
 /** 1 → « € », 4 → « €€€€ ». */

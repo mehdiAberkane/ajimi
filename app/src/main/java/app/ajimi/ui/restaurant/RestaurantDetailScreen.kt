@@ -1,6 +1,7 @@
 package app.ajimi.ui.restaurant
 
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -31,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -62,6 +64,8 @@ import androidx.compose.foundation.layout.width
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
+import app.ajimi.domain.restaurant.PhoneNumber
+import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.restaurant.RestaurantShare
 import androidx.compose.runtime.rememberCoroutineScope
@@ -250,12 +254,18 @@ private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?, crite
                 )
             }
         }
+        placeStatusLabel(restaurant.status)?.let {
+            Text(stringResource(it), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+        }
         CriteriaAverages(criteria)
+        // En travaux, on peut encore appeler pour connaître la réouverture.
+        if (restaurant.status != PlaceStatus.CLOSED) ContactButtons(restaurant)
         Field(R.string.restaurant_address, restaurant.address)
         Field(R.string.restaurant_district, restaurant.district)
         Field(R.string.restaurant_cuisine, restaurant.cuisine)
         Field(R.string.restaurant_price, restaurant.priceLevel?.let(::priceLabel).orEmpty())
         HoursField(restaurant.openingHours)
+        Field(R.string.restaurant_phone, restaurant.phone)
         Field(R.string.restaurant_tags, Tags.format(restaurant.tags))
         Field(R.string.restaurant_recommended_by, restaurant.recommendedBy)
         Field(R.string.restaurant_note, restaurant.note)
@@ -269,6 +279,34 @@ private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?, crite
                         .onFailure { Toast.makeText(context, R.string.restaurant_link_no_app, Toast.LENGTH_SHORT).show() }
                 }) { Text(stringResource(R.string.restaurant_link_open)) }
             }
+        }
+    }
+}
+
+/** Appeler ou réserver en un geste. Une fiche reçue est contrôlée ici aussi, avant d'ouvrir quoi que ce soit. */
+@Composable
+private fun ContactButtons(restaurant: RestaurantEntity) {
+    val context = LocalContext.current
+    val number = PhoneNumber.dial(restaurant.phone)
+    val booking = restaurant.bookingUrl.takeIf { it.isNotEmpty() && SharedLink.isSafeUrl(it) }
+    if (number == null && booking == null) return
+    fun open(intent: Intent, error: Int) {
+        runCatching { context.startActivity(intent) }
+            .onFailure { Toast.makeText(context, error, Toast.LENGTH_SHORT).show() }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (number != null) {
+            // ACTION_DIAL ouvre le clavier avec le numéro : c'est l'utilisateur qui lance l'appel.
+            FilledTonalButton(
+                onClick = { open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)), R.string.restaurant_call_no_app) },
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(R.string.restaurant_call)) }
+        }
+        if (booking != null) {
+            FilledTonalButton(
+                onClick = { open(Intent(Intent.ACTION_VIEW, booking.toUri()), R.string.restaurant_link_no_app) },
+                modifier = Modifier.weight(1f),
+            ) { Text(stringResource(R.string.restaurant_book)) }
         }
     }
 }

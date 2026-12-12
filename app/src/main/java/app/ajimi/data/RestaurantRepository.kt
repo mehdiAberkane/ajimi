@@ -59,6 +59,9 @@ class RestaurantRepository @Inject constructor(
             latitude = fields.latitude,
             longitude = fields.longitude,
             openingHours = fields.openingHours,
+            placeStatus = fields.status.wire,
+            phone = fields.phone,
+            bookingUrl = fields.bookingUrl,
         )
         session.save(EntityType.RESTAURANT, after.id, before, after, RestaurantEntity.serializer())
         return after.id

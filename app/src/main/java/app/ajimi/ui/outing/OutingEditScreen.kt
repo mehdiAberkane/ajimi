@@ -1,7 +1,10 @@
 package app.ajimi.ui.outing
 
 import android.Manifest
+import android.content.Intent
 import android.os.Build
+import android.provider.CalendarContract
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -114,6 +117,15 @@ fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltVi
             Text(stringResource(R.string.save))
         }
         if (!viewModel.isNew) {
+            OutlinedButton(
+                onClick = {
+                    viewModel.phoneEvent { event ->
+                        runCatching { context.startActivity(event.toIntent()) }
+                            .onFailure { Toast.makeText(context, R.string.outing_phone_calendar_none, Toast.LENGTH_SHORT).show() }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.outing_phone_calendar)) }
             OutlinedButton(onClick = { deleting = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.outing_delete))
             }
@@ -142,6 +154,14 @@ fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltVi
         )
     }
 }
+
+/** Ouvre l'appli d'agenda sur un événement prérempli, que l'utilisateur valide : aucune permission n'est nécessaire. */
+private fun PhoneEvent.toIntent() = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+    .putExtra(CalendarContract.Events.TITLE, title)
+    .putExtra(CalendarContract.Events.EVENT_LOCATION, location)
+    .putExtra(CalendarContract.Events.DESCRIPTION, note)
+    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
 
 @Composable
 private fun RestaurantField(state: OutingEditState, viewModel: OutingEditViewModel) {

@@ -73,7 +73,7 @@ class RoadTripTest {
         val track = GpxTrack(listOf(listOf(TrackPoint(45.0, 5.0), TrackPoint(46.0, 5.0))))
         val found = RoadTrip.nearby(
             track,
-            listOf(pin("loin", 45.5, 6.0), pin("4km", 45.5, 5.05), pin("dessus", 45.25, 5.0), pin("apres", 46.05, 5.0)),
+            listOf(pin("loin", 45.5, 6.0), pin("4km", 45.5, 5.05), pin("dessus", 45.25, 5.0), pin("apres", 46.05, 5.0), pin("fermé", 45.3, 5.0).copy(available = false)),
             maxKm = 10.0,
         )
         assertEquals(listOf("dessus", "4km", "apres"), found.map { it.pin.id })
