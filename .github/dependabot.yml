@@ -24,3 +24,7 @@ updates:
     # Une version doit être publiée depuis une semaine : le temps qu'un paquet piégé soit retiré (zizmor).
     cooldown:
       default-days: 7
+    groups:
+      # init et analyze doivent rester à la même version, sinon CodeQL refuse de tourner.
+      codeql:
+        patterns: ["github/codeql-action/*", "github/codeql-action"]
