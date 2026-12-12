@@ -1,11 +1,13 @@
 # Publie une release quand on pousse un tag vX.Y.Z : APK signé, latest.json (lu par le bouton
 # « Vérifier les mises à jour » de l'app) et son SHA-256.
 #
-# Sécurité de la clé de signature :
-# - Actions épinglées par SHA de commit ; pas de cache Gradle restauré dans ce job.
+# Sécurité de la clé de signature (AJI-41) :
+# - Actions épinglées par SHA de commit ; pas de cache Gradle restauré.
+# - Deux jobs, deux machines : « build » exécute Gradle et tout le code tiers, SANS environnement ni
+#   secret, et transmet l'APK non signé avec son empreinte ; « sign » n'exécute rien du dépôt ni de
+#   ses dépendances (ni checkout, ni Gradle) : il vérifie l'empreinte, aligne, signe et publie.
+#   Une dépendance compromise ne tourne donc jamais sur la machine qui reçoit la clé.
 # - Le keystore vit uniquement dans l'environnement GitHub « release » (à restreindre aux tags v*.*.*).
-# - Gradle et tout le code tiers s'exécutent SANS la clé : l'APK est construit non signé,
-#   puis seule l'étape de signature reçoit les secrets.
 name: Release
 
 on:
@@ -22,13 +24,16 @@ jobs:
     permissions:
       contents: read
 
-  release:
+  build:
+    name: Construire l'APK (sans la clé)
     needs: checks
-    environment: release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      sha256: ${{ steps.unsigned.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,6 +50,7 @@ jobs:
           cache-disabled: true
 
       - name: Lire la version dans le tag
+        id: version
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
@@ -52,28 +58,74 @@ jobs:
           version="${TAG_NAME#v}"
           [[ "$version" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] \
             || { echo "::error::Tag $TAG_NAME invalide : attendu vX.Y.Z avec Y et Z < 100"; exit 1; }
-          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Construire l'APK release (non signé, sans les secrets)
+      - name: Construire l'APK release (non signé)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: ./gradlew :app:assembleRelease -Pajimi.version="$VERSION" --console=plain
 
       - name: Notes de version depuis le tag précédent
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
+          mkdir -p unsigned
           previous=$(git describe --tags --abbrev=0 --match 'v*' "$TAG_NAME^" 2>/dev/null || true)
-          git log --no-merges --format='- %s' "${previous:+$previous..}$TAG_NAME" > "$RUNNER_TEMP/notes.md" || true
-          [ -s "$RUNNER_TEMP/notes.md" ] || echo "- Première version d'Ajimi." > "$RUNNER_TEMP/notes.md"
-          cat "$RUNNER_TEMP/notes.md"
+          git log --no-merges --format='- %s' "${previous:+$previous..}$TAG_NAME" > unsigned/notes.md || true
+          [ -s unsigned/notes.md ] || echo "- Première version d'Ajimi." > unsigned/notes.md
+          cat unsigned/notes.md
+
+      - name: Empreinte de l'APK non signé
+        id: unsigned
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/release/app-release-unsigned.apk unsigned/app-release-unsigned.apk
+          sha=$(sha256sum unsigned/app-release-unsigned.apk | cut -d' ' -f1)
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "APK non signé : $sha"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: unsigned/
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    name: Signer et publier
+    needs: build
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      # Pas de checkout : rien du dépôt ni de ses dépendances ne s'exécute ici.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: ${{ runner.temp }}/unsigned
+
+      - name: Vérifier l'empreinte de l'APK reçu
+        env:
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+          UNSIGNED: ${{ runner.temp }}/unsigned
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Empreinte attendue absente"; exit 1; }
+          echo "$EXPECTED  $UNSIGNED/app-release-unsigned.apk" | sha256sum -c -
 
       - name: Aligner et signer l'APK
         env:
+          VERSION: ${{ needs.build.outputs.version }}
+          UNSIGNED: ${{ runner.temp }}/unsigned
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::Version invalide"; exit 1; }
           for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             [ -n "${!name}" ] || { echo "::error::Secret $name absent de l'environnement release"; exit 1; }
           done
@@ -82,7 +134,7 @@ jobs:
           trap 'rm -f "$keystore"' EXIT
           echo "$KEYSTORE_BASE64" | base64 -d > "$keystore"
           mkdir -p dist
-          "$bt/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$bt/zipalign" -p -f 4 "$UNSIGNED/app-release-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
           "$bt/apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD \
             --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
             --out "dist/ajimi-$VERSION.apk" "$RUNNER_TEMP/aligned.apk"
@@ -90,6 +142,8 @@ jobs:
 
       - name: Écrire latest.json et le SHA-256
         env:
+          VERSION: ${{ needs.build.outputs.version }}
+          NOTES: ${{ runner.temp }}/unsigned/notes.md
           REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
@@ -102,7 +156,7 @@ jobs:
           jq -n \
             --arg version "$VERSION" --argjson versionCode "$code" --arg sha256 "$sha" \
             --arg apkUrl "https://github.com/$REPO/releases/download/$TAG_NAME/$apk" \
-            --rawfile notes "$RUNNER_TEMP/notes.md" \
+            --rawfile notes "$NOTES" \
             '{version: $version, versionCode: $versionCode, sha256: $sha256, apkUrl: $apkUrl, notes: $notes}' \
             > dist/latest.json
           cat dist/latest.json
@@ -110,8 +164,10 @@ jobs:
       - name: Publier la release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          NOTES: ${{ runner.temp }}/unsigned/notes.md
           REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
           gh release create "$TAG_NAME" dist/* \
-            --repo "$REPO" --title "Ajimi $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            --repo "$REPO" --title "Ajimi $VERSION" --notes-file "$NOTES"
