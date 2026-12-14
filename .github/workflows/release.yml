@@ -1,5 +1,5 @@
 # Publie une release quand on pousse un tag vX.Y.Z : APK signé, latest.json (lu par le bouton
-# « Vérifier les mises à jour » de l'app) et son SHA-256.
+# « Vérifier les mises à jour » de l'app), son SHA-256 et l'inventaire des bibliothèques livrées (SBOM).
 #
 # Sécurité de la clé de signature (AJI-41) :
 # - Actions épinglées par SHA de commit ; pas de cache Gradle restauré.
@@ -84,6 +84,16 @@ jobs:
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
           echo "APK non signé : $sha"
 
+      # Inventaire CycloneDX des bibliothèques livrées dans l'APK (AJI-63).
+      - name: Écrire le SBOM
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ./gradlew --console=plain -Pajimi.lock --write-locks :app:dependencies --configuration releaseRuntimeClasspath > /dev/null
+          tools/install-osv-scanner.sh "$RUNNER_TEMP"
+          tools/sbom.sh "$RUNNER_TEMP/osv-scanner" "$VERSION" unsigned/sbom.cdx.json
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned
@@ -151,6 +161,7 @@ jobs:
           apk="ajimi-$VERSION.apk"
           sha=$(sha256sum "dist/$apk" | cut -d' ' -f1)
           echo "$sha  $apk" > "dist/$apk.sha256"
+          cp "$RUNNER_TEMP/unsigned/sbom.cdx.json" "dist/ajimi-$VERSION.cdx.json"
           IFS=. read -r major minor patch <<< "$VERSION"
           code=$((major * 10000 + minor * 100 + patch))
           jq -n \

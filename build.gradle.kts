@@ -8,6 +8,24 @@ plugins {
     alias(libs.plugins.room) apply false
 }
 
+// Couverture des tests unitaires (AJI-63) : ./gradlew coverage && python3 tools/coverage.py (voir ce script pour les seuils).
+subprojects {
+    plugins.withId("jacoco") {
+        extensions.configure<JacocoPluginExtension> { toolVersion = rootProject.libs.versions.jacoco.get() }
+        // Le module app a sa propre tâche, créée par le plugin Android.
+        tasks.withType<JacocoReport>().matching { it.name == "jacocoTestReport" }.configureEach {
+            dependsOn(tasks.named("test"))
+            reports.xml.required = true
+        }
+    }
+}
+
+tasks.register("coverage") {
+    group = "verification"
+    description = "Écrit les rapports de couverture des tests unitaires de chaque module."
+    dependsOn(":domain:jacocoTestReport", ":sync:jacocoTestReport", ":server:jacocoTestReport", ":app:createDebugUnitTestCoverageReport")
+}
+
 // Contrôle du formatage du Kotlin (AJI-63), par ktlint : le jar autonome de Maven Central. Réglages : .editorconfig.
 //   ./gradlew ktlintCheck    signale le code mal formaté (la CI le lance)
 //   ./gradlew ktlintFormat   le corrige

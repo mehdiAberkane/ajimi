@@ -2,6 +2,7 @@
 // du carnet sur sa machine. Il ne lit pas le contenu du journal : il le range, le rend, et vérifie
 // que chaque membre n'écrit qu'en son nom, dans son carnet.
 plugins {
+    jacoco
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     application

@@ -1,5 +1,6 @@
 // Domaine : Kotlin pur, sans Android. Il ne connaît ni Room, ni l'UI, ni la synchro.
 plugins {
+    jacoco
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
     `java-test-fixtures`
