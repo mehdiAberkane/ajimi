@@ -10,6 +10,7 @@ import javax.inject.Singleton
 sealed interface OpenTarget {
     data object Tonight : OpenTarget
     data object Calendar : OpenTarget
+    data object Achievements : OpenTarget
     data class Restaurant(val id: String) : OpenTarget
     data class Outing(val id: String) : OpenTarget
     /** Le resto d'une sortie, ou la sortie elle-même s'il n'est pas choisi. */

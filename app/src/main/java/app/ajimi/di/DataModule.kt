@@ -3,6 +3,7 @@ package app.ajimi.di
 import android.content.Context
 import androidx.room.Room
 import app.ajimi.data.RoomAppMetaRepository
+import app.ajimi.data.local.AchievementDao
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.BackupDao
@@ -61,6 +62,9 @@ object DatabaseModule {
 
     @Provides
     fun outingDao(db: AjimiDatabase): OutingDao = db.outingDao()
+
+    @Provides
+    fun achievementDao(db: AjimiDatabase): AchievementDao = db.achievementDao()
 
     @Provides
     @Singleton

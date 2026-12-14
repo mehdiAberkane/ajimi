@@ -5,8 +5,11 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,6 +54,7 @@ import app.ajimi.domain.search.SearchField
 import app.ajimi.ui.components.EmptyState
 
 /** La liste « À tester » ([tried] faux) ou « Testés » ([tried] vrai). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RestaurantListScreen(
     tried: Boolean,
@@ -64,8 +68,8 @@ fun RestaurantListScreen(
 
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
-    // Retour quitte d'abord la recherche.
-    BackHandler(enabled = query.isNotEmpty()) { viewModel.search("") }
+    // Retour ferme le clavier, puis la recherche, puis l'appli.
+    BackHandler(enabled = query.isNotEmpty() && !WindowInsets.isImeVisible) { viewModel.search("") }
 
     Column {
         if (current.hasRestaurants || query.isNotEmpty()) SearchField(query, viewModel::search)

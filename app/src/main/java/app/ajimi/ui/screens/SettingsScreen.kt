@@ -49,6 +49,7 @@ fun SettingsScreen(
     onPeople: () -> Unit,
     onImport: () -> Unit,
     onStats: () -> Unit,
+    onAchievements: () -> Unit,
     onBackup: () -> Unit,
     onAppearance: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
@@ -85,6 +86,7 @@ fun SettingsScreen(
         ) { Text(stringResource(R.string.appearance_title)) }
         NotifyChangesItem(viewModel)
         LongTimeItem(viewModel)
+        AchievementsItem(viewModel)
         ListItem(
             supportingContent = { Text(stringResource(R.string.people_explain)) },
             modifier = Modifier.clickable(onClick = onPeople),
@@ -93,6 +95,10 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.stats_explain)) },
             modifier = Modifier.clickable(onClick = onStats),
         ) { Text(stringResource(R.string.stats_title)) }
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.achievements_explain)) },
+            modifier = Modifier.clickable(onClick = onAchievements),
+        ) { Text(stringResource(R.string.achievements_title)) }
         ListItem(
             supportingContent = { Text(stringResource(R.string.takeout_explain)) },
             modifier = Modifier.clickable(onClick = onImport),
@@ -244,6 +250,13 @@ private fun NotifyChangesItem(viewModel: SettingsViewModel) {
 private fun LongTimeItem(viewModel: SettingsViewModel) {
     val enabled by viewModel.longTime.collectAsStateWithLifecycle()
     NotificationSwitch(R.string.long_time_setting, R.string.long_time_setting_explain, enabled, viewModel::setLongTime)
+}
+
+/** « Nouveaux succès » (AJI-58). */
+@Composable
+private fun AchievementsItem(viewModel: SettingsViewModel) {
+    val enabled by viewModel.notifyAchievements.collectAsStateWithLifecycle()
+    NotificationSwitch(R.string.achievement_setting, R.string.achievement_setting_explain, enabled, viewModel::setNotifyAchievements)
 }
 
 /** Un réglage de notification : l'activer demande l'autorisation des notifications si besoin. */

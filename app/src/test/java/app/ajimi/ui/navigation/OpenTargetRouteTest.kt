@@ -37,6 +37,7 @@ class OpenTargetRouteTest {
     fun `the widget and the other notifications name their screen`() {
         assertEquals(TonightRoute, openRoute(OpenTarget.Tonight, null))
         assertEquals(CalendarRoute, openRoute(OpenTarget.Calendar, null))
+        assertEquals(AchievementsRoute, openRoute(OpenTarget.Achievements, null))
         assertEquals(RestaurantRoute("paul"), openRoute(OpenTarget.Restaurant("paul"), null))
     }
 }
