@@ -10,6 +10,7 @@ import app.ajimi.data.local.OutingRow
 internal fun openRoute(target: OpenTarget, outing: OutingRow?): Any = when (target) {
     OpenTarget.Tonight -> TonightRoute
     OpenTarget.Calendar -> CalendarRoute
+    OpenTarget.Achievements -> AchievementsRoute
     is OpenTarget.Restaurant -> RestaurantRoute(target.id)
     is OpenTarget.Outing -> outingRoute(outing)
     // Le nom est nul si le resto a été supprimé : il ne reste alors que la sortie.

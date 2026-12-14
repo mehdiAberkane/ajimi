@@ -287,6 +287,114 @@
     <string name="backup_not_a_backup">Ce fichier n\'est pas une sauvegarde Ajimi.</string>
     <string name="backup_other_notebook">Cette sauvegarde est celle d\'un autre carnet. Rejoignez-le d\'abord avec son invitation, puis restaurez.</string>
     <string name="backup_failed">La sauvegarde n\'a pas pu être écrite ou lue. Réessayez.</string>
+    <string name="achievements_title">Succès</string>
+    <string name="achievements_explain">Les trophées du carnet et de chaque membre, obtenus et à venir.</string>
+    <string name="achievements_notebook">Le carnet</string>
+    <string name="achievements_obtained">Obtenus : %1$d/%2$d</string>
+    <string name="achievements_none">Rien pour l\'instant : la prochaine visite comptera.</string>
+    <string name="achievements_upcoming">À venir</string>
+    <string name="achievements_level">Palier %1$d/%2$d</string>
+    <string name="achievements_progress">%1$d/%2$d</string>
+    <string name="achievement_setting">Nouveaux succès</string>
+    <string name="achievement_setting_explain">Une notification quand un trophée est obtenu, par le carnet ou par toi.</string>
+    <string name="achievement_channel_description">Les trophées obtenus par le carnet ou par toi.</string>
+    <string name="achievement_new">Nouveau succès : %1$s</string>
+    <string name="achievement_line">%1$s : %2$s</string>
+    <plurals name="achievement_new_many">
+        <item quantity="one">%d nouveau succès</item>
+        <item quantity="many">%d nouveaux succès</item>
+        <item quantity="other">%d nouveaux succès</item>
+    </plurals>
+    <string name="trophy_visits">À table</string>
+    <plurals name="goal_visits">
+        <item quantity="one">%1$d visite</item>
+        <item quantity="many">%1$d visites</item>
+        <item quantity="other">%1$d visites</item>
+    </plurals>
+    <string name="trophy_places">Exploration</string>
+    <plurals name="goal_places">
+        <item quantity="one">%1$d resto testé</item>
+        <item quantity="many">%1$d restos testés</item>
+        <item quantity="other">%1$d restos testés</item>
+    </plurals>
+    <string name="trophy_cuisines">Tour du monde</string>
+    <plurals name="goal_cuisines">
+        <item quantity="one">%1$d cuisine</item>
+        <item quantity="many">%1$d cuisines différentes</item>
+        <item quantity="other">%1$d cuisines différentes</item>
+    </plurals>
+    <string name="trophy_districts">Arpentage</string>
+    <plurals name="goal_districts">
+        <item quantity="one">%1$d quartier</item>
+        <item quantity="many">%1$d quartiers différents</item>
+        <item quantity="other">%1$d quartiers différents</item>
+    </plurals>
+    <string name="trophy_specialty">Spécialité maison</string>
+    <plurals name="goal_specialty">
+        <item quantity="one">%1$d visite dans la même cuisine</item>
+        <item quantity="many">%1$d visites dans la même cuisine</item>
+        <item quantity="other">%1$d visites dans la même cuisine</item>
+    </plurals>
+    <string name="trophy_ramen">Accro au ramen</string>
+    <plurals name="goal_ramen">
+        <item quantity="one">%1$d visite avec un ramen</item>
+        <item quantity="many">%1$d visites avec un ramen</item>
+        <item quantity="other">%1$d visites avec un ramen</item>
+    </plurals>
+    <string name="trophy_regular">Table attitrée</string>
+    <plurals name="goal_regular">
+        <item quantity="one">%1$d visite dans le même resto</item>
+        <item quantity="many">%1$d visites dans le même resto</item>
+        <item quantity="other">%1$d visites dans le même resto</item>
+    </plurals>
+    <string name="trophy_dishes">Bouche pleine</string>
+    <plurals name="goal_dishes">
+        <item quantity="one">%1$d plat au carnet</item>
+        <item quantity="many">%1$d plats au carnet</item>
+        <item quantity="other">%1$d plats au carnet</item>
+    </plurals>
+    <string name="trophy_disagreement">Dispute à table</string>
+    <plurals name="goal_disagreement">
+        <item quantity="one">%1$d point d\'écart sur une visite</item>
+        <item quantity="many">%1$d points d\'écart sur une visite</item>
+        <item quantity="other">%1$d points d\'écart sur une visite</item>
+    </plurals>
+    <string name="trophy_agreement">Même palais</string>
+    <plurals name="goal_agreement">
+        <item quantity="one">%1$d visite avec la même note</item>
+        <item quantity="many">%1$d visites avec la même note</item>
+        <item quantity="other">%1$d visites avec la même note</item>
+    </plurals>
+    <string name="trophy_ratings">Plume acérée</string>
+    <plurals name="goal_ratings">
+        <item quantity="one">%1$d visite notée</item>
+        <item quantity="many">%1$d visites notées</item>
+        <item quantity="other">%1$d visites notées</item>
+    </plurals>
+    <string name="trophy_dish_ratings">Palais fin</string>
+    <plurals name="goal_dish_ratings">
+        <item quantity="one">%1$d plat noté</item>
+        <item quantity="many">%1$d plats notés</item>
+        <item quantity="other">%1$d plats notés</item>
+    </plurals>
+    <string name="trophy_perfect">Coup de cœur</string>
+    <plurals name="goal_perfect">
+        <item quantity="one">%1$d note de 10/10</item>
+        <item quantity="many">%1$d notes de 10/10</item>
+        <item quantity="other">%1$d notes de 10/10</item>
+    </plurals>
+    <string name="trophy_harsh">Dent dure</string>
+    <plurals name="goal_harsh">
+        <item quantity="one">%1$d note de %2$d/10 ou moins</item>
+        <item quantity="many">%1$d notes de %2$d/10 ou moins</item>
+        <item quantity="other">%1$d notes de %2$d/10 ou moins</item>
+    </plurals>
+    <string name="trophy_detailed">Jury complet</string>
+    <plurals name="goal_detailed">
+        <item quantity="one">%1$d visite notée sur tous les critères</item>
+        <item quantity="many">%1$d visites notées sur tous les critères</item>
+        <item quantity="other">%1$d visites notées sur tous les critères</item>
+    </plurals>
     <string name="stats_title">Statistiques</string>
     <string name="stats_explain">Le carnet en chiffres : restos, notes, budget, cuisines, top 10.</string>
     <string name="stats_empty">Pas encore de visite : les statistiques arriveront avec les premières.</string>

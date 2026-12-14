@@ -11,6 +11,7 @@ import app.ajimi.data.outing.OutingReminderWorker
 object OpenLink {
     private const val ACTION_TONIGHT = "app.ajimi.action.TONIGHT"
     private const val ACTION_CALENDAR = "app.ajimi.action.CALENDAR"
+    private const val ACTION_ACHIEVEMENTS = "app.ajimi.action.ACHIEVEMENTS"
     private const val ACTION_RESTAURANT = "app.ajimi.action.RESTAURANT"
     private const val ACTION_OUTING = "app.ajimi.action.OUTING"
     private const val ACTION_OUTING_PLACE = "app.ajimi.action.OUTING_PLACE"
@@ -23,6 +24,7 @@ object OpenLink {
         val (action, id) = when (target) {
             OpenTarget.Tonight -> ACTION_TONIGHT to null
             OpenTarget.Calendar -> ACTION_CALENDAR to null
+            OpenTarget.Achievements -> ACTION_ACHIEVEMENTS to null
             is OpenTarget.Restaurant -> ACTION_RESTAURANT to target.id
             is OpenTarget.Outing -> ACTION_OUTING to target.id
             is OpenTarget.OutingPlace -> ACTION_OUTING_PLACE to target.id
@@ -42,6 +44,7 @@ object OpenLink {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
         if (intent.action == ACTION_TONIGHT) return OpenTarget.Tonight
         if (intent.action == ACTION_CALENDAR) return OpenTarget.Calendar
+        if (intent.action == ACTION_ACHIEVEMENTS) return OpenTarget.Achievements
         val id = intent.getStringExtra(EXTRA_ID)?.takeIf { it.length <= ID_MAX } ?: return null
         return when (intent.action) {
             ACTION_RESTAURANT -> OpenTarget.Restaurant(id)

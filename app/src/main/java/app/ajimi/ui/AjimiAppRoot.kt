@@ -51,6 +51,8 @@ import app.ajimi.ui.navigation.TakeoutImportRoute
 import app.ajimi.ui.navigation.BackupRoute
 import app.ajimi.ui.navigation.AppearanceRoute
 import app.ajimi.ui.appearance.AppearanceScreen
+import app.ajimi.ui.achievement.AchievementsScreen
+import app.ajimi.ui.navigation.AchievementsRoute
 import app.ajimi.ui.navigation.StatsRoute
 import app.ajimi.ui.stats.StatsScreen
 import app.ajimi.ui.takeout.TakeoutImportScreen
@@ -98,6 +100,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(PeopleRoute::class) -> R.string.people_title
         destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
         destination.has(StatsRoute::class) -> R.string.stats_title
+        destination.has(AchievementsRoute::class) -> R.string.achievements_title
         destination.has(BackupRoute::class) -> R.string.backup_title
         destination.has(AppearanceRoute::class) -> R.string.appearance_title
         destination.has(DishEditRoute::class) -> R.string.dish_title
@@ -171,10 +174,12 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                     onPeople = { navController.navigate(PeopleRoute) },
                     onImport = { navController.navigate(TakeoutImportRoute) },
                     onStats = { navController.navigate(StatsRoute) },
+                    onAchievements = { navController.navigate(AchievementsRoute) },
                     onBackup = { navController.navigate(BackupRoute) },
                     onAppearance = { navController.navigate(AppearanceRoute) },
                 )
             }
+            composable<AchievementsRoute> { AchievementsScreen() }
             composable<StatsRoute> { StatsScreen(onOpen = open) }
             composable<TakeoutImportRoute> { TakeoutImportScreen() }
             composable<BackupRoute> { BackupScreen() }
@@ -207,11 +212,12 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
     }
 }
 
-/** Cette fiche ou cette sortie est déjà à l'écran. */
+/** Cette fiche, cette sortie ou les succès : déjà à l'écran. */
 private fun NavHostController.isShowing(route: Any): Boolean {
     val entry = currentBackStackEntry ?: return false
     return when {
         entry.destination.has(RestaurantRoute::class) -> entry.toRoute<RestaurantRoute>() == route
+        entry.destination.has(AchievementsRoute::class) -> route == AchievementsRoute
         entry.destination.has(OutingEditRoute::class) -> entry.toRoute<OutingEditRoute>() == route
         else -> false
     }

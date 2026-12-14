@@ -57,6 +57,10 @@ data object TakeoutImportRoute
 @Serializable
 data object StatsRoute
 
+/** Les succès du carnet et de ses membres. */
+@Serializable
+data object AchievementsRoute
+
 /** Création (visitId nul) ou modification d'une visite d'un resto. */
 @Serializable
 data class VisitEditRoute(val restaurantId: String, val visitId: String? = null)

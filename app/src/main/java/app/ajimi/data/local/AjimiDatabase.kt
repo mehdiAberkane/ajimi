@@ -50,6 +50,7 @@ abstract class AjimiDatabase : RoomDatabase() {
     abstract fun photoDao(): PhotoDao
     abstract fun backupDao(): BackupDao
     abstract fun outingDao(): OutingDao
+    abstract fun achievementDao(): AchievementDao
 
     companion object {
         const val NAME = "ajimi.db"

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.BuildConfig
 import app.ajimi.data.NotebookSetup
+import app.ajimi.data.achievement.AchievementNotifier
 import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.notify.LongTimeReminders
 import app.ajimi.data.local.MemberDao
@@ -44,6 +45,7 @@ class SettingsViewModel @Inject constructor(
     private val setup: NotebookSetup,
     private val changeNotifier: ChangeNotifier,
     private val longTimeReminders: LongTimeReminders,
+    private val achievementNotifier: AchievementNotifier,
 ) : ViewModel() {
 
     val notifyChanges: StateFlow<Boolean> = changeNotifier.enabled
@@ -51,6 +53,9 @@ class SettingsViewModel @Inject constructor(
 
     val longTime: StateFlow<Boolean> = longTimeReminders.enabled
     fun setLongTime(value: Boolean) = longTimeReminders.setEnabled(value)
+
+    val notifyAchievements: StateFlow<Boolean> = achievementNotifier.enabled
+    fun setNotifyAchievements(value: Boolean) = achievementNotifier.setEnabled(value)
 
     val state: StateFlow<SettingsUiState> = combine(observeNotebookStatus(), memberDao.observeActive(), ::settingsState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
