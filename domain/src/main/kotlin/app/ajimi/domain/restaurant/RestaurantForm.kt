@@ -101,12 +101,10 @@ object RestaurantForm {
     }
 
     /** Une ligne : sans caractères de contrôle, espaces regroupés. */
-    fun line(raw: String): String =
-        raw.replace(Regex("\\s+"), " ").filterNot(Char::isISOControl).trim()
+    fun line(raw: String): String = raw.replace(Regex("\\s+"), " ").filterNot(Char::isISOControl).trim()
 
     /** Un texte libre : les retours à la ligne restent, les autres caractères de contrôle partent. */
-    fun text(raw: String): String =
-        raw.replace("\r\n", "\n").filter { it == '\n' || !it.isISOControl() }.trim()
+    fun text(raw: String): String = raw.replace("\r\n", "\n").filter { it == '\n' || !it.isISOControl() }.trim()
 }
 
 object Tags {
@@ -114,13 +112,12 @@ object Tags {
     const val MAX_LENGTH = 30
 
     /** « Ramen, terrasse , ramen » → [Ramen, terrasse] : sans doublons (casse ignorée), bornés. */
-    fun parse(text: String): List<String> =
-        text.split(',', ';', '\n')
-            .map(RestaurantForm::line)
-            .filter { it.isNotEmpty() }
-            .map { it.take(MAX_LENGTH).trim() }
-            .distinctBy { it.lowercase() }
-            .take(MAX_COUNT)
+    fun parse(text: String): List<String> = text.split(',', ';', '\n')
+        .map(RestaurantForm::line)
+        .filter { it.isNotEmpty() }
+        .map { it.take(MAX_LENGTH).trim() }
+        .distinctBy { it.lowercase() }
+        .take(MAX_COUNT)
 
     fun format(tags: List<String>): String = tags.joinToString(", ")
 

@@ -13,7 +13,10 @@ class AddressSearchTest {
     @Test
     fun `requests are spaced by at least a second`() = runTest {
         val times = mutableListOf<Long>()
-        val search = AddressSearch({ _, _, _ -> times += currentTime; "[]" }, { currentTime })
+        val search = AddressSearch({ _, _, _ ->
+            times += currentTime
+            "[]"
+        }, { currentTime })
         repeat(3) { search.search("Chez Lu") }
         assertEquals(3, times.size)
         assertTrue(times.zipWithNext().all { (a, b) -> b - a >= 1_100 })
@@ -30,7 +33,11 @@ class AddressSearchTest {
     fun `only the query and a generic user agent are sent`() = runTest {
         var sentUrl = ""
         var sentAgent = ""
-        AddressSearch({ url, agent, _ -> sentUrl = url; sentAgent = agent; "[]" }, { currentTime }).search("Chez Lu")
+        AddressSearch({ url, agent, _ ->
+            sentUrl = url
+            sentAgent = agent
+            "[]"
+        }, { currentTime }).search("Chez Lu")
         assertTrue(sentUrl.endsWith("q=Chez+Lu"))
         assertEquals("Ajimi-Android", sentAgent)
     }

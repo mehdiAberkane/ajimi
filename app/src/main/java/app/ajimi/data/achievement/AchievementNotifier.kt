@@ -42,6 +42,7 @@ class AchievementNotifier @Inject constructor(
     private val prefs = context.getSharedPreferences("notifications", Context.MODE_PRIVATE)
     private val mutableEnabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
     private val started = AtomicBoolean(false)
+
     // Une erreur imprévue coûte une annonce, pas le démarrage de l'app.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
 
@@ -76,7 +77,9 @@ class AchievementNotifier @Inject constructor(
 
     private fun show(list: List<Achievement>) {
         val res = context.resources
-        val lines = list.map { context.getString(R.string.achievement_line, context.getString(it.trophy.titleRes), it.trophy.goal(res, it.level)) }
+        val lines = list.map {
+            context.getString(R.string.achievement_line, context.getString(it.trophy.titleRes), it.trophy.goal(res, it.level))
+        }
         val single = list.singleOrNull()
         val title = if (single != null) {
             context.getString(R.string.achievement_new, context.getString(single.trophy.titleRes))

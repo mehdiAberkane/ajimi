@@ -29,7 +29,8 @@ class PersonalStatsTest {
                 visit("c", date = day(2026, 11, 30), price = 4000),
                 visit("d", date = 0, price = 9900),
             ),
-            me = "me", today = today,
+            me = "me",
+            today = today,
         )
         assertEquals(MonthBudget(YearMonth.of(2026, 12), 2500, 2, 1), stats.thisMonth)
         assertEquals(MonthBudget(YearMonth.of(2026, 11), 4000, 1, 1), stats.lastMonth)
@@ -92,7 +93,8 @@ class PersonalStatsTest {
                 visit("b", scores = mapOf("me" to 9)),
                 visit("c"),
             ),
-            me = "me", today = today,
+            me = "me",
+            today = today,
         )
         assertEquals(listOf("b" to 9.0, "a" to 8.0), stats.top.map { it.restaurantId to it.average })
         assertEquals(2, stats.top[1].visits)
@@ -106,7 +108,8 @@ class PersonalStatsTest {
                 visit("b", scores = mapOf("me" to 7, "you" to 8)),
                 visit("c", scores = mapOf("me" to 7)),
             ),
-            me = "me", today = today,
+            me = "me",
+            today = today,
         )
         assertEquals(2, stats.sharedRestaurants)
         assertEquals(3.0, stats.averageGap)
@@ -130,7 +133,8 @@ class PersonalStatsTest {
                 visit("a", scores = mapOf("me" to 9, "you" to 4, "them" to 6)),
                 visit("b", scores = mapOf("you" to 8, "them" to 2)),
             ),
-            me = "me", today = today,
+            me = "me",
+            today = today,
         )
         assertEquals(1, stats.sharedRestaurants)
         assertEquals(listOf(Disagreement("a", "A", 9.0, 5.0)), stats.disagreements)

@@ -41,8 +41,7 @@ class DirectoryFileStore(private val root: File) : FileStore {
         return path.fold(root) { dir, name -> File(dir, name) }
     }
 
-    override suspend fun list(dir: List<String>): List<String> =
-        (if (dir.isEmpty()) root else resolve(dir)).list()?.toList().orEmpty()
+    override suspend fun list(dir: List<String>): List<String> = (if (dir.isEmpty()) root else resolve(dir)).list()?.toList().orEmpty()
 
     override suspend fun read(path: List<String>, maxBytes: Long): ByteArray? {
         val file = resolve(path)

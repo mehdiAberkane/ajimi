@@ -13,15 +13,7 @@ import app.ajimi.R
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** Les couleurs d'une palette dans un mode : fond, panneaux, cartes, texte, texte discret, bordures, accent. */
-data class Tones(
-    val bg: Long,
-    val panel: Long,
-    val card: Long,
-    val text: Long,
-    val muted: Long,
-    val border: Long,
-    val accent: Long,
-)
+data class Tones(val bg: Long, val panel: Long, val card: Long, val text: Long, val muted: Long, val border: Long, val accent: Long)
 
 /**
  * Les palettes proposées, reprises de celles de Todoom (sauf « Verre », dont l'effet de transparence

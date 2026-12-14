@@ -42,7 +42,11 @@ internal fun plannedReminders(rows: List<OutingRow>, zone: ZoneId, now: Instant)
         OutingTime.reminderAt(outing.dateEpochDay, outing.minuteOfDay, outing.reminderMinutes, zone, now)
     }.getOrNull() ?: return@mapNotNull null
     PlannedReminder(
-        outing.id, at, row.restaurantName?.takeIf { it.isNotBlank() } ?: outing.title, outing.dateEpochDay, outing.minuteOfDay,
+        outing.id,
+        at,
+        row.restaurantName?.takeIf { it.isNotBlank() } ?: outing.title,
+        outing.dateEpochDay,
+        outing.minuteOfDay,
         hasPlace = row.restaurantName != null,
     )
 }
@@ -52,11 +56,9 @@ internal fun plannedReminders(rows: List<OutingRow>, zone: ZoneId, now: Instant)
  * à chaque changement des sorties à venir, les rappels sont reposés (WorkManager les garde après un redémarrage).
  */
 @Singleton
-class OutingReminders @Inject constructor(
-    @param:ApplicationContext private val context: Context,
-    private val outings: OutingRepository,
-) {
+class OutingReminders @Inject constructor(@param:ApplicationContext private val context: Context, private val outings: OutingRepository) {
     private val started = AtomicBoolean(false)
+
     // Une erreur imprévue laisse les rappels tels qu'ils étaient, au lieu de faire planter l'app au démarrage.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> })
 

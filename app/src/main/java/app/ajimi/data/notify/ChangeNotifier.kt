@@ -27,10 +27,7 @@ import javax.inject.Singleton
  * notifications, ni si l'utilisateur l'a coupé dans les réglages.
  */
 @Singleton
-class ChangeNotifier @Inject constructor(
-    @param:ApplicationContext private val context: Context,
-    private val db: AjimiDatabase,
-) {
+class ChangeNotifier @Inject constructor(@param:ApplicationContext private val context: Context, private val db: AjimiDatabase) {
     private val prefs = context.getSharedPreferences("notifications", Context.MODE_PRIVATE)
     private val mutableEnabled = MutableStateFlow(prefs.getBoolean(KEY_CHANGES, true))
 

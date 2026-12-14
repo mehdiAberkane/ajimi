@@ -82,8 +82,7 @@ class NotebookSearch private constructor(private val entries: List<Entry>) {
         )
 
         /** Comme [TextKey], et « bœuf » se trouve aussi en tapant « boeuf », avec ou sans apostrophe courbe. */
-        private fun key(text: String): String =
-            TextKey.of(text).replace("œ", "oe").replace("æ", "ae").replace('’', '\'')
+        private fun key(text: String): String = TextKey.of(text).replace("œ", "oe").replace("æ", "ae").replace('’', '\'')
 
         /** Le passage du texte autour du premier mot trouvé. */
         private fun around(text: String, word: String): String {

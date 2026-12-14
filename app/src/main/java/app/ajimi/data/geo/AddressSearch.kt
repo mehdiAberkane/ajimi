@@ -27,10 +27,7 @@ sealed interface AddressResult {
 
 /** Recherche d'adresse : une requête par seconde au plus, comme le demande Nominatim. */
 @Singleton
-class AddressSearch(
-    private val http: HttpsGet,
-    private val now: () -> Long,
-) {
+class AddressSearch(private val http: HttpsGet, private val now: () -> Long) {
     @Inject constructor() : this(UrlConnectionHttpsGet, System::currentTimeMillis)
 
     private val mutex = Mutex()

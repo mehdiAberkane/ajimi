@@ -38,6 +38,10 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      # Formatage du Kotlin (AJI-63) : ktlint, réglé par .editorconfig. Échec : lancer ./gradlew ktlintFormat.
+      - name: Formatage du code Kotlin
+        run: ./gradlew ktlintCheck --console=plain
+
       - name: Tests, lint et build
         run: ./gradlew test lint assembleDebug assembleRelease --console=plain
 

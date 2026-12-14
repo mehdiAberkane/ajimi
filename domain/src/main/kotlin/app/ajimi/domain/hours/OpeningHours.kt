@@ -36,7 +36,13 @@ data class OpeningHours(val week: Map<DayOfWeek, List<TimeRange>>) {
             var j = i
             while (j + 1 < days.size && week[days[j + 1]].orEmpty() == ranges) j++
             if (ranges.isNotEmpty()) {
-                val span = if (i == j) OSM_DAYS[i] else if (j == i + 1) "${OSM_DAYS[i]},${OSM_DAYS[j]}" else "${OSM_DAYS[i]}-${OSM_DAYS[j]}"
+                val span = if (i == j) {
+                    OSM_DAYS[i]
+                } else if (j == i + 1) {
+                    "${OSM_DAYS[i]},${OSM_DAYS[j]}"
+                } else {
+                    "${OSM_DAYS[i]}-${OSM_DAYS[j]}"
+                }
                 rules += "$span ${ranges.joinToString(",") { it.format() }}"
             }
             i = j + 1
@@ -78,11 +84,12 @@ data class OpeningHours(val week: Map<DayOfWeek, List<TimeRange>>) {
         private fun splitDays(rule: String): Pair<Set<DayOfWeek>, String>? {
             val first = rule.substringBefore(' ')
             val rest = rule.substringAfter(' ', "").trim()
-            val days = parseDays(first) ?: return if (first.firstOrNull()?.isDigit() == true || first.lowercase() in setOf("off", "closed")) {
-                DayOfWeek.entries.toSet() to rule.trim()
-            } else {
-                null
-            }
+            val days =
+                parseDays(first) ?: return if (first.firstOrNull()?.isDigit() == true || first.lowercase() in setOf("off", "closed")) {
+                    DayOfWeek.entries.toSet() to rule.trim()
+                } else {
+                    null
+                }
             return days to rest
         }
 

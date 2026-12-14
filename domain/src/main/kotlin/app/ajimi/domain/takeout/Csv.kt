@@ -29,7 +29,10 @@ internal object Csv {
             val c = text[i]
             if (quoted) {
                 when {
-                    c == '"' && text.getOrNull(i + 1) == '"' -> { field.append('"'); i++ }
+                    c == '"' && text.getOrNull(i + 1) == '"' -> {
+                        field.append('"')
+                        i++
+                    }
                     c == '"' -> quoted = false
                     else -> field.append(c)
                 }

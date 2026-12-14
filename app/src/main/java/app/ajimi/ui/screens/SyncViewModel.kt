@@ -13,11 +13,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-data class SyncUiState(
-    val folder: Uri? = null,
-    val lastSuccessMillis: Long? = null,
-    val status: SyncStatus = SyncStatus.Idle,
-)
+data class SyncUiState(val folder: Uri? = null, val lastSuccessMillis: Long? = null, val status: SyncStatus = SyncStatus.Idle)
 
 @HiltViewModel
 class SyncViewModel @Inject constructor(private val runner: SyncRunner) : ViewModel() {

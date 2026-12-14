@@ -8,11 +8,11 @@ import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantPerson
+import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
-import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.visit.Criterion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,16 +54,16 @@ internal fun candidates(
 }
 
 @HiltViewModel
-class TonightViewModel @Inject constructor(
-    restaurants: RestaurantRepository,
-    persons: PersonRepository,
-    visits: VisitRepository,
-) : ViewModel() {
+class TonightViewModel @Inject constructor(restaurants: RestaurantRepository, persons: PersonRepository, visits: VisitRepository) :
+    ViewModel() {
     private val filter = MutableStateFlow(TonightFilter())
     private val pickedId = MutableStateFlow<String?>(null)
 
     private val all = combine(
-        restaurants.observeLists(), persons.observeRestaurantPeople(), visits.observeCriterionAverages(), ::candidates,
+        restaurants.observeLists(),
+        persons.observeRestaurantPeople(),
+        visits.observeCriterionAverages(),
+        ::candidates,
     )
 
     val state: StateFlow<TonightState> = combine(all, persons.observeAll(), filter, pickedId) { all, people, f, picked ->

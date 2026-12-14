@@ -17,8 +17,7 @@ class SafFileStore(private val context: Context, treeUri: Uri) : FileStore {
 
     private val root = DocumentFile.fromTreeUri(context, treeUri) ?: throw IOException("Dossier inaccessible")
 
-    private fun find(path: List<String>): DocumentFile? =
-        path.fold<String, DocumentFile?>(root) { dir, name -> dir?.findFile(name) }
+    private fun find(path: List<String>): DocumentFile? = path.fold<String, DocumentFile?>(root) { dir, name -> dir?.findFile(name) }
 
     private fun mkdirs(path: List<String>): DocumentFile = path.fold(root) { dir, name ->
         dir.findFile(name)?.takeIf { it.isDirectory } ?: dir.createDirectory(name) ?: throw IOException("Dossier impossible")

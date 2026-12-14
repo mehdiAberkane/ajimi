@@ -5,12 +5,11 @@ package app.ajimi.domain.restaurant
  * puis par nom à égalité.
  */
 object Ranking {
-    fun <T> byAverage(items: List<T>, average: (T) -> Double?, name: (T) -> String): List<T> =
-        items.sortedWith(
-            compareBy<T> { average(it) == null }
-                .thenByDescending { average(it) ?: 0.0 }
-                .thenBy(String.CASE_INSENSITIVE_ORDER, name),
-        )
+    fun <T> byAverage(items: List<T>, average: (T) -> Double?, name: (T) -> String): List<T> = items.sortedWith(
+        compareBy<T> { average(it) == null }
+            .thenByDescending { average(it) ?: 0.0 }
+            .thenBy(String.CASE_INSENSITIVE_ORDER, name),
+    )
 
     /** Une moyenne sur 10 affichée avec une décimale au plus : 7.5 → « 7,5 », 8.0 → « 8 ». */
     fun format(average: Double): String {

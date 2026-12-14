@@ -40,7 +40,7 @@ object Receipt {
                 ?: amounts.getOrNull(index + 1)?.takeIf { isOnlyAmount(rows[index + 1]) }?.maxOrNull()
                 ?: return@forEachIndexed
             val current = best
-            if (current == null || rank > current.first || rank == current.first && found > current.second) best = rank to found
+            if (current == null || rank > current.first || (rank == current.first && found > current.second)) best = rank to found
         }
         val totalCents = best?.second
         val others = amounts.flatten().distinct().filter { it != totalCents }.sortedDescending().take(MAX_OTHERS)
@@ -76,7 +76,13 @@ object Receipt {
         val rows = mutableListOf<MutableList<ReceiptText>>()
         for (piece in straight) {
             val last = rows.lastOrNull()?.last()
-            if (last != null && abs(piece.y - last.y) < minOf(piece.height, last.height) / 2) rows.last() += piece else rows += mutableListOf(piece)
+            if (last != null &&
+                abs(piece.y - last.y) < minOf(piece.height, last.height) / 2
+            ) {
+                rows.last() += piece
+            } else {
+                rows += mutableListOf(piece)
+            }
         }
         return rows.map { row -> row.sortedBy { it.x }.joinToString("  ") { it.text } }
     }

@@ -17,10 +17,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Les deux listes : un resto est « testé » dès sa première visite, et redevient « à tester » si on les supprime toutes. */
-data class RestaurantLists(
-    val toTry: List<RestaurantSummary> = emptyList(),
-    val tried: List<RestaurantSummary> = emptyList(),
-) {
+data class RestaurantLists(val toTry: List<RestaurantSummary> = emptyList(), val tried: List<RestaurantSummary> = emptyList()) {
     companion object {
         fun from(summaries: List<RestaurantSummary>): RestaurantLists {
             val (tried, toTry) = summaries.partition { it.visitCount > 0 }
@@ -33,10 +30,7 @@ data class RestaurantLists(
 }
 
 @Singleton
-class RestaurantRepository @Inject constructor(
-    private val dao: RestaurantDao,
-    private val session: NotebookSession,
-) {
+class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, private val session: NotebookSession) {
     fun observeLists(): Flow<RestaurantLists> = dao.observeSummaries().map(RestaurantLists::from)
 
     /** Plats et commentaires, pour la recherche. */

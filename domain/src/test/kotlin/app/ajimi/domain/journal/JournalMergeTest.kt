@@ -34,11 +34,15 @@ class JournalMergeTest {
         return state to clocks
     }
 
-    private val create = entry("e1", Hlc(1_000, 0, "a"), buildJsonObject {
-        put("name", "Chez Lu")
-        put("cuisine", "Thaï")
-        put("deletedAt", JsonNull)
-    })
+    private val create = entry(
+        "e1",
+        Hlc(1_000, 0, "a"),
+        buildJsonObject {
+            put("name", "Chez Lu")
+            put("cuisine", "Thaï")
+            put("deletedAt", JsonNull)
+        },
+    )
     private val renameByA = entry("e2", Hlc(2_000, 0, "a"), buildJsonObject { put("name", "Chez Lulu") })
     private val cuisineByB = entry("e3", Hlc(2_000, 0, "b"), buildJsonObject { put("cuisine", "Laotien") })
     private val renameByBLater = entry("e4", Hlc(3_000, 0, "b"), buildJsonObject { put("name", "Lulu") })
@@ -88,7 +92,9 @@ class JournalMergeTest {
         assertEquals(JsonPrimitive("r1"), state!!["id"])
     }
 
-    private fun <T> permutations(items: List<T>): List<List<T>> =
-        if (items.size <= 1) listOf(items)
-        else items.flatMap { head -> permutations(items - head).map { listOf(head) + it } }
+    private fun <T> permutations(items: List<T>): List<List<T>> = if (items.size <= 1) {
+        listOf(items)
+    } else {
+        items.flatMap { head -> permutations(items - head).map { listOf(head) + it } }
+    }
 }

@@ -66,11 +66,7 @@ data object AchievementsRoute
 data class VisitEditRoute(val restaurantId: String, val visitId: String? = null)
 
 /** Les onglets de la barre du bas, dans leur ordre d'affichage. */
-enum class TopLevelTab(
-    val route: Any,
-    @param:StringRes val label: Int,
-    val icon: ImageVector,
-) {
+enum class TopLevelTab(val route: Any, @param:StringRes val label: Int, val icon: ImageVector) {
     TO_TRY(ToTryRoute, R.string.tab_to_try, Icons.Outlined.Place),
     TRIED(TriedRoute, R.string.tab_tried, Icons.Outlined.CheckCircle),
     MAP(MapRoute, R.string.tab_map, MapIcon),

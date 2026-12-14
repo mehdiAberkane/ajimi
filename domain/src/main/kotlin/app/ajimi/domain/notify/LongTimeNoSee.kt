@@ -25,10 +25,13 @@ data class LongTimeReminder(val id: String, val name: String, val average: Doubl
 object LongTimeNoSee {
     /** Seuls les restos aimés : moyenne d'au moins 8/10. */
     const val MIN_AVERAGE = 8.0
+
     /** Pas de visite depuis au moins 3 mois. */
     const val MIN_MONTHS = 3
+
     /** Au plus un rappel par semaine, tous restos confondus. */
     const val GAP_DAYS = 7
+
     /** Le même resto n'est pas rappelé avant 3 mois. */
     const val SAME_AGAIN_DAYS = 90
 

@@ -10,8 +10,14 @@ import kotlin.test.assertNull
 class BackupTest {
 
     private val entry = JournalEntry(
-        id = "e1", notebookId = "n1", authorId = "m1", hlc = "000001:0000:m1", schemaVersion = 1,
-        entityType = "restaurant", entityId = "r1", fields = buildJsonObject { put("name", JsonPrimitive("Chez Lu")) },
+        id = "e1",
+        notebookId = "n1",
+        authorId = "m1",
+        hlc = "000001:0000:m1",
+        schemaVersion = 1,
+        entityType = "restaurant",
+        entityId = "r1",
+        fields = buildJsonObject { put("name", JsonPrimitive("Chez Lu")) },
     )
 
     @Test
@@ -33,7 +39,9 @@ class BackupTest {
         val manifest = BackupManifest(notebookId = "n1", createdAt = 1, entries = 2, photos = 0)
         assertEquals(manifest, Backup.decodeManifest(Backup.encodeManifest(manifest)))
         assertNull(Backup.decodeManifest("""{"format":"autre","version":1,"notebookId":"n1","createdAt":1,"entries":0,"photos":0}"""))
-        assertNull(Backup.decodeManifest("""{"format":"ajimi-backup","version":99,"notebookId":"n1","createdAt":1,"entries":0,"photos":0}"""))
+        assertNull(
+            Backup.decodeManifest("""{"format":"ajimi-backup","version":99,"notebookId":"n1","createdAt":1,"entries":0,"photos":0}"""),
+        )
     }
 
     @Test
@@ -53,6 +61,6 @@ class BackupTest {
         assertEquals("\"23,50\"", CsvWriter.cell("23,50"))
         assertEquals("'=HYPERLINK(\"x\")".let { "\"" + it.replace("\"", "\"\"") + "\"" }, CsvWriter.cell("=HYPERLINK(\"x\")"))
         assertEquals("'+33", CsvWriter.cell("+33"))
-        assertEquals("﻿Nom;Note\r\nA;8\r\n", CsvWriter.table(listOf("Nom", "Note"), listOf(listOf("A", "8"))))
+        assertEquals("\uFEFFNom;Note\r\nA;8\r\n", CsvWriter.table(listOf("Nom", "Note"), listOf(listOf("A", "8"))))
     }
 }

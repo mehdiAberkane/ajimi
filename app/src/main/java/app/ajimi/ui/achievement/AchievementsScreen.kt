@@ -78,7 +78,13 @@ fun AchievementsScreen(viewModel: AchievementsViewModel = hiltViewModel()) {
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
             header("obtained") {
-                stringResource(R.string.achievements_obtained, progress.sumOf { it.obtained.size }, progress.sumOf { it.trophy.levels.size })
+                stringResource(
+                    R.string.achievements_obtained,
+                    progress.sumOf {
+                        it.obtained.size
+                    },
+                    progress.sumOf { it.trophy.levels.size },
+                )
             }
             if (obtained.isEmpty()) {
                 item("none") { Text(stringResource(R.string.achievements_none), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }

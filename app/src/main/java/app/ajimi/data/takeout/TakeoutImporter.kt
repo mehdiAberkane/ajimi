@@ -3,9 +3,9 @@ package app.ajimi.data.takeout
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.journal.NotebookSession
+import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.domain.takeout.ExistingRestaurant
 import app.ajimi.domain.takeout.TakeoutImportPlan
-import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.domain.visit.VisitDate
 import app.ajimi.domain.visit.VisitFields
 import kotlinx.coroutines.flow.first
@@ -17,11 +17,10 @@ class TakeoutImporter @Inject constructor(
     private val visits: VisitRepository,
     private val session: NotebookSession,
 ) {
-    suspend fun existing(): List<ExistingRestaurant> =
-        restaurants.observeLists().first().let { lists ->
-            lists.toTry.map { ExistingRestaurant(it.restaurant.id, it.restaurant.name, it.restaurant.sourceUrl, tried = false) } +
-                lists.tried.map { ExistingRestaurant(it.restaurant.id, it.restaurant.name, it.restaurant.sourceUrl, tried = true) }
-        }
+    suspend fun existing(): List<ExistingRestaurant> = restaurants.observeLists().first().let { lists ->
+        lists.toTry.map { ExistingRestaurant(it.restaurant.id, it.restaurant.name, it.restaurant.sourceUrl, tried = false) } +
+            lists.tried.map { ExistingRestaurant(it.restaurant.id, it.restaurant.name, it.restaurant.sourceUrl, tried = true) }
+    }
 
     /** @param onProgress appelé avec (fait, total). */
     suspend fun apply(plan: TakeoutImportPlan, onProgress: (Int, Int) -> Unit) = session.quietly {

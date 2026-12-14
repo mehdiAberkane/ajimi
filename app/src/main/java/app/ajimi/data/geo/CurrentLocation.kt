@@ -39,7 +39,12 @@ class CurrentLocation @Inject constructor(@param:ApplicationContext private val 
                 val cancel = CancellationSignal()
                 continuation.invokeOnCancellation { cancel.cancel() }
                 try {
-                    LocationManagerCompat.getCurrentLocation(manager, provider, cancel, ContextCompat.getMainExecutor(context)) { location ->
+                    LocationManagerCompat.getCurrentLocation(
+                        manager,
+                        provider,
+                        cancel,
+                        ContextCompat.getMainExecutor(context),
+                    ) { location ->
                         continuation.resume(location?.let { it.latitude to it.longitude })
                     }
                 } catch (_: SecurityException) {

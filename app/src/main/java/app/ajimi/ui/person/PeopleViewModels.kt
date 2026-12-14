@@ -32,10 +32,7 @@ sealed interface PersonState {
 }
 
 @HiltViewModel
-class PersonViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
-    private val repository: PersonRepository,
-) : ViewModel() {
+class PersonViewModel @Inject constructor(savedStateHandle: SavedStateHandle, private val repository: PersonRepository) : ViewModel() {
     private val id = savedStateHandle.toRoute<PersonRoute>().id
 
     val state: StateFlow<PersonState> = combine(repository.observe(id), repository.observeVisits(id)) { person, visits ->

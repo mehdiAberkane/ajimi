@@ -109,7 +109,10 @@ class ServerTest {
         // Au nom de Nico : refusé, et rien du lot n'est gardé.
         assertEquals(HttpStatusCode.Forbidden, client.push(julieToken, listOf(entry(julie), entry(nico))).status)
         // Dans un autre carnet : refusé.
-        assertEquals(HttpStatusCode.Forbidden, client.push(strangerToken, listOf(entry(stranger, notebookId = notebook).copy(authorId = stranger.memberId))).status)
+        assertEquals(
+            HttpStatusCode.Forbidden,
+            client.push(strangerToken, listOf(entry(stranger, notebookId = notebook).copy(authorId = stranger.memberId))).status,
+        )
         assertEquals(emptyList(), client.pull(julieToken).envelopes)
 
         client.push(strangerToken, listOf(entry(stranger)))
@@ -128,7 +131,10 @@ class ServerTest {
         }
         assertEquals(HttpStatusCode.BadRequest, bad.status)
         assertEquals(HttpStatusCode.Forbidden, client.push(token, listOf(entry(julie).copy(hlc = "hier"))).status)
-        assertEquals(HttpStatusCode.Forbidden, client.push(token, listOf(entry(julie, body = "x".repeat(ServerApi.MAX_BODY_CHARS + 1)))).status)
+        assertEquals(
+            HttpStatusCode.Forbidden,
+            client.push(token, listOf(entry(julie, body = "x".repeat(ServerApi.MAX_BODY_CHARS + 1)))).status,
+        )
         assertEquals(HttpStatusCode.BadRequest, client.get("${ServerApi.JOURNAL}?since=-1") { bearerAuth(token) }.status)
     }
 
@@ -138,9 +144,21 @@ class ServerTest {
         val strangerToken = db.createToken(stranger)
         val bytes = "une photo".encodeToByteArray()
         val sha = Sha256.of(bytes)
-        assertEquals(HttpStatusCode.BadRequest, client.put("${ServerApi.PHOTOS}/$sha") { bearerAuth(token); setBody("autre".encodeToByteArray()) }.status)
+        assertEquals(
+            HttpStatusCode.BadRequest,
+            client.put("${ServerApi.PHOTOS}/$sha") {
+                bearerAuth(token)
+                setBody("autre".encodeToByteArray())
+            }.status,
+        )
         assertEquals(HttpStatusCode.NotFound, client.get("${ServerApi.PHOTOS}/$sha") { bearerAuth(token) }.status)
-        assertEquals(HttpStatusCode.NoContent, client.put("${ServerApi.PHOTOS}/$sha") { bearerAuth(token); setBody(bytes) }.status)
+        assertEquals(
+            HttpStatusCode.NoContent,
+            client.put("${ServerApi.PHOTOS}/$sha") {
+                bearerAuth(token)
+                setBody(bytes)
+            }.status,
+        )
         assertContentEquals(bytes, client.get("${ServerApi.PHOTOS}/$sha") { bearerAuth(token) }.bodyAsBytes())
         assertEquals(HttpStatusCode.NotFound, client.get("${ServerApi.PHOTOS}/$sha") { bearerAuth(strangerToken) }.status)
         assertEquals(HttpStatusCode.NotFound, client.get("${ServerApi.PHOTOS}/..%2F..%2Ftest.db") { bearerAuth(token) }.status)

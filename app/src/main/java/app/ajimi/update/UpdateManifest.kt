@@ -5,13 +5,7 @@ import kotlinx.serialization.json.Json
 
 /** Le fichier `latest.json` joint à chaque release GitHub (écrit par .github/workflows/release.yml). */
 @Serializable
-data class UpdateManifest(
-    val version: String,
-    val versionCode: Int,
-    val sha256: String,
-    val apkUrl: String,
-    val notes: String = "",
-)
+data class UpdateManifest(val version: String, val versionCode: Int, val sha256: String, val apkUrl: String, val notes: String = "")
 
 object UpdateSource {
     const val REPOSITORY = "https://github.com/mehdiAberkane/ajimi"

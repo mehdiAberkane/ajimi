@@ -15,12 +15,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class OutingRepository @Inject constructor(
-    private val dao: OutingDao,
-    private val session: NotebookSession,
-) {
-    fun observeBetween(from: LocalDate, to: LocalDate): Flow<List<OutingRow>> =
-        dao.observeBetween(from.toEpochDay(), to.toEpochDay())
+class OutingRepository @Inject constructor(private val dao: OutingDao, private val session: NotebookSession) {
+    fun observeBetween(from: LocalDate, to: LocalDate): Flow<List<OutingRow>> = dao.observeBetween(from.toEpochDay(), to.toEpochDay())
 
     fun observeFrom(from: LocalDate): Flow<List<OutingRow>> = dao.observeFrom(from.toEpochDay())
 

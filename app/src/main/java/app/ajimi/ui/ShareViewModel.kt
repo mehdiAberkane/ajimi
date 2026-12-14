@@ -12,11 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
 @HiltViewModel
-class ShareViewModel @Inject constructor(
-    inbox: ShareInbox,
-    private val openInbox: OpenInbox,
-    private val outings: OutingRepository,
-) : ViewModel() {
+class ShareViewModel @Inject constructor(inbox: ShareInbox, private val openInbox: OpenInbox, private val outings: OutingRepository) :
+    ViewModel() {
     /** Un lien partagé en attente : l'appli ouvre alors une fiche préremplie. */
     val place: StateFlow<SharedPlace?> = inbox.place
 

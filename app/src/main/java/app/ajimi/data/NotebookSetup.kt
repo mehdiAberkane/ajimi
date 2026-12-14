@@ -18,10 +18,7 @@ import javax.inject.Singleton
  * ni contacts, ni compte Google. Il deviendra son compte sur le serveur (option B).
  */
 @Singleton
-class NotebookSetup @Inject constructor(
-    private val meta: AppMetaRepository,
-    private val session: NotebookSession,
-) {
+class NotebookSetup @Inject constructor(private val meta: AppMetaRepository, private val session: NotebookSession) {
     /** @return faux si [name] n'est pas un nom valide. */
     suspend fun create(name: String): Boolean = start(UuidV7.generate(), name)
 

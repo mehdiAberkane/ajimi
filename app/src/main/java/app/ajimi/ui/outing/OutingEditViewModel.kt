@@ -125,14 +125,20 @@ class OutingEditViewModel @Inject constructor(
     }
 
     fun pick(choice: RestaurantChoice) = mutable.update {
-        it.copy(restaurant = choice, draft = it.draft.copy(restaurantId = choice.id, title = ""), suggestions = emptyList(), errors = emptySet())
+        it.copy(
+            restaurant = choice,
+            draft = it.draft.copy(restaurantId = choice.id, title = ""),
+            suggestions = emptyList(),
+            errors = emptySet(),
+        )
     }
 
     fun clearRestaurant() = mutable.update { it.copy(restaurant = null, draft = it.draft.copy(restaurantId = "")) }
 
     fun date(epochDay: Long) = mutable.update { it.copy(draft = it.draft.copy(date = FieldBounds.day(epochDay))) }
     fun time(hour: Int, minute: Int) = mutable.update { it.copy(draft = it.draft.copy(time = LocalTime.of(hour, minute))) }
-    fun note(value: String) = mutable.update { it.copy(draft = it.draft.copy(note = value.take(OutingForm.MAX_NOTE + 20)), errors = emptySet()) }
+    fun note(value: String) =
+        mutable.update { it.copy(draft = it.draft.copy(note = value.take(OutingForm.MAX_NOTE + 20)), errors = emptySet()) }
     fun reminder(value: Reminder) = mutable.update { it.copy(draft = it.draft.copy(reminder = value)) }
 
     /** La sortie telle qu'affichée, pour l'agenda du téléphone. */

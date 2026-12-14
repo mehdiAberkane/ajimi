@@ -15,11 +15,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 @Entity(tableName = "member")
-data class MemberEntity(
-    @PrimaryKey val id: String,
-    val name: String = "",
-    val deletedAt: Long? = null,
-)
+data class MemberEntity(@PrimaryKey val id: String, val name: String = "", val deletedAt: Long? = null)
 
 @Serializable
 @Entity(tableName = "restaurant", indices = [Index("deletedAt")])
@@ -95,12 +91,7 @@ data class RatingEntity(
 
 @Serializable
 @Entity(tableName = "person", indices = [Index("deletedAt")])
-data class PersonEntity(
-    @PrimaryKey val id: String,
-    val name: String = "",
-    val createdAt: Long = 0,
-    val deletedAt: Long? = null,
-)
+data class PersonEntity(@PrimaryKey val id: String, val name: String = "", val createdAt: Long = 0, val deletedAt: Long? = null)
 
 /** « Avec qui » : une personne présente à une visite. Id déduit de (visite, personne). */
 @Serializable
@@ -149,12 +140,7 @@ data class OutingEntity(
 
 /** Horloge du dernier changement retenu, champ par champ (dernière écriture gagnante). */
 @Entity(tableName = "field_clock", primaryKeys = ["entityType", "entityId", "field"])
-data class FieldClockEntity(
-    val entityType: String,
-    val entityId: String,
-    val field: String,
-    val hlc: String,
-)
+data class FieldClockEntity(val entityType: String, val entityId: String, val field: String, val hlc: String)
 
 /** Le journal local : les changements faits ici (à envoyer) et ceux reçus des autres membres. */
 @Entity(tableName = "journal", indices = [Index("pushed"), Index("hlc")])

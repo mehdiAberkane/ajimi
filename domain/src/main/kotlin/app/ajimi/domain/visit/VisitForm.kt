@@ -52,11 +52,7 @@ object VisitDate {
     fun isKnown(epochDay: Long) = epochDay != UNKNOWN
 }
 
-data class VisitDraft(
-    val dateEpochDay: Long,
-    val price: String = "",
-    val comment: String = "",
-)
+data class VisitDraft(val dateEpochDay: Long, val price: String = "", val comment: String = "")
 
 data class VisitFields(val dateEpochDay: Long, val pricePaidCents: Long?, val comment: String)
 

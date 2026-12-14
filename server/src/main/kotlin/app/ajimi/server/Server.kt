@@ -53,7 +53,12 @@ fun Application.ajimiServer(db: Database, photos: PhotoStore) {
 
         get(ServerApi.JOURNAL) {
             val member = call.member(db)
-            val since = call.request.queryParameters["since"]?.let { it.toLongOrNull()?.takeIf { n -> n >= 0 } ?: throw ApiError(HttpStatusCode.BadRequest, "Curseur invalide") } ?: 0L
+            val since =
+                call.request.queryParameters["since"]?.let {
+                    it.toLongOrNull()?.takeIf { n -> n >= 0 }
+                        ?: throw ApiError(HttpStatusCode.BadRequest, "Curseur invalide")
+                }
+                    ?: 0L
             val limit = (call.request.queryParameters["limit"]?.toIntOrNull() ?: ServerApi.DEFAULT_PAGE).coerceIn(1, ServerApi.MAX_PAGE)
             // Un de plus que demandé, pour savoir s'il en reste.
             val rows = db.page(member.notebookId, since, limit + 1)

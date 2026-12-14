@@ -24,17 +24,20 @@ data class ImportedPhoto(val sha256: String, val width: Int, val height: Int)
  * appareil, date…). L'orientation est appliquée aux pixels au décodage. L'original n'est pas touché.
  */
 @Singleton
-class PhotoImporter @Inject constructor(
-    @param:ApplicationContext private val context: Context,
-    private val files: LocalPhotoFiles,
-) {
+class PhotoImporter @Inject constructor(@param:ApplicationContext private val context: Context, private val files: LocalPhotoFiles) {
     /** @return `null` si l'image est illisible. */
     suspend fun import(uri: Uri): ImportedPhoto? = withContext(Dispatchers.IO) {
         val bitmap = decodePhoto(context, uri, PhotoSize.MAX_SIDE) ?: return@withContext null
         try {
             val bytes = ByteArrayOutputStream().use { out ->
                 @Suppress("DEPRECATION")
-                val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+                val format = if (Build.VERSION.SDK_INT >=
+                    Build.VERSION_CODES.R
+                ) {
+                    Bitmap.CompressFormat.WEBP_LOSSY
+                } else {
+                    Bitmap.CompressFormat.WEBP
+                }
                 check(bitmap.compress(format, PhotoSize.WEBP_QUALITY, out)) { "Compression impossible" }
                 out.toByteArray()
             }

@@ -25,10 +25,7 @@ sealed interface BackupState {
 }
 
 @HiltViewModel
-class BackupViewModel @Inject constructor(
-    private val exporter: BackupExporter,
-    private val importer: BackupImporter,
-) : ViewModel() {
+class BackupViewModel @Inject constructor(private val exporter: BackupExporter, private val importer: BackupImporter) : ViewModel() {
 
     private val mutable = MutableStateFlow<BackupState>(BackupState.Idle)
     val state: StateFlow<BackupState> = mutable.asStateFlow()

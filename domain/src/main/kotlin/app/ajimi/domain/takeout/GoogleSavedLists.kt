@@ -46,7 +46,7 @@ object GoogleSavedLists {
      */
     fun parse(fileName: String, text: String): SavedList? {
         if (text.length > MAX_CHARS) return null
-        val rows = Csv.parse(text.removePrefix("﻿"), MAX_ROWS + 10) ?: return null
+        val rows = Csv.parse(text.removePrefix("\uFEFF"), MAX_ROWS + 10) ?: return null
         val headerIndex = rows.indexOfFirst(::isHeader).takeIf { it >= 0 } ?: return null
         val header = rows[headerIndex].map { it.trim().lowercase() }
         val title = header.indexOfFirst { it == "titre" || it == "title" }
@@ -61,7 +61,10 @@ object GoogleSavedLists {
                 title = row.getOrNull(title).orEmpty(),
                 url = row.getOrNull(url).orEmpty().trim(),
                 note = notes.mapNotNull { row.getOrNull(it)?.trim()?.takeIf(String::isNotEmpty) }.joinToString("\n"),
-            ) ?: run { skipped++; null }
+            ) ?: run {
+                skipped++
+                null
+            }
         }
         return SavedList(listName(fileName), places, skipped)
     }
@@ -70,8 +73,7 @@ object GoogleSavedLists {
      * Ce qui identifie un lieu : `cid:<nombre>` quand le lien Google Maps le contient,
      * sinon `name:<nom normalisé>`.
      */
-    fun placeKey(url: String, name: String): String =
-        cid(url)?.let { "cid:$it" } ?: "name:${TextKey.of(name)}"
+    fun placeKey(url: String, name: String): String = cid(url)?.let { "cid:$it" } ?: "name:${TextKey.of(name)}"
 
     /** Le CID d'un lien Google Maps, en décimal, ou `null`. */
     fun cid(url: String): String? {
@@ -112,7 +114,6 @@ object GoogleSavedLists {
     }
 
     /** « Takeout/Enregistré/À visiter.csv » → « À visiter ». */
-    fun listName(fileName: String): String =
-        RestaurantForm.line(fileName.substringAfterLast('/').removeSuffix(".csv").removeSuffix(".CSV"))
-            .take(LIST_NAME_MAX)
+    fun listName(fileName: String): String = RestaurantForm.line(fileName.substringAfterLast('/').removeSuffix(".csv").removeSuffix(".CSV"))
+        .take(LIST_NAME_MAX)
 }

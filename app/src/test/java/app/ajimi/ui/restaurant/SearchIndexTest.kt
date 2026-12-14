@@ -11,8 +11,14 @@ class SearchIndexTest {
         val index = searchIndex(
             listOf(
                 RestaurantEntity(
-                    "r", name = "nom", cuisine = "cuisine", district = "quartier", address = "adresse",
-                    tags = listOf("terrasse", "brunch"), recommendedBy = "Zoé", note = "libre",
+                    "r",
+                    name = "nom",
+                    cuisine = "cuisine",
+                    district = "quartier",
+                    address = "adresse",
+                    tags = listOf("terrasse", "brunch"),
+                    recommendedBy = "Zoé",
+                    note = "libre",
                 ),
                 RestaurantEntity("empty", name = "rien"),
             ),

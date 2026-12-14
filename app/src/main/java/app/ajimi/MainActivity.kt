@@ -13,17 +13,17 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.ajimi.data.appearance.AppearanceStore
 import app.ajimi.data.OpenInbox
+import app.ajimi.data.ShareInbox
+import app.ajimi.data.appearance.AppearanceStore
 import app.ajimi.data.notify.LongTimeReminders
 import app.ajimi.data.sync.SyncWorker
+import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.ui.AjimiAppRoot
 import app.ajimi.ui.RootState
 import app.ajimi.ui.RootViewModel
 import app.ajimi.ui.onboarding.OnboardingScreen
 import app.ajimi.ui.theme.AjimiTheme
-import app.ajimi.data.ShareInbox
-import app.ajimi.domain.restaurant.SharedLink
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -33,7 +33,9 @@ class MainActivity : ComponentActivity() {
     private val root: RootViewModel by viewModels()
 
     @Inject lateinit var shareInbox: ShareInbox
+
     @Inject lateinit var openInbox: OpenInbox
+
     @Inject lateinit var appearanceStore: AppearanceStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,8 +48,20 @@ class MainActivity : ComponentActivity() {
             // Icônes de la barre d'état lisibles sur le fond choisi, même s'il n'est pas celui du téléphone.
             DisposableEffect(dark) {
                 enableEdgeToEdge(
-                    statusBarStyle = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-                    navigationBarStyle = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                    statusBarStyle = if (dark) {
+                        SystemBarStyle.dark(
+                            Color.TRANSPARENT,
+                        )
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (dark) {
+                        SystemBarStyle.dark(
+                            Color.TRANSPARENT,
+                        )
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    },
                 )
                 onDispose {}
             }

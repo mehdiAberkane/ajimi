@@ -9,23 +9,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.core.net.toUri
-import app.ajimi.ui.components.CameraCapture
-import app.ajimi.ui.components.PhotoThumbnail
-import app.ajimi.ui.components.rememberPhoto
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -45,39 +38,46 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
-import app.ajimi.domain.hours.OpeningHours
-import java.time.DayOfWeek
-import java.time.LocalDateTime
-import java.time.format.TextStyle
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.foundation.layout.width
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
+import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.restaurant.RestaurantShare
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.graphics.toArgb
-import kotlinx.coroutines.launch
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Money
+import app.ajimi.ui.components.CameraCapture
 import app.ajimi.ui.components.CriteriaAverages
 import app.ajimi.ui.components.CriteriaScores
+import app.ajimi.ui.components.PhotoThumbnail
 import app.ajimi.ui.components.ScoreRow
+import app.ajimi.ui.components.rememberPhoto
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDateTime
+import java.time.format.TextStyle
 
 @Composable
 fun RestaurantDetailScreen(
@@ -202,8 +202,11 @@ fun RestaurantDetailScreen(
                 TextButton(onClick = {
                     sharing = false
                     val shareColors = ShareColors(
-                        colors.background.toArgb(), colors.surfaceContainer.toArgb(), colors.onSurface.toArgb(),
-                        colors.onSurfaceVariant.toArgb(), colors.primary.toArgb(),
+                        colors.background.toArgb(),
+                        colors.surfaceContainer.toArgb(),
+                        colors.onSurface.toArgb(),
+                        colors.onSurfaceVariant.toArgb(),
+                        colors.primary.toArgb(),
                     )
                     scope.launch { ShareRestaurant.sendImage(context, share, shareColors) }
                 }) { Text(stringResource(R.string.share_as_image)) }
@@ -379,7 +382,6 @@ private fun VisitCard(
     }
 }
 
-/** « toi 9, Sarah 6 » */
 /** Les horaires jour par jour et « ouvert / fermé maintenant » ; un texte non reconnu est montré tel quel. */
 @Composable
 private fun HoursField(raw: String) {
@@ -432,7 +434,9 @@ private fun DishRow(dish: DishUi, onClick: () -> Unit) {
             if (line.isNotEmpty()) Text(line)
         },
         trailingContent = {
-            dish.average?.let { Text(stringResource(R.string.average_out_of_ten, Ranking.format(it)), color = MaterialTheme.colorScheme.primary) }
+            dish.average?.let {
+                Text(stringResource(R.string.average_out_of_ten, Ranking.format(it)), color = MaterialTheme.colorScheme.primary)
+            }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick),
@@ -491,7 +495,12 @@ private fun PhotoViewer(sha256: String, onDelete: () -> Unit, onDismiss: () -> U
         ) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (image != null) {
-                    Image(image, contentDescription = stringResource(R.string.photo), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    Image(
+                        image,
+                        contentDescription = stringResource(R.string.photo),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 } else {
                     Text(stringResource(R.string.photo_pending), color = Color.White)
                 }

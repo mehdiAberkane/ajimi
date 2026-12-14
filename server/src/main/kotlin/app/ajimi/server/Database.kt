@@ -68,12 +68,11 @@ class Database(file: Path) : AutoCloseable {
 
     /** Retire tous les jetons de ce membre. @return combien. */
     @Synchronized
-    fun revoke(member: Member): Int =
-        connection.prepareStatement("DELETE FROM member WHERE notebook_id = ? AND member_id = ?").use {
-            it.setString(1, member.notebookId)
-            it.setString(2, member.memberId)
-            it.executeUpdate()
-        }
+    fun revoke(member: Member): Int = connection.prepareStatement("DELETE FROM member WHERE notebook_id = ? AND member_id = ?").use {
+        it.setString(1, member.notebookId)
+        it.setString(2, member.memberId)
+        it.executeUpdate()
+    }
 
     @Synchronized
     fun memberFor(token: String): Member? {
@@ -114,21 +113,23 @@ class Database(file: Path) : AutoCloseable {
 
     /** Les entrées du carnet arrivées après [since], au plus [limit], avec leur numéro d'arrivée. */
     @Synchronized
-    fun page(notebookId: String, since: Long, limit: Int): List<Pair<Long, SyncEnvelope>> =
-        connection.prepareStatement(
-            "SELECT seq, id, author_id, hlc, schema_version, body FROM journal WHERE notebook_id = ? AND seq > ? ORDER BY seq LIMIT ?",
-        ).use { st ->
-            st.setString(1, notebookId)
-            st.setLong(2, since)
-            st.setInt(3, limit)
-            st.executeQuery().use { rs ->
-                buildList {
-                    while (rs.next()) {
-                        add(rs.getLong(1) to SyncEnvelope(rs.getString(2), notebookId, rs.getString(3), rs.getString(4), rs.getInt(5), rs.getString(6)))
-                    }
+    fun page(notebookId: String, since: Long, limit: Int): List<Pair<Long, SyncEnvelope>> = connection.prepareStatement(
+        "SELECT seq, id, author_id, hlc, schema_version, body FROM journal WHERE notebook_id = ? AND seq > ? ORDER BY seq LIMIT ?",
+    ).use { st ->
+        st.setString(1, notebookId)
+        st.setLong(2, since)
+        st.setInt(3, limit)
+        st.executeQuery().use { rs ->
+            buildList {
+                while (rs.next()) {
+                    add(
+                        rs.getLong(1) to
+                            SyncEnvelope(rs.getString(2), notebookId, rs.getString(3), rs.getString(4), rs.getInt(5), rs.getString(6)),
+                    )
                 }
             }
         }
+    }
 
     @Synchronized
     override fun close() = connection.close()

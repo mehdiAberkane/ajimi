@@ -8,8 +8,11 @@ class TakeoutImportPlannerTest {
 
     private fun place(name: String, cid: Int?, note: String = "") = SavedPlace(
         name = name,
-        url = if (cid != null) "https://www.google.com/maps/place/x/data=!4m2!3m1!1s0x1:0x${cid.toString(16)}"
-        else "https://www.google.com/maps/search/x",
+        url = if (cid != null) {
+            "https://www.google.com/maps/place/x/data=!4m2!3m1!1s0x1:0x${cid.toString(16)}"
+        } else {
+            "https://www.google.com/maps/search/x"
+        },
         note = note,
         key = if (cid != null) "cid:$cid" else "name:${name.lowercase()}",
     )

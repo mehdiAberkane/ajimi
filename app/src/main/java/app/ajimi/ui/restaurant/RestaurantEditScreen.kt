@@ -6,58 +6,55 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
-import androidx.core.content.ContextCompat
-import app.ajimi.domain.geo.Place
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.domain.geo.Place
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
-import app.ajimi.domain.restaurant.Tags
 import app.ajimi.domain.restaurant.SharedLink
+import app.ajimi.domain.restaurant.Tags
 
 @Composable
-fun RestaurantEditScreen(
-    onSaved: (String) -> Unit,
-    viewModel: RestaurantEditViewModel = hiltViewModel(),
-) {
+fun RestaurantEditScreen(onSaved: (String) -> Unit, viewModel: RestaurantEditViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // La permission de localisation approximative est demandée au premier « Je suis ici », pas avant.
@@ -98,7 +95,9 @@ fun RestaurantEditScreen(
             OutlinedButton(onClick = viewModel::openSearch) { Text(stringResource(R.string.address_search)) }
             OutlinedButton(
                 onClick = {
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
                         viewModel.locate()
                     } else {
                         locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -130,7 +129,10 @@ fun RestaurantEditScreen(
         }
 
         TextInput(
-            draft.tags, { v -> viewModel.edit { it.copy(tags = v) } }, R.string.restaurant_tags, 400,
+            draft.tags,
+            { v -> viewModel.edit { it.copy(tags = v) } },
+            R.string.restaurant_tags,
+            400,
             help = R.string.restaurant_tags_help,
         )
         // Des tags comme les autres, en un appui : utiles le long d'une virée (onglet Carte).
@@ -145,9 +147,15 @@ fun RestaurantEditScreen(
             }
         }
         TextInput(
-            draft.openingHours, { v -> viewModel.edit { it.copy(openingHours = v) } }, R.string.restaurant_hours, OpeningHours.MAX_LENGTH,
-            help = if (draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null) R.string.restaurant_hours_help
-            else R.string.restaurant_hours_unreadable,
+            draft.openingHours,
+            { v -> viewModel.edit { it.copy(openingHours = v) } },
+            R.string.restaurant_hours,
+            OpeningHours.MAX_LENGTH,
+            help = if (draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null) {
+                R.string.restaurant_hours_help
+            } else {
+                R.string.restaurant_hours_unreadable
+            },
         )
         Text(stringResource(R.string.place_status), style = MaterialTheme.typography.labelLarge)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -168,23 +176,37 @@ fun RestaurantEditScreen(
         if (!draft.status.isAvailable) Hint(R.string.place_status_help)
 
         TextInput(
-            draft.phone, { v -> viewModel.edit { it.copy(phone = v) } }, R.string.restaurant_phone, PhoneNumber.MAX_LENGTH,
+            draft.phone,
+            { v -> viewModel.edit { it.copy(phone = v) } },
+            R.string.restaurant_phone,
+            PhoneNumber.MAX_LENGTH,
             error = if (RestaurantError.INVALID_PHONE in state.errors) R.string.restaurant_phone_error else null,
             keyboard = KeyboardType.Phone,
         )
         TextInput(
-            draft.bookingUrl, { v -> viewModel.edit { it.copy(bookingUrl = v.trim()) } }, R.string.restaurant_booking, SharedLink.URL_MAX,
+            draft.bookingUrl,
+            { v -> viewModel.edit { it.copy(bookingUrl = v.trim()) } },
+            R.string.restaurant_booking,
+            SharedLink.URL_MAX,
             error = if (RestaurantError.INVALID_BOOKING in state.errors) R.string.restaurant_link_error else null,
             keyboard = KeyboardType.Uri,
         )
-        TextInput(draft.recommendedBy, { v -> viewModel.edit { it.copy(recommendedBy = v) } }, R.string.restaurant_recommended_by, RestaurantForm.SHORT_MAX)
+        TextInput(draft.recommendedBy, { v ->
+            viewModel.edit { it.copy(recommendedBy = v) }
+        }, R.string.restaurant_recommended_by, RestaurantForm.SHORT_MAX)
         TextInput(
-            draft.note, { v -> viewModel.edit { it.copy(note = v) } }, R.string.restaurant_note, RestaurantForm.NOTE_MAX,
+            draft.note,
+            { v -> viewModel.edit { it.copy(note = v) } },
+            R.string.restaurant_note,
+            RestaurantForm.NOTE_MAX,
             singleLine = false,
         )
 
         TextInput(
-            draft.sourceUrl, { v -> viewModel.edit { it.copy(sourceUrl = v.trim()) } }, R.string.restaurant_link, SharedLink.URL_MAX,
+            draft.sourceUrl,
+            { v -> viewModel.edit { it.copy(sourceUrl = v.trim()) } },
+            R.string.restaurant_link,
+            SharedLink.URL_MAX,
             error = if (RestaurantError.INVALID_LINK in state.errors) R.string.restaurant_link_error else null,
         )
         if (draft.latitude != null && draft.longitude != null && state.location == LocationState.IDLE) {

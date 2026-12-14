@@ -19,17 +19,10 @@ class UpdateCheckerTest {
     private val apkSha = MessageDigest.getInstance("SHA-256").digest(apkBytes).joinToString("") { "%02x".format(it) }
     private val apkUrl = "${UpdateSource.APK_URL_PREFIX}v0.2.0/ajimi-0.2.0.apk"
 
-    private fun manifestJson(
-        version: String = "0.2.0",
-        versionCode: Int = 200,
-        sha256: String = apkSha,
-        url: String = apkUrl,
-    ) = """{"version":"$version","versionCode":$versionCode,"sha256":"$sha256","apkUrl":"$url","notes":"- nouveautés"}"""
+    private fun manifestJson(version: String = "0.2.0", versionCode: Int = 200, sha256: String = apkSha, url: String = apkUrl) =
+        """{"version":"$version","versionCode":$versionCode,"sha256":"$sha256","apkUrl":"$url","notes":"- nouveautés"}"""
 
-    private class FakeHttp(
-        private val manifest: String? = null,
-        private val apk: ByteArray? = null,
-    ) : UpdateHttp {
+    private class FakeHttp(private val manifest: String? = null, private val apk: ByteArray? = null) : UpdateHttp {
         override suspend fun getText(url: String, maxBytes: Long): String = manifest ?: throw IOException("hors ligne")
         override suspend fun download(url: String, destination: File, maxBytes: Long, onProgress: (Float) -> Unit) {
             destination.writeBytes(apk ?: throw IOException("coupure"))

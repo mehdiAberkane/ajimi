@@ -6,8 +6,7 @@ import java.security.MessageDigest
 object Sha256 {
     private val HEX = Regex("^[0-9a-f]{64}$")
 
-    fun of(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    fun of(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     fun isValid(value: String): Boolean = HEX.matches(value)
 

@@ -26,7 +26,11 @@ internal class BackupCsv(
     private val raters = members.filter { it.deletedAt == null }
 
     fun restaurants(): String = CsvWriter.table(
-        listOf("Nom", "Adresse", "Quartier", "Cuisine", "Prix", "Tags", "Recommandé par", "Note", "Horaires", "Lien", "Latitude", "Longitude", "État", "Téléphone", "Réservation"),
+        listOf(
+            "Nom", "Adresse", "Quartier", "Cuisine", "Prix",
+            "Tags", "Recommandé par", "Note", "Horaires", "Lien",
+            "Latitude", "Longitude", "État", "Téléphone", "Réservation",
+        ),
         restaurants.map {
             listOf(
                 it.name, it.address, it.district, it.cuisine, it.priceLevel?.let { level -> "€".repeat(level) }.orEmpty(),
@@ -38,7 +42,8 @@ internal class BackupCsv(
     )
 
     fun visits(): String = CsvWriter.table(
-        listOf("Restaurant", "Date", "Prix payé (€)") + raters.map { "Note ${it.name}" } + raters.map { "Critères ${it.name}" } + "Commentaire",
+        listOf("Restaurant", "Date", "Prix payé (€)") + raters.map { "Note ${it.name}" } + raters.map { "Critères ${it.name}" } +
+            "Commentaire",
         visits.filter { it.restaurantId in restaurantNames }.map {
             listOf(restaurantNames.getValue(it.restaurantId), date(it.dateEpochDay), euros(it.pricePaidCents)) +
                 notes(RatingEntity.TARGET_VISIT, it.id) + criteria(it.id) + it.comment
@@ -54,8 +59,7 @@ internal class BackupCsv(
         },
     )
 
-    private fun notes(type: String, id: String): List<String> =
-        raters.map { scores[type to id]?.get(it.id)?.toString().orEmpty() }
+    private fun notes(type: String, id: String): List<String> = raters.map { scores[type to id]?.get(it.id)?.toString().orEmpty() }
 
     /** « Cuisine 8, Calme 6 », une colonne par membre. */
     private fun criteria(visitId: String): List<String> = raters.map { member ->

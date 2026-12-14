@@ -54,8 +54,7 @@ class ReceiptTest {
         assertNull(total(listOf("TOTAL"), listOf("Café", "2,20")))
     }
 
-    @Test fun `un récapitulatif sur une ligne donne le TTC`() =
-        assertEquals(22_00, total(listOf("HT 20,00", "TVA 2,00", "TTC 22,00")))
+    @Test fun `un récapitulatif sur une ligne donne le TTC`() = assertEquals(22_00, total(listOf("HT 20,00", "TVA 2,00", "TTC 22,00")))
 
     @Test fun `un ticket de carte donne le montant débité`() =
         assertEquals(37_90, total(listOf("CARTE BANCAIRE"), listOf("MONTANT", "37,90 EUR")))
@@ -76,7 +75,17 @@ class ReceiptTest {
 
     @Test fun `ni date, ni téléphone, ni taux, ni montant absurde`() = assertEquals(
         ReceiptReading(null, emptyList()),
-        Receipt.read(ticket(listOf("14.12.26"), listOf("14.12. 2026 20:15"), listOf("14. 12. 26"), listOf("01.42.00.00.00"), listOf("TVA 5,50%"), listOf("0,00"), listOf("12345678,90"))),
+        Receipt.read(
+            ticket(
+                listOf("14.12.26"),
+                listOf("14.12. 2026 20:15"),
+                listOf("14. 12. 26"),
+                listOf("01.42.00.00.00"),
+                listOf("TVA 5,50%"),
+                listOf("0,00"),
+                listOf("12345678,90"),
+            ),
+        ),
     )
 
     @Test fun `une photo sans texte`() = assertEquals(ReceiptReading(null, emptyList()), Receipt.read(emptyList()))

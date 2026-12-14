@@ -7,8 +7,7 @@ import kotlin.test.assertNull
 /** Exemples inventés, au format constaté dans un export Google Takeout « Enregistré ». */
 class GoogleSavedListsTest {
 
-    private fun url(name: String, cidHex: String) =
-        "https://www.google.com/maps/place/$name/data=!4m2!3m1!1s0x47e66e1f06e2b70f:0x$cidHex"
+    private fun url(name: String, cidHex: String) = "https://www.google.com/maps/place/$name/data=!4m2!3m1!1s0x47e66e1f06e2b70f:0x$cidHex"
 
     @Test
     fun `a list with a description, a blank line and an empty row is read`() {
@@ -26,7 +25,7 @@ class GoogleSavedListsTest {
 
     @Test
     fun `English headers, CRLF and a byte order mark are accepted`() {
-        val csv = "﻿Title,Note,URL,Tags,Comment\r\nChez Lu,,${url("Chez+Lu", "1a")},,\r\n"
+        val csv = "\uFEFFTitle,Note,URL,Tags,Comment\r\nChez Lu,,${url("Chez+Lu", "1a")},,\r\n"
         assertEquals(listOf("Chez Lu"), GoogleSavedLists.parse("Want to go.csv", csv)!!.places.map { it.name })
     }
 

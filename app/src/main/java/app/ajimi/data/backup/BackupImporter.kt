@@ -106,7 +106,11 @@ class BackupImporter @Inject constructor(
         var total = 0L
         val buffer = ByteArray(16 * 1024)
         suspend fun flush() {
-            if (tooLong) onLine(null) else if (bytes.size() > 0) onLine(bytes.toString(Charsets.UTF_8.name()))
+            if (tooLong) {
+                onLine(null)
+            } else if (bytes.size() > 0) {
+                onLine(bytes.toString(Charsets.UTF_8.name()))
+            }
             bytes.reset()
             tooLong = false
         }
@@ -120,7 +124,10 @@ class BackupImporter @Inject constructor(
                 when {
                     b == NEWLINE -> flush()
                     tooLong -> Unit
-                    bytes.size() >= MAX_LINE_BYTES -> { tooLong = true; bytes.reset() }
+                    bytes.size() >= MAX_LINE_BYTES -> {
+                        tooLong = true
+                        bytes.reset()
+                    }
                     else -> bytes.write(b.toInt())
                 }
             }

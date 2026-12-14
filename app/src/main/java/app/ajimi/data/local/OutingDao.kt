@@ -6,10 +6,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /** Une sortie et le nom de son resto (vide s'il n'y en a pas, ou s'il a été supprimé). */
-data class OutingRow(
-    @Embedded val outing: OutingEntity,
-    val restaurantName: String?,
-)
+data class OutingRow(@Embedded val outing: OutingEntity, val restaurantName: String?)
 
 @Dao
 interface OutingDao {

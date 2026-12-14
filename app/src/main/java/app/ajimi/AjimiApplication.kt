@@ -9,6 +9,7 @@ import javax.inject.Inject
 @HiltAndroidApp
 class AjimiApplication : Application() {
     @Inject lateinit var outingReminders: OutingReminders
+
     @Inject lateinit var achievementNotifier: AchievementNotifier
 
     override fun onCreate() {

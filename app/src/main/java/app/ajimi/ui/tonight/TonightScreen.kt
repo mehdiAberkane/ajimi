@@ -126,7 +126,9 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
 
         Label(R.string.tonight_budget)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = f.maxPrice == null, onClick = { viewModel.maxPrice(null) }, label = { Text(stringResource(R.string.tonight_any)) })
+            FilterChip(selected = f.maxPrice == null, onClick = {
+                viewModel.maxPrice(null)
+            }, label = { Text(stringResource(R.string.tonight_any)) })
             (1..4).forEach { level ->
                 FilterChip(
                     selected = f.maxPrice == level,

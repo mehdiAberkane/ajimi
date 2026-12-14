@@ -30,7 +30,13 @@ internal object Geo {
     /** L'écart vers l'est, par le plus court (une trace peut passer le méridien 180). */
     private fun eastKm(from: TrackPoint, to: TrackPoint, scale: Double): Double {
         val degrees = to.longitude - from.longitude
-        val short = if (degrees > 180) degrees - 360 else if (degrees < -180) degrees + 360 else degrees
+        val short = if (degrees > 180) {
+            degrees - 360
+        } else if (degrees < -180) {
+            degrees + 360
+        } else {
+            degrees
+        }
         return short * scale * KM_PER_DEGREE
     }
 }
@@ -44,17 +50,16 @@ object RoadTrip {
     const val DEFAULT_RADIUS_KM = 5
 
     /** Chaque resto avec sa distance au tracé, du plus proche au plus éloigné, jusqu'à [maxKm] ; ni fermé ni en travaux. */
-    fun nearby(track: GpxTrack, pins: List<Pin>, maxKm: Double): List<NearbyPin> =
-        pins.filter { it.available }.mapNotNull { pin ->
-            val place = TrackPoint(pin.latitude, pin.longitude)
-            val scale = Geo.scaleAt(place)
-            val distance = track.segments.minOf { segment ->
-                var best = Double.MAX_VALUE
-                for (i in 1 until segment.size) {
-                    best = minOf(best, Geo.distanceToSegmentKm(place, segment[i - 1], segment[i], scale))
-                }
-                best
+    fun nearby(track: GpxTrack, pins: List<Pin>, maxKm: Double): List<NearbyPin> = pins.filter { it.available }.mapNotNull { pin ->
+        val place = TrackPoint(pin.latitude, pin.longitude)
+        val scale = Geo.scaleAt(place)
+        val distance = track.segments.minOf { segment ->
+            var best = Double.MAX_VALUE
+            for (i in 1 until segment.size) {
+                best = minOf(best, Geo.distanceToSegmentKm(place, segment[i - 1], segment[i], scale))
             }
-            if (distance <= maxKm) NearbyPin(pin, distance) else null
-        }.sortedWith(compareBy({ it.distanceKm }, { it.pin.name }))
+            best
+        }
+        if (distance <= maxKm) NearbyPin(pin, distance) else null
+    }.sortedWith(compareBy({ it.distanceKm }, { it.pin.name }))
 }

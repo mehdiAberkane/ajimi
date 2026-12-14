@@ -77,8 +77,7 @@ class HlcClock(
     }
 
     /** Le compteur plein, on passe à la milliseconde suivante plutôt que de lever (AJI-40). */
-    private fun next(wall: Long, counter: Int): Hlc =
-        if (counter > Hlc.MAX_COUNTER) Hlc(wall + 1, 0, node) else Hlc(wall, counter, node)
+    private fun next(wall: Long, counter: Int): Hlc = if (counter > Hlc.MAX_COUNTER) Hlc(wall + 1, 0, node) else Hlc(wall, counter, node)
 
     @Synchronized
     fun last(): Hlc = last

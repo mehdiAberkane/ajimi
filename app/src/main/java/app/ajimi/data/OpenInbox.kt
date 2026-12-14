@@ -13,6 +13,7 @@ sealed interface OpenTarget {
     data object Achievements : OpenTarget
     data class Restaurant(val id: String) : OpenTarget
     data class Outing(val id: String) : OpenTarget
+
     /** Le resto d'une sortie, ou la sortie elle-même s'il n'est pas choisi. */
     data class OutingPlace(val id: String) : OpenTarget
 }

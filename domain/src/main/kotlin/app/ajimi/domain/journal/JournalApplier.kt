@@ -103,29 +103,27 @@ class JournalApplier(
         return true
     }
 
-    private fun isWellFormed(entry: JournalEntry): Boolean =
-        entry.notebookId == notebookId &&
-            UuidV7.isValid(entry.id) &&
-            entry.entityId.isNotBlank() && entry.entityId.length <= MAX_ID_LENGTH &&
-            entry.schemaVersion >= 1 &&
-            Hlc.parse(entry.hlc)?.node == entry.authorId &&
-            entry.fields.isNotEmpty() &&
-            hasSaneFields(entry.fields) &&
-            knownType(entry.entityType).let { it == null || FieldBounds.accepts(it, entry.fields) } &&
-            respectsOwnership(entry)
+    private fun isWellFormed(entry: JournalEntry): Boolean = entry.notebookId == notebookId &&
+        UuidV7.isValid(entry.id) &&
+        entry.entityId.isNotBlank() && entry.entityId.length <= MAX_ID_LENGTH &&
+        entry.schemaVersion >= 1 &&
+        Hlc.parse(entry.hlc)?.node == entry.authorId &&
+        entry.fields.isNotEmpty() &&
+        hasSaneFields(entry.fields) &&
+        knownType(entry.entityType).let { it == null || FieldBounds.accepts(it, entry.fields) } &&
+        respectsOwnership(entry)
 
     /**
      * Le dossier de synchro peut être modifié de l'extérieur : on ne garde que des champs de la forme
      * attendue (valeurs simples ou listes de valeurs simples), bornés en nombre et en taille.
      */
-    private fun hasSaneFields(fields: JsonObject): Boolean =
-        fields.size <= MAX_FIELDS && fields.all { (name, value) ->
-            name.length <= MAX_FIELD_NAME && fieldName.matches(name) && when (value) {
-                is JsonPrimitive -> isSane(value)
-                is JsonArray -> value.size <= MAX_LIST_SIZE && value.all { it is JsonPrimitive && isSane(it) }
-                else -> false
-            }
+    private fun hasSaneFields(fields: JsonObject): Boolean = fields.size <= MAX_FIELDS && fields.all { (name, value) ->
+        name.length <= MAX_FIELD_NAME && fieldName.matches(name) && when (value) {
+            is JsonPrimitive -> isSane(value)
+            is JsonArray -> value.size <= MAX_LIST_SIZE && value.all { it is JsonPrimitive && isSane(it) }
+            else -> false
         }
+    }
 
     private fun isSane(value: JsonPrimitive) = value.content.length <= MAX_TEXT_LENGTH
 

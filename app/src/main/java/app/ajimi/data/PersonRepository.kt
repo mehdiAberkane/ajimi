@@ -36,10 +36,7 @@ internal fun linkChanges(
 }
 
 @Singleton
-class PersonRepository @Inject constructor(
-    private val dao: PersonDao,
-    private val session: NotebookSession,
-) {
+class PersonRepository @Inject constructor(private val dao: PersonDao, private val session: NotebookSession) {
     fun observeAll(): Flow<List<PersonSummary>> = dao.observeActive()
     fun observe(id: String): Flow<PersonEntity?> = dao.observe(id)
     fun observeForRestaurant(restaurantId: String): Flow<List<VisitPersonName>> = dao.observeForRestaurant(restaurantId)

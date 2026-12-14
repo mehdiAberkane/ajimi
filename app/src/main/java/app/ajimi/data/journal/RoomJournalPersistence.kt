@@ -6,8 +6,8 @@ import app.ajimi.data.local.DishEntity
 import app.ajimi.data.local.FieldClockEntity
 import app.ajimi.data.local.JournalEntryEntity
 import app.ajimi.data.local.MemberEntity
-import app.ajimi.data.local.PersonEntity
 import app.ajimi.data.local.OutingEntity
+import app.ajimi.data.local.PersonEntity
 import app.ajimi.data.local.PhotoEntity
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
@@ -31,11 +31,7 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
     private val journal = db.journalDao()
     private val entities = db.entityDao()
 
-    private class Adapter<T>(
-        val serializer: KSerializer<T>,
-        val load: suspend (String) -> T?,
-        val save: suspend (T) -> Unit,
-    )
+    private class Adapter<T>(val serializer: KSerializer<T>, val load: suspend (String) -> T?, val save: suspend (T) -> Unit)
 
     private val adapters: Map<EntityType, Adapter<*>> = mapOf(
         EntityType.MEMBER to Adapter(MemberEntity.serializer(), entities::member, entities::upsert),
@@ -58,8 +54,7 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
     override suspend fun loadClocks(type: EntityType, id: String): Map<String, String> =
         journal.clocks(type.wire, id).associate { it.field to it.hlc }
 
-    override suspend fun saveState(type: EntityType, id: String, state: JsonObject): Boolean =
-        adapter(type).saveJson(state)
+    override suspend fun saveState(type: EntityType, id: String, state: JsonObject): Boolean = adapter(type).saveJson(state)
 
     override suspend fun saveClocks(type: EntityType, id: String, clocks: Map<String, String>) {
         journal.upsertClocks(clocks.map { (field, hlc) -> FieldClockEntity(type.wire, id, field, hlc) })
