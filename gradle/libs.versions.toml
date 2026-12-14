@@ -23,6 +23,8 @@ mlkitText = "16.0.1"
 ktor = "3.6.2"
 # Contrôle du formatage du Kotlin (AJI-63) : outil de build, pas livré dans l'application.
 ktlint = "1.8.0"
+# Couverture des tests (AJI-63) : outil de build aussi.
+jacoco = "0.8.15"
 sqliteJdbc = "3.55.0.0"
 slf4j = "2.0.20"
 

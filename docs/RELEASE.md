@@ -36,6 +36,7 @@ puis publie la release avec :
 
 - `ajimi-X.Y.Z.apk` ;
 - `ajimi-X.Y.Z.apk.sha256` ;
+- `ajimi-X.Y.Z.cdx.json` : l'inventaire (SBOM CycloneDX) des bibliothèques livrées dans l'APK ;
 - `latest.json` (version, `versionCode`, SHA-256, adresse de l'APK, notes) que lit le bouton
   « Vérifier les mises à jour » de l'app.
 

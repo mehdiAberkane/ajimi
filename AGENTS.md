@@ -44,6 +44,7 @@ Tickets sur le tableau Todoom **« Ajimi »** (clé `AJI`), via la commande `tod
 ```bash
 ./gradlew ktlintFormat   # met en forme ; la CI refuse un code mal formaté (ktlintCheck)
 ./gradlew test lint assembleDebug assembleRelease
+python3 tools/coverage.py        # après ./gradlew coverage : la CI refuse un module sous son seuil
 ```
 
 ktlint supprime les caractères invisibles écrits tels quels dans une chaîne (U+FEFF…) : les écrire `\uFEFF`.

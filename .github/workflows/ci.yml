@@ -43,7 +43,11 @@ jobs:
         run: ./gradlew ktlintCheck --console=plain
 
       - name: Tests, lint et build
-        run: ./gradlew test lint assembleDebug assembleRelease --console=plain
+        run: ./gradlew test lint coverage assembleDebug assembleRelease --console=plain
+
+      # Tableau sur la page du job ; échoue si un module passe sous son seuil (AJI-63, voir le script).
+      - name: Couverture des tests
+        run: python3 tools/coverage.py
 
       - name: Rapports en cas d'échec
         if: failure()
@@ -103,16 +107,22 @@ jobs:
           :app:dependencies --configuration releaseRuntimeClasspath
           :server:dependencies --configuration runtimeClasspath
 
-      # Binaire officiel, version publiée depuis plus de deux semaines, vérifié par son empreinte.
-      - name: Installer OSV-Scanner 2.7.0
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -sSfL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.0/osv-scanner_linux_amd64
-          echo "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b  osv-scanner" | sha256sum -c -
-          chmod +x osv-scanner
+      - name: Installer OSV-Scanner
+        run: tools/install-osv-scanner.sh "$RUNNER_TEMP"
 
       - name: Chercher les vulnérabilités connues
         run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile=app/gradle.lockfile --lockfile=server/gradle.lockfile'
+
+      # Le même script écrit le SBOM joint aux releases : essayé ici à chaque PR, pas le jour d'une release.
+      - name: Inventaire des bibliothèques livrées (SBOM)
+        run: tools/sbom.sh "$RUNNER_TEMP/osv-scanner" 0.0.0 "$RUNNER_TEMP/ajimi.cdx.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/ajimi.cdx.json
+          if-no-files-found: error
+          retention-days: 7
 
   workflows:
     name: Sécurité des workflows
