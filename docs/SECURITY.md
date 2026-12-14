@@ -117,6 +117,17 @@ et synchronisée ne contient aucune métadonnée EXIF, dont la position GPS. L'o
 touché. Le fichier est nommé par son SHA-256, vérifié à l'écriture, à l'envoi et à la réception.
 Une photo reçue de dimensions aberrantes (plus de 6 400 px de côté) n'est pas décodée.
 
+Une photo retirée, ou dont la visite ou le resto est supprimé, quitte le carnet tout de suite. Son fichier est
+effacé 30 jours plus tard (AJI-45) :
+- **du téléphone**, 30 jours après que ce téléphone a vu que plus rien ne l'utilise, selon sa propre horloge :
+  une date venue d'un autre téléphone ne peut pas avancer l'effacement. Ça marche aussi sans dossier de synchro ;
+- **du dossier de synchro**, par le premier téléphone dont le délai est passé, et seulement si le journal dit la photo
+  supprimée : une photo inconnue du carnet n'y est jamais effacée ;
+- **du serveur**, par la même passe (`DELETE /v1/photos/<sha256>`), quand l'appli saura s'y connecter.
+
+Restent hors de portée : les sauvegardes déjà exportées, l'original dans la galerie, la corbeille ou les anciennes
+versions gardées par l'outil de synchro (Syncthing, Nextcloud), et un téléphone qui ne synchronise plus.
+
 ## Ce qu'on lit dans le dossier de synchro
 
 Le dossier peut être modifié de l'extérieur (outil de synchro, autre appareil, logiciel malveillant

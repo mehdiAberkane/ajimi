@@ -10,17 +10,27 @@ import java.io.File
 class LocalPhotoFiles(private val dir: File) {
 
     companion object {
+        private const val EXTENSION = ".webp"
+
         fun of(context: android.content.Context) = LocalPhotoFiles(File(context.filesDir, "photos"))
     }
 
     fun file(sha256: String): File {
         require(Sha256.isValid(sha256)) { "Empreinte invalide" }
-        return File(dir, "$sha256.webp")
+        return File(dir, sha256 + EXTENSION)
     }
 
     fun exists(sha256: String): Boolean = Sha256.isValid(sha256) && file(sha256).isFile
 
     fun read(sha256: String): ByteArray? = file(sha256).takeIf { it.isFile }?.readBytes()
+
+    /** Les empreintes de toutes les photos présentes. */
+    fun all(): List<String> = dir.list().orEmpty().filter {
+        it.endsWith(EXTENSION)
+    }.map { it.removeSuffix(EXTENSION) }.filter(Sha256::isValid)
+
+    /** @return vrai si le fichier était là et ne l'est plus. */
+    fun delete(sha256: String): Boolean = file(sha256).delete()
 
     /** Écrit les octets s'ils correspondent bien à l'empreinte (fichier temporaire puis renommage). */
     fun write(sha256: String, bytes: ByteArray) {

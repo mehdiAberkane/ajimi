@@ -199,7 +199,7 @@
     <string name="restaurant_note">Note libre</string>
     <string name="restaurant_too_long">Un des champs est trop long.</string>
     <string name="restaurant_delete_title">Supprimer ce resto ?</string>
-    <string name="restaurant_delete_body">Il disparaîtra du carnet, sur tous les téléphones.</string>
+    <string name="restaurant_delete_body">Il disparaîtra du carnet, sur tous les téléphones. Les fichiers de ses photos seront effacés environ 30 jours plus tard.</string>
     <string name="edit">Modifier</string>
     <string name="delete">Supprimer</string>
     <string name="average_out_of_ten">%1$s/10</string>
@@ -240,7 +240,7 @@
     <string name="visit_comment">Commentaire</string>
     <string name="visit_score_later">Chaque membre donne sa note depuis son téléphone.</string>
     <string name="visit_delete_title">Supprimer cette visite ?</string>
-    <string name="visit_delete_body">Elle disparaîtra du carnet, avec ses notes, sur tous les téléphones.</string>
+    <string name="visit_delete_body">Elle disparaîtra du carnet, avec ses notes, sur tous les téléphones. Les fichiers de ses photos seront effacés environ 30 jours plus tard.</string>
     <string name="your_score">Ta note</string>
     <string name="criteria_show">Détailler par critère</string>
     <string name="criteria_hide">Masquer les critères</string>
@@ -448,6 +448,8 @@
     <string name="photo_camera">Prendre une photo</string>
     <string name="photo_unreadable">Cette image n\'a pas pu être lue.</string>
     <string name="photo_remove">Retirer la photo</string>
+    <string name="photo_remove_title">Retirer cette photo ?</string>
+    <string name="photo_remove_body">Elle disparaîtra du carnet, sur tous les téléphones. Son fichier sera effacé environ 30 jours plus tard de chaque téléphone et du dossier de synchro.\n\nLes sauvegardes déjà exportées et la photo d\'origine dans ta galerie ne changent pas.</string>
     <string name="place_status">État du lieu</string>
     <string name="place_status_open">Ouvert</string>
     <string name="place_status_works">En travaux</string>

@@ -47,4 +47,10 @@ interface SyncBackend {
 
     /** La photo, ou `null` si elle n'est pas (encore) arrivée. */
     suspend fun getPhoto(sha256: String): ByteArray?
+
+    /** Les empreintes des photos que le transport contient. */
+    suspend fun photos(): Set<String>
+
+    /** Efface la photo ; sans effet si elle n'y est pas. À l'appelant de savoir que plus rien ne s'en sert. */
+    suspend fun deletePhoto(sha256: String)
 }

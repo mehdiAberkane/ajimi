@@ -8,6 +8,7 @@ import app.ajimi.sync.server.ServerApi
 import app.ajimi.sync.server.WireEnvelope
 import io.ktor.client.HttpClient
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -162,6 +163,33 @@ class ServerTest {
         assertContentEquals(bytes, client.get("${ServerApi.PHOTOS}/$sha") { bearerAuth(token) }.bodyAsBytes())
         assertEquals(HttpStatusCode.NotFound, client.get("${ServerApi.PHOTOS}/$sha") { bearerAuth(strangerToken) }.status)
         assertEquals(HttpStatusCode.NotFound, client.get("${ServerApi.PHOTOS}/..%2F..%2Ftest.db") { bearerAuth(token) }.status)
+    }
+
+    @Test
+    fun `any member erases a photo of their notebook, and only theirs`() = server {
+        val token = db.createToken(julie)
+        val other = db.createToken(nico)
+        val strangerToken = db.createToken(stranger)
+        val bytes = "une photo".encodeToByteArray()
+        val sha = Sha256.of(bytes)
+        listOf(token, strangerToken).forEach { owner ->
+            client.put("${ServerApi.PHOTOS}/$sha") {
+                bearerAuth(owner)
+                setBody(bytes)
+            }
+        }
+        suspend fun list(by: String) = client.get(ServerApi.PHOTOS) { bearerAuth(by) }.bodyAsText()
+        assertEquals("[\"$sha\"]", list(other))
+
+        assertEquals(HttpStatusCode.Unauthorized, client.delete("${ServerApi.PHOTOS}/$sha").status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get(ServerApi.PHOTOS).status)
+        assertEquals(HttpStatusCode.BadRequest, client.delete("${ServerApi.PHOTOS}/..%2F..%2Ftest.db") { bearerAuth(token) }.status)
+        // Deux fois : sans effet la seconde.
+        repeat(2) { assertEquals(HttpStatusCode.NoContent, client.delete("${ServerApi.PHOTOS}/$sha") { bearerAuth(other) }.status) }
+        assertEquals("[]", list(token))
+        assertEquals(HttpStatusCode.NotFound, client.get("${ServerApi.PHOTOS}/$sha") { bearerAuth(token) }.status)
+        assertEquals("[\"$sha\"]", list(strangerToken), "le même fichier dans un autre carnet reste")
+        assertTrue(Files.exists(dir.resolve("test.db")))
     }
 
     @Test

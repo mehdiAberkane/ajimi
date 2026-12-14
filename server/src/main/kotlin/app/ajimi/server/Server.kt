@@ -15,12 +15,14 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** Une requête refusée, avec un message sans donnée du carnet. */
@@ -84,6 +86,18 @@ fun Application.ajimiServer(db: Database, photos: PhotoStore) {
                 ?: throw ApiError(HttpStatusCode.NotFound, "Photo absente")
             call.response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
             call.respondBytes(bytes, ContentType("image", "webp"))
+        }
+
+        delete("${ServerApi.PHOTOS}/{sha256}") {
+            val member = call.member(db)
+            photos.delete(member.notebookId, call.parameters["sha256"].orEmpty())
+            call.respond(HttpStatusCode.NoContent)
+        }
+
+        get(ServerApi.PHOTOS) {
+            val member = call.member(db)
+            val body = JSON.encodeToString(ListSerializer(String.serializer()), photos.list(member.notebookId))
+            call.respondText(body, ContentType.Application.Json)
         }
     }
 }

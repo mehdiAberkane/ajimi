@@ -28,4 +28,8 @@ class InMemorySyncBackend : SyncBackend {
     }
 
     override suspend fun getPhoto(sha256: String): ByteArray? = mutex.withLock { photos[sha256]?.copyOf() }
+
+    override suspend fun photos(): Set<String> = mutex.withLock { photos.keys.toSet() }
+
+    override suspend fun deletePhoto(sha256: String): Unit = mutex.withLock { photos.remove(sha256) }
 }

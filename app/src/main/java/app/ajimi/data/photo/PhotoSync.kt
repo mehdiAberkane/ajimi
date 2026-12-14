@@ -3,38 +3,46 @@ package app.ajimi.data.photo
 import app.ajimi.sync.Sha256
 import app.ajimi.sync.SyncBackend
 
-/** Ce que la synchro des photos sait du carnet local. */
+/** Ce que le carnet local sait des photos. */
 interface PhotoIndex {
-    /** Les empreintes des photos actives du carnet. */
+    /** Les empreintes des photos du carnet : ni retirées, ni d'une visite ou d'un resto supprimé. */
     suspend fun referenced(): List<String>
-    suspend fun uploaded(): Set<String>
-    suspend fun markUploaded(sha256: String)
+
+    /** Les empreintes connues du carnet dont plus aucune photo ne se sert. */
+    suspend fun removed(): List<String>
+
+    /** Les fichiers en attente d'effacement, et depuis quand (horloge de ce téléphone). */
+    suspend fun waiting(): Map<String, Long>
+    suspend fun saveWaiting(waiting: Map<String, Long>)
 }
 
-data class PhotoSyncReport(val uploaded: Int, val downloaded: Int, val missing: Int)
+data class PhotoSyncReport(val uploaded: Int, val downloaded: Int, val missing: Int, val removed: Int = 0)
 
 /**
- * Après le journal, les photos : on envoie celles d'ici que le transport n'a pas encore,
- * on récupère celles des autres membres qui manquent ici. Une photo d'un autre membre peut arriver
- * après sa fiche : elle reste « manquante » jusqu'à une prochaine synchro.
+ * Après le journal, les photos : on envoie celles d'ici que le transport n'a pas, on récupère celles des autres membres
+ * qui manquent ici, et on efface du transport celles qui ne servent plus depuis assez longtemps ([PhotoCleanup]).
+ * Une photo d'un autre membre peut arriver après sa fiche : elle reste « manquante » jusqu'à une prochaine synchro.
+ *
+ * On part de ce que le transport contient vraiment : un nouveau dossier reçoit toutes les photos, et une photo effacée
+ * alors qu'elle sert encore est remise par le premier téléphone qui l'a gardée.
  */
 class PhotoSync(
     private val backend: SyncBackend,
     private val files: LocalPhotoFiles,
     private val index: PhotoIndex,
+    private val cleanup: PhotoCleanup,
     private val maxPerRun: Int = 50,
 ) {
-    suspend fun run(): PhotoSyncReport {
+    suspend fun run(now: Long): PhotoSyncReport {
         val referenced = index.referenced().filter(Sha256::isValid).distinct()
-        val uploaded = index.uploaded()
+        val remote = backend.photos()
 
         var sent = 0
         for (sha in referenced) {
             if (sent >= maxPerRun) break
-            if (sha in uploaded) continue
+            if (sha in remote) continue
             val bytes = files.read(sha) ?: continue
             backend.putPhoto(sha, bytes)
-            index.markUploaded(sha)
             sent++
         }
 
@@ -42,20 +50,17 @@ class PhotoSync(
         var missing = 0
         for (sha in referenced) {
             if (files.exists(sha)) continue
-            if (received >= maxPerRun) {
-                missing++
-                continue
-            }
-            val bytes = backend.getPhoto(sha)
+            val bytes = if (sha in remote && received < maxPerRun) backend.getPhoto(sha) else null
             if (bytes != null && Sha256.of(bytes) == sha) {
                 files.write(sha, bytes)
-                // Reçue du transport : inutile de la renvoyer.
-                index.markUploaded(sha)
                 received++
             } else {
                 missing++
             }
         }
-        return PhotoSyncReport(sent, received, missing)
+
+        val removable = cleanup.removableFromTransport(now).filter { it in remote }
+        removable.forEach { backend.deletePhoto(it) }
+        return PhotoSyncReport(sent, received, missing, removable.size)
     }
 }

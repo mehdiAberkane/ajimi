@@ -12,6 +12,9 @@ import kotlinx.serialization.Serializable
  * - `POST` [JOURNAL] : une liste de [WireEnvelope] ; idempotent (même id, ignorée).
  * - `GET` [JOURNAL]`?since=<curseur>&limit=<n>` : une [PullPage].
  * - `PUT` / `GET` [PHOTOS]`/<sha256>` : les octets de la photo.
+ * - `DELETE` [PHOTOS]`/<sha256>` : efface la photo ; idempotent. Le serveur ne lit pas le journal : c'est
+ *   à l'appli de savoir que plus rien ne s'en sert.
+ * - `GET` [PHOTOS] : la liste JSON des empreintes présentes.
  */
 object ServerApi {
     const val HEALTH = "/health"

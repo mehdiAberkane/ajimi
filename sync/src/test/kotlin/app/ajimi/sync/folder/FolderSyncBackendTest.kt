@@ -98,6 +98,24 @@ class FolderSyncBackendTest {
     }
 
     @Test
+    fun `a photo is listed then erased, and nothing else is`() = runTest {
+        assertEquals(emptySet(), phoneA.photos())
+        val bytes = "webp".encodeToByteArray()
+        val other = "autre".encodeToByteArray()
+        phoneA.putPhoto(Sha256.of(bytes), bytes)
+        phoneA.putPhoto(Sha256.of(other), other)
+        File(dir, "ajimi/$notebook/photos/notes.txt").writeText("posé là par quelqu'un")
+        assertEquals(setOf(Sha256.of(bytes), Sha256.of(other)), phoneB.photos())
+
+        phoneB.deletePhoto(Sha256.of(bytes))
+        phoneB.deletePhoto(Sha256.of(bytes))
+        assertEquals(setOf(Sha256.of(other)), phoneA.photos())
+        assertNull(phoneA.getPhoto(Sha256.of(bytes)))
+        assertTrue(File(dir, "ajimi/$notebook/photos/notes.txt").isFile)
+        assertFailsWith<IllegalArgumentException> { phoneA.deletePhoto("../journal") }
+    }
+
+    @Test
     fun `pushing the same batch twice overwrites the same file`() = runTest {
         val batch = listOf(envelope("a1", "member-a", 1))
         phoneA.push(batch)

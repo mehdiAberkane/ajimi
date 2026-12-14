@@ -2,6 +2,7 @@ package app.ajimi.data.sync
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import app.ajimi.sync.folder.FileStore
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,15 @@ class SafFileStore(private val context: Context, treeUri: Uri) : FileStore {
     override suspend fun list(dir: List<String>): List<String> = withContext(Dispatchers.IO) {
         if (dir.isNotEmpty()) FileStore.requireSafe(dir)
         val folder = if (dir.isEmpty()) root else find(dir)
-        folder?.takeIf { it.isDirectory }?.listFiles()?.mapNotNull { it.name }.orEmpty()
+        folder?.takeIf { it.isDirectory }?.let(::names).orEmpty()
+    }
+
+    /** Les noms en une seule requête : [DocumentFile.getName] en ferait une par fichier. */
+    private fun names(folder: DocumentFile): List<String> {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder.uri, DocumentsContract.getDocumentId(folder.uri))
+        val cursor = context.contentResolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+            ?: throw IOException("Dossier illisible")
+        return cursor.use { buildList { while (it.moveToNext()) it.getString(0)?.let(::add) } }
     }
 
     override suspend fun read(path: List<String>, maxBytes: Long): ByteArray? = withContext(Dispatchers.IO) {
@@ -64,6 +73,12 @@ class SafFileStore(private val context: Context, treeUri: Uri) : FileStore {
     override suspend fun exists(path: List<String>): Boolean = withContext(Dispatchers.IO) {
         FileStore.requireSafe(path)
         find(path) != null
+    }
+
+    override suspend fun delete(path: List<String>) = withContext(Dispatchers.IO) {
+        FileStore.requireSafe(path)
+        val file = find(path)?.takeIf { it.isFile } ?: return@withContext
+        if (!file.delete()) throw IOException("Suppression impossible")
     }
 
     private companion object {

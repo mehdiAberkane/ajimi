@@ -60,6 +60,9 @@ class InMemorySyncBackendTest {
 
         assertContentEquals(bytes, shared.getPhoto(hash))
         assertNull(shared.getPhoto(Sha256.of("autre".encodeToByteArray())))
+        assertEquals(setOf(hash), shared.photos())
+        shared.deletePhoto(hash)
+        assertEquals(emptySet(), shared.photos())
     }
 
     @Test

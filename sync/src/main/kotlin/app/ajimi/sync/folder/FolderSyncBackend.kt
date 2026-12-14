@@ -90,6 +90,17 @@ class FolderSyncBackend(private val store: FileStore, private val notebookId: St
         return bytes.takeIf { Sha256.of(it) == sha256 }
     }
 
+    override suspend fun photos(): Set<String> = store.list(photosDir)
+        .filter { it.endsWith(PHOTO_EXTENSION) }
+        .map { it.removeSuffix(PHOTO_EXTENSION) }
+        .filter(Sha256::isValid)
+        .toSet()
+
+    override suspend fun deletePhoto(sha256: String) {
+        require(Sha256.isValid(sha256)) { "Empreinte SHA-256 mal formée" }
+        store.delete(photosDir + (sha256 + PHOTO_EXTENSION))
+    }
+
     @Serializable
     private data class WireEnvelope(
         val id: String,
