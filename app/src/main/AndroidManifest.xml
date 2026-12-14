@@ -78,5 +78,24 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/camera_paths" />
         </provider>
+
+        <!--
+          Lecture du ticket de caisse (AJI-23) : ML Kit envoie d'habitude des mesures d'usage à Google par
+          « datatransport ». Sans ces composants il n'a plus de destination et jette chaque mesure.
+          Le build le vérifie (verifyNoTelemetry). ML Kit est démarré au premier ticket lu, pas à l'ouverture.
+        -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+        <service
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService"
+            tools:node="remove" />
+        <receiver
+            android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
+            tools:node="remove" />
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
     </application>
 </manifest>

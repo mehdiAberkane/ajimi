@@ -1,12 +1,16 @@
 package app.ajimi.ui.restaurant
 
+import android.net.Uri
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.VisitRepository
+import app.ajimi.data.receipt.ReceiptReader
 import app.ajimi.domain.person.PersonName
+import app.ajimi.domain.receipt.ReceiptReading
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Money
 import app.ajimi.domain.visit.VisitDraft
@@ -16,12 +20,15 @@ import app.ajimi.ui.navigation.VisitEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
 data class VisitEditState(
@@ -33,8 +40,29 @@ data class VisitEditState(
     /** « Avec qui » : des noms ; les personnes nouvelles sont créées à l'enregistrement. */
     val people: List<String> = emptyList(),
     val peopleQuery: String = "",
+    val receipt: ReceiptState = ReceiptState.None,
     val errors: Set<VisitError> = emptySet(),
     val busy: Boolean = false,
+)
+
+/** Le ticket de caisse photographié pour préremplir le prix. */
+sealed interface ReceiptState {
+    data object None : ReceiptState
+    data object Reading : ReceiptState
+    data object Unreadable : ReceiptState
+    data class Read(val reading: ReceiptReading) : ReceiptState
+}
+
+/** Ce qui est déjà saisi, gardé si Android ferme l'app pendant qu'on est dans l'appareil photo. */
+@Serializable
+private data class SavedVisit(
+    val day: Long,
+    val price: String,
+    val comment: String,
+    val score: Int?,
+    val criteria: Map<Criterion, Int>,
+    val people: List<String>,
+    val peopleQuery: String,
 )
 
 @HiltViewModel
@@ -42,6 +70,7 @@ class VisitEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: VisitRepository,
     private val persons: PersonRepository,
+    private val receipts: ReceiptReader,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<VisitEditRoute>()
     val isNew = route.visitId == null
@@ -55,6 +84,37 @@ class VisitEditViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
+        val saved = savedStateHandle.get<Bundle>(SAVED)?.getString(SAVED)?.let { Json.decodeFromString<SavedVisit>(it) }
+        savedStateHandle.setSavedStateProvider(SAVED) {
+            Bundle().apply { mutable.value.takeIf { it.loaded }?.let { putString(SAVED, saved(it)) } }
+        }
+        if (saved != null) {
+            mutable.value = VisitEditState(
+                loaded = true,
+                draft = VisitDraft(saved.day, saved.price, saved.comment),
+                score = saved.score,
+                criteria = saved.criteria,
+                people = saved.people,
+                peopleQuery = saved.peopleQuery,
+            )
+        } else {
+            load()
+        }
+    }
+
+    private fun saved(state: VisitEditState): String = Json.encodeToString(
+        SavedVisit(
+            day = state.draft.dateEpochDay,
+            price = state.draft.price,
+            comment = state.draft.comment,
+            score = state.score,
+            criteria = state.criteria,
+            people = state.people,
+            peopleQuery = state.peopleQuery,
+        ),
+    )
+
+    private fun load() {
         route.visitId?.let { id ->
             viewModelScope.launch {
                 val visit = repository.get(id)
@@ -66,6 +126,25 @@ class VisitEditViewModel @Inject constructor(
     }
 
     fun edit(change: (VisitDraft) -> VisitDraft) = mutable.update { it.copy(draft = change(it.draft), errors = emptySet()) }
+
+    /** Lit le ticket et préremplit le prix ; [onDone] est appelé quand la photo ne sert plus. */
+    fun readReceipt(photo: Uri, onDone: () -> Unit) {
+        if (mutable.value.receipt == ReceiptState.Reading) return
+        mutable.update { it.copy(receipt = ReceiptState.Reading) }
+        viewModelScope.launch {
+            val reading = try {
+                receipts.read(photo)
+            } finally {
+                onDone()
+            }
+            // Après un retour de l'appareil photo, la visite modifiée peut être encore en chargement.
+            state.first { it.loaded }
+            mutable.update { it.copy(receipt = reading?.let(ReceiptState::Read) ?: ReceiptState.Unreadable) }
+            reading?.totalCents?.let(::price)
+        }
+    }
+
+    fun price(cents: Long) = edit { it.copy(price = Money.input(cents)) }
 
     fun score(score: Int?) = mutable.update { it.copy(score = score) }
 
@@ -103,5 +182,9 @@ class VisitEditViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val SAVED = "visit"
     }
 }

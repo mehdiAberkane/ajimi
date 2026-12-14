@@ -67,6 +67,36 @@ android {
     }
 }
 
+// Ajimi n'envoie aucune mesure d'usage : le build échoue si une bibliothèque (ML Kit…) en ramène le moyen
+// dans le manifeste final, par exemple après une montée de version.
+abstract class VerifyNoTelemetry : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val found = manifest.get().asFile.readLines()
+            .filter { line -> listOf("datatransport", "MlKitInitProvider", "firebase.analytics", "measurement").any { it in line } }
+        check(found.isEmpty()) { "Composants de télémétrie dans le manifeste :\n" + found.joinToString("\n") { it.trim() } }
+        report.get().asFile.writeText("ok")
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val verify = tasks.register<VerifyNoTelemetry>("verifyNoTelemetry$name") {
+            manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+            report.set(layout.buildDirectory.file("reports/no-telemetry/${variant.name}.txt"))
+        }
+        tasks.matching { it.name == "assemble$name" }.configureEach { dependsOn(verify) }
+    }
+}
+
 room {
     // Schémas versionnés dans le dépôt : chaque migration se teste contre eux.
     schemaDirectory("$projectDir/schemas")
@@ -84,6 +114,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.zxing.core)
     implementation(libs.maplibre.android)
+    // Lecture du ticket de caisse : modèle embarqué, rien à télécharger. Ses mesures d'usage sont coupées
+    // dans le manifeste (voir docs/SECURITY.md).
+    implementation(libs.mlkit.text.recognition)
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.work.runtime)
 
