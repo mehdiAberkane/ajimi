@@ -1,13 +1,26 @@
 package app.ajimi.ui.restaurant
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,8 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +46,8 @@ import app.ajimi.R
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.domain.search.SearchExcerpt
+import app.ajimi.domain.search.SearchField
 import app.ajimi.ui.components.EmptyState
 
 /** La liste « À tester » ([tried] faux) ou « Testés » ([tried] vrai). */
@@ -45,7 +62,17 @@ fun RestaurantListScreen(
     val items = if (tried) current.lists.tried else current.lists.toTry
     val filtering = tried && current.withPerson != null
 
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    // Retour quitte d'abord la recherche.
+    BackHandler(enabled = query.isNotEmpty()) { viewModel.search("") }
+
     Column {
+        if (current.hasRestaurants || query.isNotEmpty()) SearchField(query, viewModel::search)
+        if (query.isNotBlank()) {
+            results?.let { SearchResultList(it, onOpen) }
+            return@Column
+        }
         if (tried && current.people.isNotEmpty()) {
             PersonFilter(current.people, current.withPerson, viewModel::filterWith)
         }
@@ -55,6 +82,69 @@ fun RestaurantListScreen(
             else -> EmptyLists(tried)
         }
     }
+}
+
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        placeholder = { Text(stringResource(R.string.search_hint)) },
+        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQuery("") }) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+                }
+            }
+        },
+        singleLine = true,
+        shape = CircleShape,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
+private fun SearchResultList(results: SearchResults, onOpen: (String) -> Unit) {
+    if (results.items.isEmpty()) {
+        EmptyState(stringResource(R.string.search_none), stringResource(R.string.search_none_body))
+        return
+    }
+    // Une nouvelle recherche repart du haut ; au retour d'une fiche, on retrouve sa place.
+    key(results.query) {
+        LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(bottom = 88.dp)) {
+            item {
+                Text(
+                    pluralStringResource(R.plurals.search_count, results.items.size, results.items.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+            items(results.items, key = { it.summary.restaurant.id }) { (summary, excerpt) ->
+                val open = { onOpen(summary.restaurant.id) }
+                RestaurantRow(summary, tried = summary.visitCount > 0, Modifier.clickable(onClick = open), excerpt)
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@StringRes
+private fun fieldLabel(field: SearchField): Int = when (field) {
+    SearchField.NAME -> R.string.restaurant_name
+    SearchField.CUISINE -> R.string.restaurant_cuisine
+    SearchField.DISTRICT -> R.string.restaurant_district
+    SearchField.DISH -> R.string.search_in_dish
+    SearchField.DISH_COMMENT -> R.string.search_in_dish_comment
+    SearchField.VISIT_COMMENT -> R.string.search_in_comment
+    SearchField.NOTE -> R.string.restaurant_note
+    SearchField.RECOMMENDED_BY -> R.string.restaurant_recommended_by
+    SearchField.TAGS -> R.string.restaurant_tags
+    SearchField.ADDRESS -> R.string.restaurant_address
 }
 
 @Composable
@@ -103,7 +193,7 @@ private fun PersonFilter(people: List<PersonSummary>, selected: PersonSummary?, 
 }
 
 @Composable
-private fun RestaurantRow(summary: RestaurantSummary, tried: Boolean, modifier: Modifier) {
+private fun RestaurantRow(summary: RestaurantSummary, tried: Boolean, modifier: Modifier, excerpt: SearchExcerpt? = null) {
     val r = summary.restaurant
     ListItem(
         headlineContent = { Text(r.name) },
@@ -116,9 +206,15 @@ private fun RestaurantRow(summary: RestaurantSummary, tried: Boolean, modifier: 
             val visits = if (tried) pluralStringResource(R.plurals.visit_count, summary.visitCount, summary.visitCount) else null
             val line = listOfNotNull(details.takeIf { it.isNotEmpty() }, visits).joinToString(" — ")
             val status = placeStatusLabel(r.status)
-            if (line.isNotEmpty() || status != null) {
+            if (line.isNotEmpty() || status != null || excerpt != null) {
                 Column {
                     if (line.isNotEmpty()) Text(line)
+                    excerpt?.let {
+                        Text(
+                            stringResource(R.string.search_excerpt, stringResource(fieldLabel(it.field)), it.text),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                     status?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                 }
             }

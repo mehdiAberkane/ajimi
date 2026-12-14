@@ -37,9 +37,31 @@ interface RestaurantDao {
     @Query("SELECT * FROM restaurant WHERE id = :id AND deletedAt IS NULL")
     suspend fun get(id: String): RestaurantEntity?
 
+    /** Plats et commentaires des visites actives, pour la recherche ; les plus récents d'abord. */
+    @Query(
+        """
+        SELECT v.restaurantId, d.name AS dish, d.comment AS dishComment, '' AS visitComment, v.dateEpochDay
+            FROM dish d JOIN visit v ON d.visitId = v.id
+            WHERE d.deletedAt IS NULL AND v.deletedAt IS NULL
+        UNION ALL
+        SELECT restaurantId, '', '', comment, dateEpochDay FROM visit WHERE deletedAt IS NULL AND comment <> ''
+        ORDER BY dateEpochDay DESC
+        """,
+    )
+    fun observeSearchTexts(): Flow<List<SearchTextRow>>
+
     /** Tous les restos du carnet, testés ou non, pour les statistiques. */
     @Query("SELECT id, name, cuisine FROM restaurant WHERE deletedAt IS NULL")
     fun observeForStats(): Flow<List<StatRestaurantRow>>
 }
+
+/** Un plat et son commentaire, ou le commentaire d'une visite. */
+data class SearchTextRow(
+    val restaurantId: String,
+    val dish: String,
+    val dishComment: String,
+    val visitComment: String,
+    val dateEpochDay: Long,
+)
 
 data class StatRestaurantRow(val id: String, val name: String, val cuisine: String)

@@ -1,5 +1,6 @@
 package app.ajimi.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -150,7 +151,8 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         NavHost(
             navController = navController,
             startDestination = ToTryRoute,
-            modifier = Modifier.padding(padding),
+            // Les marges du cadre sont consommées, pour que le clavier ne les ajoute pas une seconde fois.
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             val open = { id: String -> navController.navigate(RestaurantRoute(id)) }
             composable<ToTryRoute> { RestaurantListScreen(tried = false, onOpen = open) }

@@ -4,6 +4,7 @@ import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
+import app.ajimi.data.local.SearchTextRow
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
@@ -37,6 +38,9 @@ class RestaurantRepository @Inject constructor(
     private val session: NotebookSession,
 ) {
     fun observeLists(): Flow<RestaurantLists> = dao.observeSummaries().map(RestaurantLists::from)
+
+    /** Plats et commentaires, pour la recherche. */
+    fun observeSearchTexts(): Flow<List<SearchTextRow>> = dao.observeSearchTexts()
 
     fun observe(id: String): Flow<RestaurantEntity?> = dao.observe(id)
 

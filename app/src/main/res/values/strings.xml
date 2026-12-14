@@ -104,6 +104,19 @@
     <string name="tag_bike_parking">Parking moto</string>
     <string name="map_loved">Aimé (7/10 ou plus)</string>
 
+    <string name="search_hint">Chercher dans le carnet</string>
+    <string name="search_clear">Effacer la recherche</string>
+    <string name="search_none">Aucun résultat</string>
+    <string name="search_none_body">La recherche porte sur les restos, les plats, les commentaires et les notes libres.</string>
+    <string name="search_excerpt">%1$s : %2$s</string>
+    <string name="search_in_dish">Plat</string>
+    <string name="search_in_dish_comment">Commentaire du plat</string>
+    <string name="search_in_comment">Commentaire</string>
+    <plurals name="search_count">
+        <item quantity="one">%d résultat</item>
+        <item quantity="many">%d résultats</item>
+        <item quantity="other">%d résultats</item>
+    </plurals>
     <string name="to_try_empty_title">Aucun resto à tester</string>
     <string name="to_try_empty_body">Touche + pour noter un resto repéré.</string>
     <string name="tried_empty_title">Aucun resto testé</string>
