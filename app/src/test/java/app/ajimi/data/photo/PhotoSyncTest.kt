@@ -2,6 +2,7 @@ package app.ajimi.data.photo
 
 import app.ajimi.sync.InMemorySyncBackend
 import app.ajimi.sync.Sha256
+import app.ajimi.sync.SyncBackend
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import kotlin.test.Test
@@ -12,14 +13,15 @@ import kotlin.test.assertFalse
 
 class PhotoSyncTest {
 
-    private class Index(var refs: List<String>) : PhotoIndex {
-        val sent = mutableSetOf<String>()
+    private class Index(val refs: List<String>) : PhotoIndex {
         override suspend fun referenced() = refs
-        override suspend fun uploaded() = sent.toSet()
-        override suspend fun markUploaded(sha256: String) {
-            sent += sha256
-        }
+        override suspend fun removed() = emptyList<String>()
+        override suspend fun waiting() = emptyMap<String, Long>()
+        override suspend fun saveWaiting(waiting: Map<String, Long>) = Unit
     }
+
+    private fun sync(backend: SyncBackend, files: LocalPhotoFiles, index: Index) =
+        PhotoSync(backend, files, index, PhotoCleanup(files, index))
 
     private fun files() = LocalPhotoFiles(Files.createTempDirectory("ajimi-photos").toFile())
 
@@ -31,12 +33,12 @@ class PhotoSyncTest {
 
         val filesA = files().also { it.write(sha, bytes) }
         val indexA = Index(listOf(sha))
-        assertEquals(PhotoSyncReport(1, 0, 0), PhotoSync(backend, filesA, indexA).run())
+        assertEquals(PhotoSyncReport(1, 0, 0), sync(backend, filesA, indexA).run(0))
         // Déjà envoyée : pas renvoyée.
-        assertEquals(PhotoSyncReport(0, 0, 0), PhotoSync(backend, filesA, indexA).run())
+        assertEquals(PhotoSyncReport(0, 0, 0), sync(backend, filesA, indexA).run(0))
 
         val filesB = files()
-        assertEquals(PhotoSyncReport(0, 1, 0), PhotoSync(backend, filesB, Index(listOf(sha))).run())
+        assertEquals(PhotoSyncReport(0, 1, 0), sync(backend, filesB, Index(listOf(sha))).run(0))
         assertContentEquals(bytes, filesB.read(sha))
     }
 
@@ -44,7 +46,7 @@ class PhotoSyncTest {
     fun `a photo not arrived yet stays missing`() = runTest {
         val sha = Sha256.of("pas encore là".toByteArray())
         val files = files()
-        assertEquals(PhotoSyncReport(0, 0, 1), PhotoSync(InMemorySyncBackend(), files, Index(listOf(sha))).run())
+        assertEquals(PhotoSyncReport(0, 0, 1), sync(InMemorySyncBackend(), files, Index(listOf(sha))).run(0))
         assertFalse(files.exists(sha))
     }
 

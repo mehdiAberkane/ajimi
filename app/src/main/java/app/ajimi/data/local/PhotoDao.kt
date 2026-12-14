@@ -3,14 +3,17 @@ package app.ajimi.data.local
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
-/** Photos déjà déposées sur le transport depuis ce téléphone. Propre au téléphone, jamais synchronisé. */
-@Entity(tableName = "photo_upload")
-data class PhotoUploadEntity(@PrimaryKey val sha256: String)
+/**
+ * Photos qui ne servent plus, en attente d'effacement depuis [since] (AJI-45).
+ * Propre au téléphone, jamais synchronisé.
+ */
+@Entity(tableName = "photo_waiting")
+data class PhotoWaitingEntity(@PrimaryKey val sha256: String, val since: Long)
 
 @Dao
 interface PhotoDao {
@@ -23,12 +26,33 @@ interface PhotoDao {
     )
     fun observeForRestaurant(restaurantId: String): Flow<List<PhotoEntity>>
 
-    @Query("SELECT DISTINCT sha256 FROM photo WHERE deletedAt IS NULL")
+    /** Les photos qui servent encore. Une visite ou un resto pas encore reçu ne compte pas comme supprimé. */
+    @Query("SELECT DISTINCT p.sha256 $STILL_USED")
     suspend fun referencedHashes(): List<String>
 
-    @Query("SELECT sha256 FROM photo_upload")
-    suspend fun uploaded(): List<String>
+    /** Les photos connues dont plus rien ne se sert. */
+    @Query("SELECT sha256 FROM photo EXCEPT SELECT p.sha256 $STILL_USED")
+    suspend fun removedHashes(): List<String>
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun markUploaded(entity: PhotoUploadEntity)
+    @Query("SELECT * FROM photo_waiting")
+    suspend fun waiting(): List<PhotoWaitingEntity>
+
+    @Query("DELETE FROM photo_waiting")
+    suspend fun clearWaiting()
+
+    @Insert
+    suspend fun insertWaiting(entities: List<PhotoWaitingEntity>)
+
+    @Transaction
+    suspend fun replaceWaiting(entities: List<PhotoWaitingEntity>) {
+        clearWaiting()
+        insertWaiting(entities)
+    }
+
+    companion object {
+        const val STILL_USED = """
+            FROM photo p LEFT JOIN visit v ON v.id = p.visitId LEFT JOIN restaurant r ON r.id = v.restaurantId
+            WHERE p.deletedAt IS NULL AND v.deletedAt IS NULL AND r.deletedAt IS NULL
+        """
+    }
 }

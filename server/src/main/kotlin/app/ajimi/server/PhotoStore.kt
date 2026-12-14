@@ -32,10 +32,29 @@ class PhotoStore(private val root: Path) {
         return if (Files.isRegularFile(file)) Files.readAllBytes(file) else null
     }
 
+    /** Les empreintes des photos du carnet. */
+    fun list(notebookId: String): List<String> {
+        require(Ids.isNotebook(notebookId)) { "Carnet invalide" }
+        return root.resolve(notebookId).toFile().list().orEmpty()
+            .filter { it.endsWith(EXTENSION) }
+            .map { it.removeSuffix(EXTENSION) }
+            .filter(Sha256::isValid)
+            .sorted()
+    }
+
+    /** Sans effet si la photo n'y est pas. @throws IllegalArgumentException si l'empreinte est mal formée. */
+    fun delete(notebookId: String, sha256: String) {
+        Files.deleteIfExists(path(notebookId, sha256))
+    }
+
     /** Le carnet et l'empreinte sont vérifiés avant : aucun « .. » ni séparateur ne peut s'y glisser. */
     private fun path(notebookId: String, sha256: String): Path {
         require(Ids.isNotebook(notebookId)) { "Carnet invalide" }
         require(Sha256.isValid(sha256)) { "Empreinte SHA-256 mal formée" }
-        return root.resolve(notebookId).resolve("$sha256.webp")
+        return root.resolve(notebookId).resolve(sha256 + EXTENSION)
+    }
+
+    private companion object {
+        const val EXTENSION = ".webp"
     }
 }

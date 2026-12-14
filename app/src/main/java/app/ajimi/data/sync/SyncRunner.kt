@@ -7,9 +7,10 @@ import androidx.core.net.toUri
 import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.data.local.AjimiDatabase
-import app.ajimi.data.local.PhotoUploadEntity
+import app.ajimi.data.local.PhotoWaitingEntity
 import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.photo.PhotoCleanup
 import app.ajimi.data.photo.PhotoIndex
 import app.ajimi.data.photo.PhotoSync
 import app.ajimi.domain.journal.JournalEntry
@@ -72,6 +73,10 @@ class SyncRunner @Inject constructor(
     suspend fun run(): Boolean = mutex.withLock {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
         replayDeferred()
+        // Sans attendre le dossier : une photo supprimée quitte ce téléphone même s'il n'y a pas de synchro.
+        val photoIndex = RoomPhotoIndex()
+        val cleanup = PhotoCleanup(photoFiles, photoIndex)
+        cleanup.cleanPhone(System.currentTimeMillis())
         val folder = meta.observe(MetaKey.SYNC_FOLDER).first()
         if (folder == null) {
             mutableStatus.value = SyncStatus.NoFolder
@@ -83,7 +88,7 @@ class SyncRunner @Inject constructor(
             val parts = session.parts()
             val report = SyncEngine(backend, parts.applier, parts.clock, RoomOutbox(), MetaCursors()).run()
             // Les photos après le journal : on sait alors lesquelles les autres membres ont ajoutées.
-            PhotoSync(backend, photoFiles, RoomPhotoIndex()).run()
+            PhotoSync(backend, photoFiles, photoIndex, cleanup).run(System.currentTimeMillis())
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())
             mutableStatus.value = SyncStatus.Done(report)
             // Après le journal et les photos : la notification ne doit pas faire échouer la synchro.
@@ -120,8 +125,10 @@ class SyncRunner @Inject constructor(
 
     private inner class RoomPhotoIndex : PhotoIndex {
         override suspend fun referenced() = db.photoDao().referencedHashes()
-        override suspend fun uploaded() = db.photoDao().uploaded().toSet()
-        override suspend fun markUploaded(sha256: String) = db.photoDao().markUploaded(PhotoUploadEntity(sha256))
+        override suspend fun removed() = db.photoDao().removedHashes()
+        override suspend fun waiting() = db.photoDao().waiting().associate { it.sha256 to it.since }
+        override suspend fun saveWaiting(waiting: Map<String, Long>) =
+            db.photoDao().replaceWaiting(waiting.map { PhotoWaitingEntity(it.key, it.value) })
     }
 
     private inner class MetaCursors : SyncCursorStore {

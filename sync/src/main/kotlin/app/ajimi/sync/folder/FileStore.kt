@@ -22,6 +22,9 @@ interface FileStore {
 
     suspend fun exists(path: List<String>): Boolean
 
+    /** Supprime le fichier ; sans effet s'il n'existe pas. @throws IOException s'il résiste. */
+    suspend fun delete(path: List<String>)
+
     companion object {
         private val SEGMENT = Regex("^[A-Za-z0-9][A-Za-z0-9._ ()-]{0,199}$")
 
@@ -62,4 +65,9 @@ class DirectoryFileStore(private val root: File) : FileStore {
     }
 
     override suspend fun exists(path: List<String>): Boolean = resolve(path).exists()
+
+    override suspend fun delete(path: List<String>) {
+        val file = resolve(path)
+        if (file.isFile && !file.delete()) throw IOException("Suppression impossible")
+    }
 }

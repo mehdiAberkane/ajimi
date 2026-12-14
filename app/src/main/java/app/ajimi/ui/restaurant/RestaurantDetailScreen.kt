@@ -111,6 +111,7 @@ fun RestaurantDetailScreen(
         if (taken && visitId != null && uri != null) viewModel.addPhoto(visitId, uri.toUri(), onPhotoDone) else CameraCapture.clear(context)
     }
     var visitToDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var removingPhoto by rememberSaveable { mutableStateOf(false) }
     var sharing by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
@@ -184,12 +185,21 @@ fun RestaurantDetailScreen(
     if (viewed != null) {
         PhotoViewer(
             sha256 = viewed.sha256,
-            onDelete = {
-                viewing = null
-                viewModel.deletePhoto(viewed.id)
-            },
+            onDelete = { removingPhoto = true },
             onDismiss = { viewing = null },
         )
+        if (removingPhoto) {
+            ConfirmDialog(
+                title = R.string.photo_remove_title,
+                body = R.string.photo_remove_body,
+                onConfirm = {
+                    removingPhoto = false
+                    viewing = null
+                    viewModel.deletePhoto(viewed.id)
+                },
+                onDismiss = { removingPhoto = false },
+            )
+        }
     }
 
     if (sharing && loaded != null) {

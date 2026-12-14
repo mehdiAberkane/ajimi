@@ -2,8 +2,10 @@ package app.ajimi.data.local
 
 import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteTable
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
 
 /**
  * Base locale : la source de vérité de l'app. La synchro ne fait que transporter le journal des changements.
@@ -24,10 +26,10 @@ import androidx.room.TypeConverters
         PhotoEntity::class,
         FieldClockEntity::class,
         JournalEntryEntity::class,
-        PhotoUploadEntity::class,
+        PhotoWaitingEntity::class,
         OutingEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -35,6 +37,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7, spec = AjimiDatabase.DropPhotoUpload::class),
     ],
 )
 @TypeConverters(Converters::class)
@@ -51,6 +54,10 @@ abstract class AjimiDatabase : RoomDatabase() {
     abstract fun backupDao(): BackupDao
     abstract fun outingDao(): OutingDao
     abstract fun achievementDao(): AchievementDao
+
+    /** La liste des photos envoyées : la synchro regarde maintenant ce que le dossier contient vraiment (AJI-45). */
+    @DeleteTable(tableName = "photo_upload")
+    class DropPhotoUpload : AutoMigrationSpec
 
     companion object {
         const val NAME = "ajimi.db"

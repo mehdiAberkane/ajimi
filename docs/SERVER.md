@@ -25,6 +25,8 @@ Contrat HTTP : `sync/src/main/kotlin/app/ajimi/sync/server/ServerApi.kt`.
 | `GET /v1/journal?since=<curseur>&limit=<n>` | Les entrées arrivées depuis le curseur |
 | `PUT /v1/photos/<sha256>` | Envoie une photo |
 | `GET /v1/photos/<sha256>` | Lit une photo |
+| `DELETE /v1/photos/<sha256>` | Efface une photo (sans effet si elle n'y est pas) |
+| `GET /v1/photos` | Liste les empreintes des photos du carnet |
 
 Toutes, sauf `/health`, portent `Authorization: Bearer <jeton>`. Aucun identifiant de carnet ni de
 membre n'apparaît dans les adresses : le serveur les déduit du jeton.
