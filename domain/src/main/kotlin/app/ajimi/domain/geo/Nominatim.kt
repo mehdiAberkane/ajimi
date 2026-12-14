@@ -37,7 +37,10 @@ object Nominatim {
     const val USER_AGENT = "Ajimi-Android"
     private const val BASE = "https://nominatim.openstreetmap.org/search"
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = false }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = false
+    }
 
     /** L'adresse de la requête, ou `null` si le texte est vide ou trop long. */
     fun searchUrl(query: String, limit: Int = 5): String? {

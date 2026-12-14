@@ -21,6 +21,8 @@ work = "2.12.0"
 maplibre = "13.8.0"
 mlkitText = "16.0.1"
 ktor = "3.6.2"
+# Contrôle du formatage du Kotlin (AJI-63) : outil de build, pas livré dans l'application.
+ktlint = "1.8.0"
 sqliteJdbc = "3.55.0.0"
 slf4j = "2.0.20"
 
@@ -56,6 +58,7 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 
+ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }

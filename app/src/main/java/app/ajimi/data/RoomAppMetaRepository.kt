@@ -8,9 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 
-class RoomAppMetaRepository @Inject constructor(
-    private val dao: AppMetaDao,
-) : AppMetaRepository {
+class RoomAppMetaRepository @Inject constructor(private val dao: AppMetaDao) : AppMetaRepository {
 
     override fun observe(key: MetaKey): Flow<String?> = dao.observe(key.storageKey).distinctUntilChanged()
 

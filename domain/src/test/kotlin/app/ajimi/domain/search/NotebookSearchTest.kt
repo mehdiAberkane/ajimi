@@ -60,7 +60,10 @@ class NotebookSearchTest {
         assertNull(hits["first"])
         assertNull(hits["name"])
         assertEquals(SearchExcerpt(SearchField.DISH, "Ramen au porc"), hits["dish"])
-        assertEquals(SearchExcerpt(SearchField.VISIT_COMMENT, "…a surtout regretté les ramen d'en face, à retenter un jour"), hits["comment"])
+        assertEquals(
+            SearchExcerpt(SearchField.VISIT_COMMENT, "…a surtout regretté les ramen d'en face, à retenter un jour"),
+            hits["comment"],
+        )
         assertEquals(SearchField.RECOMMENDED_BY, search.find("elodie bastille").single().excerpt?.field)
         assertNull(search.find("bastille").single().excerpt)
     }

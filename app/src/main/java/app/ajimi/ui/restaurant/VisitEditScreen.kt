@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
-import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitDate
+import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.components.CriteriaScores
 import app.ajimi.ui.components.PeoplePicker
@@ -74,7 +74,19 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
             value = state.draft.price,
             onValueChange = { v -> viewModel.edit { it.copy(price = v.take(20)) } },
             label = { Text(stringResource(R.string.visit_price)) },
-            supportingText = { Text(stringResource(if (VisitError.INVALID_PRICE in state.errors) R.string.visit_price_error else R.string.visit_price_help)) },
+            supportingText = {
+                Text(
+                    stringResource(
+                        if (VisitError.INVALID_PRICE in
+                            state.errors
+                        ) {
+                            R.string.visit_price_error
+                        } else {
+                            R.string.visit_price_help
+                        },
+                    ),
+                )
+            },
             isError = VisitError.INVALID_PRICE in state.errors,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

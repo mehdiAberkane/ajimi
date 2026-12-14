@@ -29,7 +29,10 @@ class NominatimTest {
         """.trimIndent()
         val places = Nominatim.parse(body)
         assertEquals(2, places.size)
-        assertEquals(Place("Chez Lu", "12 Rue Oberkampf, 75011 Paris", "Folie-Méricourt", 48.8651, 2.3772, "Chez Lu, 12, Rue Oberkampf, Paris"), places[0])
+        assertEquals(
+            Place("Chez Lu", "12 Rue Oberkampf, 75011 Paris", "Folie-Méricourt", 48.8651, 2.3772, "Chez Lu, 12, Rue Oberkampf, Paris"),
+            places[0],
+        )
         assertEquals("Lyon, France", places[1].address)
     }
 

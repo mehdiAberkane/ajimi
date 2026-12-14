@@ -7,6 +7,5 @@ import java.text.Normalizer
 object TextKey {
     private val marks = Regex("\\p{M}+")
 
-    fun of(text: String): String =
-        Normalizer.normalize(RestaurantForm.line(text), Normalizer.Form.NFD).replace(marks, "").lowercase()
+    fun of(text: String): String = Normalizer.normalize(RestaurantForm.line(text), Normalizer.Form.NFD).replace(marks, "").lowercase()
 }

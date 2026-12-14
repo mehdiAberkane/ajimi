@@ -40,9 +40,8 @@ class ApkInstaller(private val context: Context) {
     /** Faux tant que l'utilisateur n'a pas autorisé Ajimi à installer des applis. */
     fun canInstall(): Boolean = context.packageManager.canRequestPackageInstalls()
 
-    fun permissionSettingsIntent(): Intent =
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun permissionSettingsIntent(): Intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri())
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     suspend fun install(apk: File) = withContext(Dispatchers.IO) {
         val installer = context.packageManager.packageInstaller

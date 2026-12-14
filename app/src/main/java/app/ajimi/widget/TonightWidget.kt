@@ -94,7 +94,12 @@ class TonightWidget : AppWidgetProvider() {
         val another = Intent(context, TonightWidget::class.java).setAction(ACTION_ANOTHER)
         views.setOnClickPendingIntent(
             R.id.widget_another,
-            PendingIntent.getBroadcast(context, REQUEST_ANOTHER, another, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+            PendingIntent.getBroadcast(
+                context,
+                REQUEST_ANOTHER,
+                another,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
         )
         manager.updateAppWidget(ids, views)
     }

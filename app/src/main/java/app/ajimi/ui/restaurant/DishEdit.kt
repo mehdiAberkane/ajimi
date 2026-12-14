@@ -53,10 +53,7 @@ data class DishEditState(
 )
 
 @HiltViewModel
-class DishEditViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
-    private val repository: DishRepository,
-) : ViewModel() {
+class DishEditViewModel @Inject constructor(savedStateHandle: SavedStateHandle, private val repository: DishRepository) : ViewModel() {
     private val route = savedStateHandle.toRoute<DishEditRoute>()
     val isNew = route.dishId == null
 

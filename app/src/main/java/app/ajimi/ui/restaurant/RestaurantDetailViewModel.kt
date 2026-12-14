@@ -9,13 +9,13 @@ import app.ajimi.data.DishRepository
 import app.ajimi.data.DishWithRatings
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.PhotoRepository
-import app.ajimi.data.VisitWithRatings
-import app.ajimi.data.local.PhotoEntity
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.VisitRepository
+import app.ajimi.data.VisitWithRatings
 import app.ajimi.data.local.DishEntity
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
+import app.ajimi.data.local.PhotoEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.data.local.VisitPersonName
@@ -39,12 +39,7 @@ import javax.inject.Inject
 data class MemberScore(val name: String, val score: Int)
 
 /** Un plat d'une visite, avec ma note, celles des autres et leur moyenne. */
-data class DishUi(
-    val dish: DishEntity,
-    val myScore: Int?,
-    val others: List<MemberScore>,
-    val average: Double?,
-)
+data class DishUi(val dish: DishEntity, val myScore: Int?, val others: List<MemberScore>, val average: Double?)
 
 data class VisitUi(
     val visit: VisitEntity,
@@ -62,6 +57,7 @@ data class VisitUi(
 
 sealed interface RestaurantDetailState {
     data object Loading : RestaurantDetailState
+
     /** Supprimé, ici ou sur l'autre téléphone. */
     data object Gone : RestaurantDetailState
     data class Loaded(
@@ -85,6 +81,7 @@ internal fun detailState(
 ): RestaurantDetailState {
     restaurant ?: return RestaurantDetailState.Gone
     val names = members.associate { it.id to it.name }
+
     // Un membre inconnu (pas encore synchronisé) garde sa note : on l'affiche sans prénom.
     fun others(scores: Map<String, Int>) =
         scores.filterKeys { it != me }.map { (id, score) -> MemberScore(names[id].orEmpty(), score) }.sortedBy { it.name.lowercase() }
@@ -154,8 +151,13 @@ class RestaurantDetailViewModel @Inject constructor(
         observeNotebookStatus(),
     ) { restaurant, parts, members, status ->
         detailState(
-            restaurant, parts.visits, members, (status as? NotebookStatus.Configured)?.memberId,
-            parts.people, parts.dishes, parts.photos,
+            restaurant,
+            parts.visits,
+            members,
+            (status as? NotebookStatus.Configured)?.memberId,
+            parts.people,
+            parts.dishes,
+            parts.photos,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
 

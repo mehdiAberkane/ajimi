@@ -97,10 +97,9 @@ class OutingReminderWorker(context: Context, params: WorkerParameters) : Corouti
         private const val SUMMARY_ID = 0
 
         /** Les rappels affichés, sans leur résumé. */
-        private fun reminderIds(context: Context): List<Int> =
-            context.getSystemService(NotificationManager::class.java).activeNotifications
-                .filter { it.notification.channelId == CHANNEL && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
-                .map { it.id }
+        private fun reminderIds(context: Context): List<Int> = context.getSystemService(NotificationManager::class.java).activeNotifications
+            .filter { it.notification.channelId == CHANNEL && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            .map { it.id }
 
         /** Retire le rappel [id], et le résumé s'il n'en reste pas d'autre. */
         fun dismiss(context: Context, id: Int) {
@@ -109,11 +108,10 @@ class OutingReminderWorker(context: Context, params: WorkerParameters) : Corouti
             if (reminderIds(context).none { it != id }) manager.cancel(SUMMARY_TAG, SUMMARY_ID)
         }
 
-        fun canNotify(context: Context): Boolean =
-            (
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                ) && NotificationManagerCompat.from(context).areNotificationsEnabled()
+        fun canNotify(context: Context): Boolean = (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            ) && NotificationManagerCompat.from(context).areNotificationsEnabled()
 
         private fun createChannel(context: Context) {
             val channel = NotificationChannel(CHANNEL, context.getString(R.string.outing_channel), NotificationManager.IMPORTANCE_DEFAULT)

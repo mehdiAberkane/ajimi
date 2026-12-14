@@ -49,7 +49,9 @@ data class RestaurantShare(
                 details = details,
                 address = address.trim().take(RestaurantForm.ADDRESS_MAX),
                 score = average?.let(Ranking::format),
-                dishes = dishes.map { it.trim().take(DishForm.NAME_MAX) }.filter(String::isNotEmpty).distinctBy(String::lowercase).take(DISHES_MAX),
+                dishes = dishes.map {
+                    it.trim().take(DishForm.NAME_MAX)
+                }.filter(String::isNotEmpty).distinctBy(String::lowercase).take(DISHES_MAX),
                 link = link(name, address, sourceUrl, latitude, longitude),
             )
         }

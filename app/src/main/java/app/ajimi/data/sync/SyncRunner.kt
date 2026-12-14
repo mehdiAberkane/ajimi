@@ -7,8 +7,8 @@ import androidx.core.net.toUri
 import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.data.local.AjimiDatabase
-import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.local.PhotoUploadEntity
+import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.data.photo.PhotoIndex
 import app.ajimi.data.photo.PhotoSync

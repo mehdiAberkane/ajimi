@@ -58,11 +58,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun CalendarScreen(
-    onPlan: (epochDay: Long) -> Unit,
-    onOpen: (outingId: String) -> Unit,
-    viewModel: CalendarViewModel = hiltViewModel(),
-) {
+fun CalendarScreen(onPlan: (epochDay: Long) -> Unit, onOpen: (outingId: String) -> Unit, viewModel: CalendarViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val current = state ?: return
     val locale = LocalConfiguration.current.locales[0]

@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 class NotebookChangesTest {
     private var n = 0
-    private val NULL = Any()
+    private val jsonNull = Any()
 
     private fun entry(type: String, id: String, author: String = "you", vararg fields: Pair<String, Any>) = JournalEntry(
         id = "e${n++}",
@@ -25,7 +25,7 @@ class NotebookChangesTest {
             fields.forEach { (k, v) ->
                 when (v) {
                     is Number -> put(k, JsonPrimitive(v))
-                    NULL -> put(k, JsonNull)
+                    jsonNull -> put(k, JsonNull)
                     else -> put(k, v.toString())
                 }
             }
@@ -36,7 +36,7 @@ class NotebookChangesTest {
     fun `a restaurant written with all its fields is added, one written in part is changed`() {
         val changes = NotebookChanges.of(
             listOf(
-                entry("restaurant", "r1", "you", "name" to "Takara", "createdAt" to 1, "deletedAt" to NULL),
+                entry("restaurant", "r1", "you", "name" to "Takara", "createdAt" to 1, "deletedAt" to jsonNull),
                 entry("restaurant", "r2", "you", "cuisine" to "Thaï"),
                 entry("restaurant", "r1", "you", "cuisine" to "Japonais"),
             ),

@@ -116,7 +116,14 @@ private fun PaletteTile(palette: Palette, dark: Boolean, selected: Boolean, onCl
         modifier
             .clip(shape)
             .border(
-                if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                if (selected) {
+                    BorderStroke(
+                        3.dp,
+                        MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                },
                 shape,
             )
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton),

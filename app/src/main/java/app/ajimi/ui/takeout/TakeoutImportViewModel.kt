@@ -33,10 +33,7 @@ sealed interface TakeoutImportState {
 }
 
 @HiltViewModel
-class TakeoutImportViewModel @Inject constructor(
-    private val files: TakeoutFiles,
-    private val importer: TakeoutImporter,
-) : ViewModel() {
+class TakeoutImportViewModel @Inject constructor(private val files: TakeoutFiles, private val importer: TakeoutImporter) : ViewModel() {
 
     private val mutable = MutableStateFlow<TakeoutImportState>(TakeoutImportState.Pick())
     val state: StateFlow<TakeoutImportState> = mutable.asStateFlow()
@@ -65,7 +62,15 @@ class TakeoutImportViewModel @Inject constructor(
         mutable.value = current.copy(choices = choices)
         viewModelScope.launch {
             val plan = plan(choices)
-            mutable.update { state -> if (state is TakeoutImportState.Choose && state.choices == choices) state.copy(plan = plan) else state }
+            mutable.update { state ->
+                if (state is TakeoutImportState.Choose &&
+                    state.choices == choices
+                ) {
+                    state.copy(plan = plan)
+                } else {
+                    state
+                }
+            }
         }
     }
 

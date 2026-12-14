@@ -26,13 +26,25 @@ class EntityJsonTest {
     @Test
     fun `an entity survives the trip through the journal`() {
         val resto = RestaurantEntity(
-            id = "r1", name = "Chez Lu", cuisine = "Thaï", priceLevel = 2, tags = listOf("terrasse"),
-            latitude = 48.85, longitude = 2.35, createdAt = 1_000,
+            id = "r1",
+            name = "Chez Lu",
+            cuisine = "Thaï",
+            priceLevel = 2,
+            tags = listOf("terrasse"),
+            latitude = 48.85,
+            longitude = 2.35,
+            createdAt = 1_000,
         )
         val fields = json.encodeToJsonElement(RestaurantEntity.serializer(), resto).jsonObject - JournalEntry.FIELD_ID
         val entry = JournalEntry(
-            id = UuidV7.generate(), notebookId = "nb", authorId = "a", hlc = Hlc(1, 0, "a").encode(),
-            schemaVersion = 1, entityType = EntityType.RESTAURANT.wire, entityId = "r1", fields = JsonObject(fields),
+            id = UuidV7.generate(),
+            notebookId = "nb",
+            authorId = "a",
+            hlc = Hlc(1, 0, "a").encode(),
+            schemaVersion = 1,
+            entityType = EntityType.RESTAURANT.wire,
+            entityId = "r1",
+            fields = JsonObject(fields),
         )
         val merged = JournalMerge.merge(null, emptyMap(), entry).state
         assertEquals(resto, json.decodeFromJsonElement(RestaurantEntity.serializer(), merged))
@@ -41,13 +53,24 @@ class EntityJsonTest {
     @Test
     fun `an outing survives the trip through the journal`() {
         val outing = OutingEntity(
-            id = "o1", restaurantId = "r1", dateEpochDay = 20_800, minuteOfDay = 19 * 60 + 30,
-            note = "Réserver", reminderMinutes = 180, createdAt = 1_000,
+            id = "o1",
+            restaurantId = "r1",
+            dateEpochDay = 20_800,
+            minuteOfDay = 19 * 60 + 30,
+            note = "Réserver",
+            reminderMinutes = 180,
+            createdAt = 1_000,
         )
         val fields = json.encodeToJsonElement(OutingEntity.serializer(), outing).jsonObject - JournalEntry.FIELD_ID
         val entry = JournalEntry(
-            id = UuidV7.generate(), notebookId = "nb", authorId = "a", hlc = Hlc(1, 0, "a").encode(),
-            schemaVersion = 1, entityType = EntityType.OUTING.wire, entityId = "o1", fields = JsonObject(fields),
+            id = UuidV7.generate(),
+            notebookId = "nb",
+            authorId = "a",
+            hlc = Hlc(1, 0, "a").encode(),
+            schemaVersion = 1,
+            entityType = EntityType.OUTING.wire,
+            entityId = "o1",
+            fields = JsonObject(fields),
         )
         val merged = JournalMerge.merge(null, emptyMap(), entry).state
         assertEquals(outing, json.decodeFromJsonElement(OutingEntity.serializer(), merged))

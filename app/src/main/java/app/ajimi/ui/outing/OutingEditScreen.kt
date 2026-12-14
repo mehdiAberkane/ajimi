@@ -133,13 +133,19 @@ fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltVi
     }
 
     if (pickingDate) {
-        DateDialog(state.draft.date.toEpochDay(), onPicked = { viewModel.date(it); pickingDate = false }, onDismiss = { pickingDate = false })
+        DateDialog(state.draft.date.toEpochDay(), onPicked = {
+            viewModel.date(it)
+            pickingDate = false
+        }, onDismiss = { pickingDate = false })
     }
     if (pickingTime) {
         TimeDialog(
             state.draft.time.hour,
             state.draft.time.minute,
-            onPicked = { h, m -> viewModel.time(h, m); pickingTime = false },
+            onPicked = { h, m ->
+                viewModel.time(h, m)
+                pickingTime = false
+            },
             onDismiss = { pickingTime = false },
         )
     }
@@ -148,7 +154,10 @@ fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltVi
             onDismissRequest = { deleting = false },
             title = { Text(stringResource(R.string.outing_delete_confirm)) },
             confirmButton = {
-                TextButton(onClick = { deleting = false; viewModel.delete(onDone) }) { Text(stringResource(R.string.delete)) }
+                TextButton(onClick = {
+                    deleting = false
+                    viewModel.delete(onDone)
+                }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.cancel)) } },
         )

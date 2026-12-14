@@ -141,8 +141,11 @@ private fun TripPanel(trip: Trip, onRadius: (Int) -> Unit, onClose: () -> Unit, 
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (trip.nearby.isEmpty()) stringResource(R.string.trip_none)
-                else pluralStringResource(R.plurals.trip_found, trip.nearby.size, trip.nearby.size),
+                if (trip.nearby.isEmpty()) {
+                    stringResource(R.string.trip_none)
+                } else {
+                    pluralStringResource(R.plurals.trip_found, trip.nearby.size, trip.nearby.size)
+                },
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
@@ -283,7 +286,11 @@ private fun frame(map: MapLibreMap, bounds: Bounds?, density: Float) {
         // En haut, la place de la légende ; en bas, celle de l'attribution et du bouton.
         val side = (36 * density).toInt()
         CameraUpdateFactory.newLatLngBounds(
-            LatLngBounds.from(bounds.north, bounds.east, bounds.south, bounds.west), side, (112 * density).toInt(), side, (56 * density).toInt(),
+            LatLngBounds.from(bounds.north, bounds.east, bounds.south, bounds.west),
+            side,
+            (112 * density).toInt(),
+            side,
+            (56 * density).toInt(),
         )
     }
     map.moveCamera(update)

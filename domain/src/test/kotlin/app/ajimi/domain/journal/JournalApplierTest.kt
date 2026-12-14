@@ -27,7 +27,14 @@ class JournalApplierTest {
         val a = phone("member-a", storeA) { wall }
         val b = phone("member-b", storeB) { wall }
 
-        val e1 = a.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("name", "Chez Lu"); put("cuisine", "Thaï") })
+        val e1 = a.write(
+            EntityType.RESTAURANT,
+            "r1",
+            buildJsonObject {
+                put("name", "Chez Lu")
+                put("cuisine", "Thaï")
+            },
+        )
         wall = 2_000
         val e2 = b.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("cuisine", "Laotien") })
         wall = 3_000
@@ -70,9 +77,14 @@ class JournalApplierTest {
         val store = InMemoryJournalPersistence()
         val applier = JournalApplier(store, "nb")
         val base = JournalEntry(
-            id = UuidV7.generate(), notebookId = "nb", authorId = "member-b",
-            hlc = Hlc(1_000, 0, "member-b").encode(), schemaVersion = 1,
-            entityType = "restaurant", entityId = "r1", fields = buildJsonObject { put("name", "X") },
+            id = UuidV7.generate(),
+            notebookId = "nb",
+            authorId = "member-b",
+            hlc = Hlc(1_000, 0, "member-b").encode(),
+            schemaVersion = 1,
+            entityType = "restaurant",
+            entityId = "r1",
+            fields = buildJsonObject { put("name", "X") },
         )
         assertEquals(ApplyOutcome.DEFERRED, applier.apply(base.copy(schemaVersion = 2), fromRemote = true))
         assertEquals(ApplyOutcome.DEFERRED, applier.apply(base.copy(id = UuidV7.generate(), entityType = "wine"), true))
@@ -84,9 +96,14 @@ class JournalApplierTest {
     fun `an entry kept for later is applied once the app knows its type`() = runTest {
         val store = InMemoryJournalPersistence()
         val entry = JournalEntry(
-            id = UuidV7.generate(), notebookId = "nb", authorId = "member-b",
-            hlc = Hlc(1_000, 0, "member-b").encode(), schemaVersion = 1,
-            entityType = "person", entityId = "p1", fields = buildJsonObject { put("name", "Sarah") },
+            id = UuidV7.generate(),
+            notebookId = "nb",
+            authorId = "member-b",
+            hlc = Hlc(1_000, 0, "member-b").encode(),
+            schemaVersion = 1,
+            entityType = "person",
+            entityId = "p1",
+            fields = buildJsonObject { put("name", "Sarah") },
         )
         // Une ancienne version qui ne connaît pas encore les personnes la garde pour plus tard…
         val old = JournalApplier(store, "nb") { wire -> EntityType.fromWire(wire)?.takeIf { it != EntityType.PERSON } }
@@ -107,9 +124,14 @@ class JournalApplierTest {
         val store = InMemoryJournalPersistence()
         val applier = JournalApplier(store, "nb")
         val good = JournalEntry(
-            id = UuidV7.generate(), notebookId = "nb", authorId = "member-b",
-            hlc = Hlc(1_000, 0, "member-b").encode(), schemaVersion = 1,
-            entityType = "restaurant", entityId = "r1", fields = buildJsonObject { put("name", "X") },
+            id = UuidV7.generate(),
+            notebookId = "nb",
+            authorId = "member-b",
+            hlc = Hlc(1_000, 0, "member-b").encode(),
+            schemaVersion = 1,
+            entityType = "restaurant",
+            entityId = "r1",
+            fields = buildJsonObject { put("name", "X") },
         )
         val bad = listOf(
             good.copy(notebookId = "autre-carnet"),
@@ -166,14 +188,41 @@ class JournalApplierTest {
         val rateForOther = remote("member-b", EntityType.RATING, "visit:v1:member-a", buildJsonObject { put("score", 1) })
         assertEquals(ApplyOutcome.REJECTED, applier.apply(rateForOther, true))
         val disguised = remote(
-            "member-b", EntityType.RATING, "visit:v1:member-b",
-            buildJsonObject { put("memberId", "member-a"); put("score", 1) },
+            "member-b",
+            EntityType.RATING,
+            "visit:v1:member-b",
+            buildJsonObject {
+                put("memberId", "member-a")
+                put("score", 1)
+            },
         )
         assertEquals(ApplyOutcome.REJECTED, applier.apply(disguised, true))
 
-        val own = remote("member-b", EntityType.RATING, "visit:v1:member-b", buildJsonObject { put("memberId", "member-b"); put("score", 9) })
+        val own =
+            remote(
+                "member-b",
+                EntityType.RATING,
+                "visit:v1:member-b",
+                buildJsonObject {
+                    put("memberId", "member-b")
+                    put("score", 9)
+                },
+            )
         assertEquals(ApplyOutcome.APPLIED, applier.apply(own, true))
-        assertEquals(ApplyOutcome.APPLIED, applier.apply(remote("member-b", EntityType.MEMBER, "member-b", buildJsonObject { put("name", "Sarah") }), true))
+        assertEquals(
+            ApplyOutcome.APPLIED,
+            applier.apply(
+                remote(
+                    "member-b",
+                    EntityType.MEMBER,
+                    "member-b",
+                    buildJsonObject {
+                        put("name", "Sarah")
+                    },
+                ),
+                true,
+            ),
+        )
     }
 
     @Test
@@ -216,14 +265,33 @@ class JournalApplierTest {
         val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
         val good: List<Pair<EntityType, JsonObject>> = listOf(
             // Date inconnue d'une visite importée.
-            EntityType.VISIT to buildJsonObject { put("dateEpochDay", 0); put("pricePaidCents", null as Long?) },
-            EntityType.VISIT to buildJsonObject { put("dateEpochDay", FieldBounds.LAST_DAY); put("pricePaidCents", 100_000_00L) },
-            EntityType.OUTING to buildJsonObject {
-                put("dateEpochDay", FieldBounds.FIRST_DAY); put("minuteOfDay", 1439); put("reminderMinutes", null as Int?)
+            EntityType.VISIT to buildJsonObject {
+                put("dateEpochDay", 0)
+                put("pricePaidCents", null as Long?)
             },
-            EntityType.OUTING to buildJsonObject { put("reminderMinutes", 24 * 60); put("deletedAt", null as Long?) },
-            EntityType.RESTAURANT to buildJsonObject { put("latitude", -90.0); put("longitude", 180.0); put("priceLevel", 4) },
-            EntityType.PHOTO to buildJsonObject { put("sha256", "a".repeat(64)); put("width", 1600); put("height", 1200) },
+            EntityType.VISIT to buildJsonObject {
+                put("dateEpochDay", FieldBounds.LAST_DAY)
+                put("pricePaidCents", 100_000_00L)
+            },
+            EntityType.OUTING to buildJsonObject {
+                put("dateEpochDay", FieldBounds.FIRST_DAY)
+                put("minuteOfDay", 1439)
+                put("reminderMinutes", null as Int?)
+            },
+            EntityType.OUTING to buildJsonObject {
+                put("reminderMinutes", 24 * 60)
+                put("deletedAt", null as Long?)
+            },
+            EntityType.RESTAURANT to buildJsonObject {
+                put("latitude", -90.0)
+                put("longitude", 180.0)
+                put("priceLevel", 4)
+            },
+            EntityType.PHOTO to buildJsonObject {
+                put("sha256", "a".repeat(64))
+                put("width", 1600)
+                put("height", 1200)
+            },
             // Un champ inconnu (version plus récente) n'est pas contrôlé ici.
             EntityType.DISH to buildJsonObject { put("spiciness", 99_999) },
         )

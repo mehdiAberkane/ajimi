@@ -40,7 +40,9 @@ class RestaurantFormTest {
         assertEquals("https://chezlu.fr", fields.sourceUrl)
         assertEquals(48.8, fields.latitude)
         assertEquals(null, valid(RestaurantDraft(name = "Lu", latitude = 48.8)).latitude)
-        val errors = assertIs<RestaurantForm.Result.Invalid>(RestaurantForm.validate(RestaurantDraft(name = "Lu", sourceUrl = "ftp://x"))).errors
+        val errors = assertIs<RestaurantForm.Result.Invalid>(
+            RestaurantForm.validate(RestaurantDraft(name = "Lu", sourceUrl = "ftp://x")),
+        ).errors
         assertEquals(setOf(RestaurantError.INVALID_LINK), errors)
     }
 
@@ -62,7 +64,8 @@ class RestaurantFormTest {
 
     @Test
     fun `readable hours are written as OSM, others are kept as typed`() {
-        fun hours(text: String) = (RestaurantForm.validate(RestaurantDraft(name = "A", openingHours = text)) as RestaurantForm.Result.Valid).fields.openingHours
+        fun hours(text: String) =
+            (RestaurantForm.validate(RestaurantDraft(name = "A", openingHours = text)) as RestaurantForm.Result.Valid).fields.openingHours
         assertEquals("Mo-Fr 12:00-14:30", hours("lu-ve 12h-14h30"))
         assertEquals("Fermé en août", hours("  Fermé en août "))
         assertEquals("", hours(""))

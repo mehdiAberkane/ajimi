@@ -73,7 +73,13 @@ object TakeoutImportPlanner {
                     null -> NewRestaurant(place, tried)
                     else -> previous.copy(
                         tried = previous.tried || tried,
-                        place = if (previous.place.note.isEmpty() && place.note.isNotEmpty()) previous.place.copy(note = place.note) else previous.place,
+                        place = if (previous.place.note.isEmpty() &&
+                            place.note.isNotEmpty()
+                        ) {
+                            previous.place.copy(note = place.note)
+                        } else {
+                            previous.place
+                        },
                     )
                 }
             }

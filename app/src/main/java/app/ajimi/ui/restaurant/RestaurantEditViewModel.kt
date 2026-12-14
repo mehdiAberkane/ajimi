@@ -9,9 +9,9 @@ import app.ajimi.data.ShareInbox
 import app.ajimi.data.geo.AddressResult
 import app.ajimi.data.geo.AddressSearch
 import app.ajimi.data.geo.CurrentLocation
+import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.geo.Nominatim
 import app.ajimi.domain.geo.Place
-import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.restaurant.RestaurantDraft
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
@@ -64,7 +64,8 @@ internal fun RestaurantEntity.toDraft() = RestaurantDraft(
     bookingUrl = bookingUrl,
 )
 
-internal fun SharedPlace.toDraft() = RestaurantDraft(name = name, address = address, sourceUrl = url, latitude = latitude, longitude = longitude)
+internal fun SharedPlace.toDraft() =
+    RestaurantDraft(name = name, address = address, sourceUrl = url, latitude = latitude, longitude = longitude)
 
 @HiltViewModel
 class RestaurantEditViewModel @Inject constructor(
@@ -93,8 +94,7 @@ class RestaurantEditViewModel @Inject constructor(
         }
     }
 
-    fun edit(change: (RestaurantDraft) -> RestaurantDraft) =
-        mutable.update { it.copy(draft = change(it.draft), errors = emptySet()) }
+    fun edit(change: (RestaurantDraft) -> RestaurantDraft) = mutable.update { it.copy(draft = change(it.draft), errors = emptySet()) }
 
     fun openSearch() = mutable.update { state ->
         val draft = state.draft

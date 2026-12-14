@@ -36,7 +36,9 @@ class SyncEngineTest {
         val writer = JournalWriter(applier, clock, notebook, member)
         private var cursor: SyncCursor? = null
         val engine = SyncEngine(
-            backend, applier, clock,
+            backend,
+            applier,
+            clock,
             object : SyncOutbox {
                 override suspend fun pending(limit: Int) = store.pending().take(limit)
                 override suspend fun markPushed(ids: List<String>) = store.markPushed(ids)
@@ -63,14 +65,28 @@ class SyncEngineTest {
         backends().forEach { backend ->
             val a = Phone("member-a", notebook, backend()) { 1_000L }
             val b = Phone("member-b", notebook, backend()) { 1_000L }
-            a.writer.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("name", "Chez Lu"); put("createdAt", 1) })
+            a.writer.write(
+                EntityType.RESTAURANT,
+                "r1",
+                buildJsonObject {
+                    put("name", "Chez Lu")
+                    put("createdAt", 1)
+                },
+            )
             a.engine.run()
 
             val first = b.engine.run()
             assertEquals(true, first.firstPull)
             assertEquals(listOf("r1"), first.changes.map { it.entityId })
 
-            a.writer.write(EntityType.RESTAURANT, "r2", buildJsonObject { put("name", "Takara"); put("createdAt", 2) })
+            a.writer.write(
+                EntityType.RESTAURANT,
+                "r2",
+                buildJsonObject {
+                    put("name", "Takara")
+                    put("createdAt", 2)
+                },
+            )
             a.engine.run()
             val next = b.engine.run()
             assertEquals(false, next.firstPull)
@@ -87,7 +103,14 @@ class SyncEngineTest {
             val a = Phone("member-a", notebook, backend()) { wall }
             val b = Phone("member-b", notebook, backend()) { wall }
 
-            a.writer.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("name", "Chez Lu"); put("cuisine", "Thaï") })
+            a.writer.write(
+                EntityType.RESTAURANT,
+                "r1",
+                buildJsonObject {
+                    put("name", "Chez Lu")
+                    put("cuisine", "Thaï")
+                },
+            )
             a.engine.run()
             b.engine.run()
 
@@ -95,7 +118,14 @@ class SyncEngineTest {
             wall = 2_000
             a.writer.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("name", "Lulu") })
             wall = 2_500
-            b.writer.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("cuisine", "Laotien"); put("name", "Chez Lulu") })
+            b.writer.write(
+                EntityType.RESTAURANT,
+                "r1",
+                buildJsonObject {
+                    put("cuisine", "Laotien")
+                    put("name", "Chez Lulu")
+                },
+            )
 
             repeat(2) {
                 a.engine.run()
@@ -114,7 +144,14 @@ class SyncEngineTest {
             var wall = 1_000L
             val a = Phone("member-a", notebook, backend()) { wall }
             val b = Phone("member-b", notebook, backend()) { wall }
-            a.writer.write(EntityType.RESTAURANT, "r1", buildJsonObject { put("name", "Chez Lu"); put("deletedAt", JsonNull) })
+            a.writer.write(
+                EntityType.RESTAURANT,
+                "r1",
+                buildJsonObject {
+                    put("name", "Chez Lu")
+                    put("deletedAt", JsonNull)
+                },
+            )
             a.engine.run()
             b.engine.run()
 
@@ -151,9 +188,14 @@ class SyncEngineTest {
                 SyncEnvelope("x", notebook, "member-b", "000000000001000-00000-member-b", 1, "pas du json"),
                 EnvelopeCodec.encode(
                     JournalEntry(
-                        id = "0190f1a2-0000-7000-8000-0000000000aa", notebookId = "autre", authorId = "member-b",
-                        hlc = "000000000001000-00000-member-b", schemaVersion = 1, entityType = "person",
-                        entityId = "p1", fields = buildJsonObject { put("name", "X") },
+                        id = "0190f1a2-0000-7000-8000-0000000000aa",
+                        notebookId = "autre",
+                        authorId = "member-b",
+                        hlc = "000000000001000-00000-member-b",
+                        schemaVersion = 1,
+                        entityType = "person",
+                        entityId = "p1",
+                        fields = buildJsonObject { put("name", "X") },
                     ),
                 ),
             ),
@@ -165,9 +207,14 @@ class SyncEngineTest {
     /** Une entrée déposée telle quelle dans le dossier ou sur le serveur, sans passer par un téléphone. */
     private fun forged(hlc: Hlc, fields: kotlinx.serialization.json.JsonObject) = EnvelopeCodec.encode(
         JournalEntry(
-            id = UuidV7.generate(), notebookId = notebook, authorId = hlc.node, hlc = hlc.encode(),
-            schemaVersion = JournalEntry.SCHEMA_VERSION, entityType = EntityType.RESTAURANT.wire,
-            entityId = "forged-" + hlc.counter, fields = fields,
+            id = UuidV7.generate(),
+            notebookId = notebook,
+            authorId = hlc.node,
+            hlc = hlc.encode(),
+            schemaVersion = JournalEntry.SCHEMA_VERSION,
+            entityType = EntityType.RESTAURANT.wire,
+            entityId = "forged-" + hlc.counter,
+            fields = fields,
         ),
     )
 
@@ -208,7 +255,9 @@ class SyncEngineTest {
         val clock = HlcClock("member-a", { 1_000L })
         var saved: SyncCursor? = null
         val engine = SyncEngine(
-            backend, JournalApplier(throwing, notebook), clock,
+            backend,
+            JournalApplier(throwing, notebook),
+            clock,
             object : SyncOutbox {
                 override suspend fun pending(limit: Int) = emptyList<JournalEntry>()
                 override suspend fun markPushed(ids: List<String>) = Unit
@@ -222,9 +271,14 @@ class SyncEngineTest {
         )
         val boom = EnvelopeCodec.encode(
             JournalEntry(
-                id = UuidV7.generate(), notebookId = notebook, authorId = "member-b", hlc = Hlc(5_000, 0, "member-b").encode(),
-                schemaVersion = JournalEntry.SCHEMA_VERSION, entityType = EntityType.RESTAURANT.wire,
-                entityId = "boom", fields = buildJsonObject { put("name", "X") },
+                id = UuidV7.generate(),
+                notebookId = notebook,
+                authorId = "member-b",
+                hlc = Hlc(5_000, 0, "member-b").encode(),
+                schemaVersion = JournalEntry.SCHEMA_VERSION,
+                entityType = EntityType.RESTAURANT.wire,
+                entityId = "boom",
+                fields = buildJsonObject { put("name", "X") },
             ),
         )
         backend.push(listOf(boom, forged(Hlc(6_000, 0, "member-b"), buildJsonObject { put("name", "Ok") })))

@@ -14,10 +14,11 @@ internal fun openRoute(target: OpenTarget, outing: OutingRow?): Any = when (targ
     is OpenTarget.Restaurant -> RestaurantRoute(target.id)
     is OpenTarget.Outing -> outingRoute(outing)
     // Le nom est nul si le resto a été supprimé : il ne reste alors que la sortie.
-    is OpenTarget.OutingPlace -> outing
-        ?.takeIf { it.outing.deletedAt == null && it.restaurantName != null }
-        ?.let { RestaurantRoute(it.outing.restaurantId) }
-        ?: outingRoute(outing)
+    is OpenTarget.OutingPlace ->
+        outing
+            ?.takeIf { it.outing.deletedAt == null && it.restaurantName != null }
+            ?.let { RestaurantRoute(it.outing.restaurantId) }
+            ?: outingRoute(outing)
 }
 
 private fun outingRoute(outing: OutingRow?): Any =

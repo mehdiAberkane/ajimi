@@ -72,7 +72,12 @@ fun PhotoThumbnail(sha256: String, size: Dp, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         if (image != null) {
-            Image(image, contentDescription = stringResource(R.string.photo), contentScale = ContentScale.Crop, modifier = Modifier.size(size))
+            Image(
+                image,
+                contentDescription = stringResource(R.string.photo),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(size),
+            )
         } else {
             Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.photo_pending))
         }

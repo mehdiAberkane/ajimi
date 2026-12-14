@@ -42,7 +42,10 @@ Tickets sur le tableau Todoom **« Ajimi »** (clé `AJI`), via la commande `tod
 ## 4. Vérifications avant de livrer
 
 ```bash
+./gradlew ktlintFormat   # met en forme ; la CI refuse un code mal formaté (ktlintCheck)
 ./gradlew test lint assembleDebug assembleRelease
 ```
+
+ktlint supprime les caractères invisibles écrits tels quels dans une chaîne (U+FEFF…) : les écrire `\uFEFF`.
 
 Le lint échoue sur toute erreur. Les avertissements « version plus récente de Kotlin » sont attendus tant que Hilt ne supporte pas Kotlin 2.5.

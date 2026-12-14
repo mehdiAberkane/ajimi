@@ -8,7 +8,10 @@ class DishFormTest {
 
     @Test
     fun `a dish needs a short name`() {
-        assertEquals(DishFields("Pad thaï", "Trop sucré"), assertIs<DishForm.Result.Valid>(DishForm.validate(" Pad  thaï", "Trop sucré ")).fields)
+        assertEquals(
+            DishFields("Pad thaï", "Trop sucré"),
+            assertIs<DishForm.Result.Valid>(DishForm.validate(" Pad  thaï", "Trop sucré ")).fields,
+        )
         assertEquals(setOf(DishError.NAME_REQUIRED), assertIs<DishForm.Result.Invalid>(DishForm.validate(" ", "")).errors)
         assertEquals(setOf(DishError.TOO_LONG), assertIs<DishForm.Result.Invalid>(DishForm.validate("a", "x".repeat(201))).errors)
     }

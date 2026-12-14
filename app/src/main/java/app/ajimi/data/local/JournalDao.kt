@@ -47,30 +47,48 @@ interface MemberDao {
 /** Lecture et écriture brutes des entités, utilisées seulement par le journal. */
 @Dao
 interface EntityDao {
-    @Query("SELECT * FROM member WHERE id = :id") suspend fun member(id: String): MemberEntity?
+    @Query("SELECT * FROM member WHERE id = :id")
+    suspend fun member(id: String): MemberEntity?
+
     @Upsert suspend fun upsert(entity: MemberEntity)
 
-    @Query("SELECT * FROM restaurant WHERE id = :id") suspend fun restaurant(id: String): RestaurantEntity?
+    @Query("SELECT * FROM restaurant WHERE id = :id")
+    suspend fun restaurant(id: String): RestaurantEntity?
+
     @Upsert suspend fun upsert(entity: RestaurantEntity)
 
-    @Query("SELECT * FROM visit WHERE id = :id") suspend fun visit(id: String): VisitEntity?
+    @Query("SELECT * FROM visit WHERE id = :id")
+    suspend fun visit(id: String): VisitEntity?
+
     @Upsert suspend fun upsert(entity: VisitEntity)
 
-    @Query("SELECT * FROM dish WHERE id = :id") suspend fun dish(id: String): DishEntity?
+    @Query("SELECT * FROM dish WHERE id = :id")
+    suspend fun dish(id: String): DishEntity?
+
     @Upsert suspend fun upsert(entity: DishEntity)
 
-    @Query("SELECT * FROM rating WHERE id = :id") suspend fun rating(id: String): RatingEntity?
+    @Query("SELECT * FROM rating WHERE id = :id")
+    suspend fun rating(id: String): RatingEntity?
+
     @Upsert suspend fun upsert(entity: RatingEntity)
 
-    @Query("SELECT * FROM person WHERE id = :id") suspend fun person(id: String): PersonEntity?
+    @Query("SELECT * FROM person WHERE id = :id")
+    suspend fun person(id: String): PersonEntity?
+
     @Upsert suspend fun upsert(entity: PersonEntity)
 
-    @Query("SELECT * FROM visit_person WHERE id = :id") suspend fun visitPerson(id: String): VisitPersonEntity?
+    @Query("SELECT * FROM visit_person WHERE id = :id")
+    suspend fun visitPerson(id: String): VisitPersonEntity?
+
     @Upsert suspend fun upsert(entity: VisitPersonEntity)
 
-    @Query("SELECT * FROM photo WHERE id = :id") suspend fun photo(id: String): PhotoEntity?
+    @Query("SELECT * FROM photo WHERE id = :id")
+    suspend fun photo(id: String): PhotoEntity?
+
     @Upsert suspend fun upsert(entity: PhotoEntity)
 
-    @Query("SELECT * FROM outing WHERE id = :id") suspend fun outing(id: String): OutingEntity?
+    @Query("SELECT * FROM outing WHERE id = :id")
+    suspend fun outing(id: String): OutingEntity?
+
     @Upsert suspend fun upsert(entity: OutingEntity)
 }

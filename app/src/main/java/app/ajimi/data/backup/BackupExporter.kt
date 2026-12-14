@@ -44,7 +44,12 @@ class BackupExporter @Inject constructor(
                 zip.write(content.toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
-            text(Backup.MANIFEST, Backup.encodeManifest(BackupManifest(notebookId = status.notebookId, createdAt = now, entries = entries, photos = photos.size)))
+            text(
+                Backup.MANIFEST,
+                Backup.encodeManifest(
+                    BackupManifest(notebookId = status.notebookId, createdAt = now, entries = entries, photos = photos.size),
+                ),
+            )
 
             zip.putNextEntry(ZipEntry(Backup.JOURNAL))
             var hlc = ""
@@ -73,7 +78,6 @@ class BackupExporter @Inject constructor(
         }
         BackupExport(written, photos.size, restaurants.size, visits.size)
     }
-
 
     companion object {
         const val PAGE = 500

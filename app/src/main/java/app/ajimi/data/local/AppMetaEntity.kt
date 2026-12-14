@@ -9,10 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 /** Réglages techniques de ce téléphone (identifiant du carnet, du membre…), jamais synchronisés. */
 @Entity(tableName = "app_meta")
-data class AppMetaEntity(
-    @PrimaryKey val key: String,
-    val value: String,
-)
+data class AppMetaEntity(@PrimaryKey val key: String, val value: String)
 
 @Dao
 interface AppMetaDao {

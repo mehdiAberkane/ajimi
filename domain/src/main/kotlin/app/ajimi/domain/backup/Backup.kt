@@ -27,14 +27,16 @@ object Backup {
     const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
     const val MAX_ZIP_ENTRIES = 100_000
 
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     fun encodeManifest(manifest: BackupManifest): String = json.encodeToString(BackupManifest.serializer(), manifest)
 
     /** `null` si ce n'est pas un manifeste de sauvegarde Ajimi qu'on sait lire. */
-    fun decodeManifest(text: String): BackupManifest? =
-        runCatching { json.decodeFromString(BackupManifest.serializer(), text) }.getOrNull()
-            ?.takeIf { it.format == FORMAT && it.version in 1..VERSION && it.notebookId.isNotBlank() }
+    fun decodeManifest(text: String): BackupManifest? = runCatching { json.decodeFromString(BackupManifest.serializer(), text) }.getOrNull()
+        ?.takeIf { it.format == FORMAT && it.version in 1..VERSION && it.notebookId.isNotBlank() }
 
     fun encodeEntry(entry: JournalEntry): String = json.encodeToString(JournalEntry.serializer(), entry)
 
@@ -45,9 +47,8 @@ object Backup {
     }
 
     /** L'empreinte d'une photo d'après son chemin dans l'archive, ou `null` si ce n'est pas une photo. */
-    fun photoHash(path: String): String? =
-        path.removePrefix(PHOTOS_DIR).removeSuffix(PHOTO_EXTENSION)
-            .takeIf { path.startsWith(PHOTOS_DIR) && path.endsWith(PHOTO_EXTENSION) && it.matches(Regex("^[0-9a-f]{64}$")) }
+    fun photoHash(path: String): String? = path.removePrefix(PHOTOS_DIR).removeSuffix(PHOTO_EXTENSION)
+        .takeIf { path.startsWith(PHOTOS_DIR) && path.endsWith(PHOTO_EXTENSION) && it.matches(Regex("^[0-9a-f]{64}$")) }
 }
 
 @Serializable
@@ -68,7 +69,7 @@ data class BackupManifest(
  */
 object CsvWriter {
     const val SEPARATOR = ';'
-    const val BOM = "﻿"
+    const val BOM = "\uFEFF"
 
     fun cell(value: String): String {
         val safe = if (value.firstOrNull() in setOf('=', '+', '-', '@', '\t', '\r')) "'$value" else value
@@ -78,6 +79,5 @@ object CsvWriter {
 
     fun row(values: List<String>): String = values.joinToString(SEPARATOR.toString(), transform = ::cell) + "\r\n"
 
-    fun table(header: List<String>, rows: List<List<String>>): String =
-        BOM + row(header) + rows.joinToString("") { row(it) }
+    fun table(header: List<String>, rows: List<List<String>>): String = BOM + row(header) + rows.joinToString("") { row(it) }
 }

@@ -31,11 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 
 @Composable
-fun OnboardingScreen(
-    pendingInvitation: String?,
-    onInvitationConsumed: () -> Unit,
-    viewModel: OnboardingViewModel = hiltViewModel(),
-) {
+fun OnboardingScreen(pendingInvitation: String?, onInvitationConsumed: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(pendingInvitation) {
@@ -92,8 +88,11 @@ fun OnboardingScreen(
                     supportingText = {
                         Text(
                             stringResource(
-                                if (state.invitationError) R.string.onboarding_invitation_error
-                                else R.string.onboarding_invitation_help,
+                                if (state.invitationError) {
+                                    R.string.onboarding_invitation_error
+                                } else {
+                                    R.string.onboarding_invitation_help
+                                },
                             ),
                         )
                     },

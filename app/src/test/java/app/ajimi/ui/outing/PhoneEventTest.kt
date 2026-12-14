@@ -10,7 +10,8 @@ import kotlin.test.assertEquals
 
 class PhoneEventTest {
     private val zone = ZoneId.of("Europe/Paris")
-    private val draft = OutingDraft(title = " Anniversaire ", date = LocalDate.of(2030, 6, 14), time = LocalTime.of(23, 0), note = " table ")
+    private val draft =
+        OutingDraft(title = " Anniversaire ", date = LocalDate.of(2030, 6, 14), time = LocalTime.of(23, 0), note = " table ")
 
     @Test
     fun `the event lasts two hours, past midnight if needed`() {

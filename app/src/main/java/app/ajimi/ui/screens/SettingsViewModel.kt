@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import app.ajimi.BuildConfig
 import app.ajimi.data.NotebookSetup
 import app.ajimi.data.achievement.AchievementNotifier
-import app.ajimi.data.notify.ChangeNotifier
-import app.ajimi.data.notify.LongTimeReminders
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
+import app.ajimi.data.notify.ChangeNotifier
+import app.ajimi.data.notify.LongTimeReminders
 import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus

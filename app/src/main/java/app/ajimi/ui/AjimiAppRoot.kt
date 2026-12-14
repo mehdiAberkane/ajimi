@@ -18,10 +18,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -33,33 +33,31 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.ajimi.R
+import app.ajimi.ui.achievement.AchievementsScreen
+import app.ajimi.ui.appearance.AppearanceScreen
+import app.ajimi.ui.backup.BackupScreen
+import app.ajimi.ui.map.MapScreen
+import app.ajimi.ui.navigation.AchievementsRoute
+import app.ajimi.ui.navigation.AppearanceRoute
+import app.ajimi.ui.navigation.BackupRoute
+import app.ajimi.ui.navigation.CalendarRoute
+import app.ajimi.ui.navigation.DishEditRoute
+import app.ajimi.ui.navigation.MapRoute
+import app.ajimi.ui.navigation.OutingEditRoute
+import app.ajimi.ui.navigation.PeopleRoute
+import app.ajimi.ui.navigation.PersonRoute
+import app.ajimi.ui.navigation.RestaurantEditRoute
+import app.ajimi.ui.navigation.RestaurantRoute
 import app.ajimi.ui.navigation.SettingsRoute
+import app.ajimi.ui.navigation.StatsRoute
+import app.ajimi.ui.navigation.TakeoutImportRoute
 import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
-import app.ajimi.ui.navigation.MapRoute
-import app.ajimi.ui.navigation.CalendarRoute
-import app.ajimi.ui.navigation.OutingEditRoute
-import app.ajimi.ui.outing.CalendarScreen
-import app.ajimi.ui.outing.OutingEditScreen
-import app.ajimi.ui.map.MapScreen
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TriedRoute
-import app.ajimi.ui.navigation.RestaurantEditRoute
-import app.ajimi.ui.navigation.DishEditRoute
-import app.ajimi.ui.navigation.PeopleRoute
-import app.ajimi.ui.navigation.TakeoutImportRoute
-import app.ajimi.ui.navigation.BackupRoute
-import app.ajimi.ui.navigation.AppearanceRoute
-import app.ajimi.ui.appearance.AppearanceScreen
-import app.ajimi.ui.achievement.AchievementsScreen
-import app.ajimi.ui.navigation.AchievementsRoute
-import app.ajimi.ui.navigation.StatsRoute
-import app.ajimi.ui.stats.StatsScreen
-import app.ajimi.ui.takeout.TakeoutImportScreen
-import app.ajimi.ui.backup.BackupScreen
-import app.ajimi.ui.navigation.PersonRoute
-import app.ajimi.ui.navigation.RestaurantRoute
 import app.ajimi.ui.navigation.VisitEditRoute
+import app.ajimi.ui.outing.CalendarScreen
+import app.ajimi.ui.outing.OutingEditScreen
 import app.ajimi.ui.person.PeopleScreen
 import app.ajimi.ui.person.PersonScreen
 import app.ajimi.ui.restaurant.DishEditScreen
@@ -68,6 +66,8 @@ import app.ajimi.ui.restaurant.RestaurantEditScreen
 import app.ajimi.ui.restaurant.RestaurantListScreen
 import app.ajimi.ui.restaurant.VisitEditScreen
 import app.ajimi.ui.screens.SettingsScreen
+import app.ajimi.ui.stats.StatsScreen
+import app.ajimi.ui.takeout.TakeoutImportScreen
 import app.ajimi.ui.tonight.TonightScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -223,11 +223,9 @@ private fun NavHostController.isShowing(route: Any): Boolean {
     }
 }
 
-private fun NavDestination?.has(route: kotlin.reflect.KClass<*>): Boolean =
-    this?.hierarchy?.any { it.hasRoute(route) } == true
+private fun NavDestination?.has(route: kotlin.reflect.KClass<*>): Boolean = this?.hierarchy?.any { it.hasRoute(route) } == true
 
-private fun NavDestination?.isOn(tab: TopLevelTab): Boolean =
-    this?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
+private fun NavDestination?.isOn(tab: TopLevelTab): Boolean = this?.hierarchy?.any { it.hasRoute(tab.route::class) } == true
 
 /** Un seul exemplaire de chaque onglet dans la pile, et chacun garde son état quand on en change. */
 private fun NavHostController.navigateToTab(tab: TopLevelTab) {

@@ -68,8 +68,7 @@ class NotebookSession @Inject constructor(
     }
 
     /** Change seulement les champs donnés. */
-    suspend fun patch(type: EntityType, id: String, fields: Map<String, JsonElement>): JournalEntry =
-        write(type, id, fields)
+    suspend fun patch(type: EntityType, id: String, fields: Map<String, JsonElement>): JournalEntry = write(type, id, fields)
 
     private suspend fun write(type: EntityType, id: String, fields: Map<String, JsonElement>): JournalEntry =
         parts().writer.write(type, id, JsonObject(fields)).also { if (quiet.get() == 0) syncTrigger.requestSoon() }

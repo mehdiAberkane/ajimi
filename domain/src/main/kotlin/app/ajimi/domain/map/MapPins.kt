@@ -68,10 +68,9 @@ data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
         }
 
         /** Une position utilisable ; (0, 0), au large de l'Afrique, est une valeur par défaut, pas un resto. */
-        fun hasPosition(latitude: Double?, longitude: Double?): Boolean =
-            latitude != null && longitude != null &&
-                latitude.isFinite() && longitude.isFinite() &&
-                latitude in -90.0..90.0 && longitude in -180.0..180.0 &&
-                !(latitude == 0.0 && longitude == 0.0)
+        fun hasPosition(latitude: Double?, longitude: Double?): Boolean = latitude != null && longitude != null &&
+            latitude.isFinite() && longitude.isFinite() &&
+            latitude in -90.0..90.0 && longitude in -180.0..180.0 &&
+            !(latitude == 0.0 && longitude == 0.0)
     }
 }

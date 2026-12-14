@@ -117,7 +117,11 @@ object PersonalStatsCalculator {
                     visits = group.sumOf { byRestaurant[it.id]?.size ?: 0 },
                 )
             }
-            .sortedWith(compareByDescending<CuisineCount> { it.restaurants }.thenByDescending { it.visits }.thenBy { TextKey.of(it.cuisine) })
+            .sortedWith(
+                compareByDescending<CuisineCount> {
+                    it.restaurants
+                }.thenByDescending { it.visits }.thenBy { TextKey.of(it.cuisine) },
+            )
             .take(CUISINES_SIZE)
 
         val allScores = visits.flatMap { it.scores.values }.filter { it in 1..10 }
@@ -140,11 +144,15 @@ object PersonalStatsCalculator {
             .sortedWith(compareByDescending<Regular> { it.visits }.thenBy { TextKey.of(it.name) })
             .take(REGULARS_SIZE)
 
-        val compared = if (me == null) emptyList() else byRestaurant.values.mapNotNull { group ->
-            val mine = Score.average(group.mapNotNull { it.scores[me] }) ?: return@mapNotNull null
-            val theirs = Score.average(group.flatMap { visit -> visit.scores.filterKeys { it != me }.values })
-                ?: return@mapNotNull null
-            Disagreement(group.first().restaurantId, group.first().restaurantName, mine, theirs)
+        val compared = if (me == null) {
+            emptyList()
+        } else {
+            byRestaurant.values.mapNotNull { group ->
+                val mine = Score.average(group.mapNotNull { it.scores[me] }) ?: return@mapNotNull null
+                val theirs = Score.average(group.flatMap { visit -> visit.scores.filterKeys { it != me }.values })
+                    ?: return@mapNotNull null
+                Disagreement(group.first().restaurantId, group.first().restaurantName, mine, theirs)
+            }
         }
 
         return PersonalStats(

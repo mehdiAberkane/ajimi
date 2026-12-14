@@ -9,7 +9,10 @@ import kotlin.test.assertTrue
 class AchievementsTest {
     private val visits = listOf(
         AchievementVisit(
-            "a", "Kintaro", "Japonais", "Opéra",
+            "a",
+            "Kintaro",
+            "Japonais",
+            "Opéra",
             dishes = listOf(AchievementDish("Râmen au porc", mapOf("me" to 10)), AchievementDish("Gyoza", mapOf("zoe" to 2))),
             scores = mapOf("me" to 9, "zoe" to 4),
             criteria = mapOf("me" to Criterion.entries.toSet(), "zoe" to setOf(Criterion.FOOD)),
@@ -43,13 +46,24 @@ class AchievementsTest {
     @Test
     fun `each member has their own`() {
         fun of(id: String) = Achievements.member(visits, id).associate { it.trophy to it.value }
-        assertEquals(mapOf(Trophy.RATINGS to 3, Trophy.DISH_RATINGS to 1, Trophy.PERFECT to 1, Trophy.HARSH to 1, Trophy.DETAILED to 1), of("me"))
-        assertEquals(mapOf(Trophy.RATINGS to 2, Trophy.DISH_RATINGS to 1, Trophy.PERFECT to 0, Trophy.HARSH to 1, Trophy.DETAILED to 0), of("zoe"))
+        assertEquals(
+            mapOf(Trophy.RATINGS to 3, Trophy.DISH_RATINGS to 1, Trophy.PERFECT to 1, Trophy.HARSH to 1, Trophy.DETAILED to 1),
+            of("me"),
+        )
+        assertEquals(
+            mapOf(Trophy.RATINGS to 2, Trophy.DISH_RATINGS to 1, Trophy.PERFECT to 0, Trophy.HARSH to 1, Trophy.DETAILED to 0),
+            of("zoe"),
+        )
     }
 
     @Test
     fun `an empty notebook has nothing yet`() {
-        assertTrue((Achievements.notebook(emptyList(), true) + Achievements.member(emptyList(), "me")).all { it.value == 0 && it.obtained.isEmpty() })
+        assertTrue(
+            (Achievements.notebook(emptyList(), true) + Achievements.member(emptyList(), "me")).all {
+                it.value == 0 &&
+                    it.obtained.isEmpty()
+            },
+        )
     }
 
     @Test

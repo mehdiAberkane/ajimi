@@ -65,11 +65,7 @@ internal val AjimiDarkColors = darkColorScheme(
 
 /** Le thème choisi dans « Apparence » ; par défaut, la palette Ajimi qui suit le mode du téléphone. */
 @Composable
-fun AjimiTheme(
-    palette: Palette = Palette.DEFAULT,
-    mode: ThemeMode = ThemeMode.SYSTEM,
-    content: @Composable () -> Unit,
-) {
+fun AjimiTheme(palette: Palette = Palette.DEFAULT, mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
     val dark = palette.isDark(mode, isSystemInDarkTheme())
     MaterialTheme(
         colorScheme = palette.scheme(dark),

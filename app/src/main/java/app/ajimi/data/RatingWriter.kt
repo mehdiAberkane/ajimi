@@ -13,10 +13,7 @@ import javax.inject.Singleton
  * son id est déduit de (cible, membre), donc chaque téléphone écrit chacun leur ligne.
  */
 @Singleton
-class RatingWriter @Inject constructor(
-    private val dao: VisitDao,
-    private val session: NotebookSession,
-) {
+class RatingWriter @Inject constructor(private val dao: VisitDao, private val session: NotebookSession) {
     /** Ma note pour [targetId] ; `null` la retire. */
     suspend fun rate(targetType: String, targetId: String, score: Int?, now: Long = System.currentTimeMillis()) {
         require(score == null || Score.isValid(score)) { "Note hors de 1..10" }

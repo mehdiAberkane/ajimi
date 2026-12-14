@@ -55,17 +55,15 @@ class VisitRepository @Inject constructor(
     private val session: NotebookSession,
     private val ratings: RatingWriter,
 ) {
-    fun observeForRestaurant(restaurantId: String): Flow<List<VisitWithRatings>> =
-        combine(
-            dao.observeForRestaurant(restaurantId),
-            dao.observeVisitRatings(restaurantId),
-            dao.observeCriterionRatings(restaurantId),
-            ::visitsWithRatings,
-        )
+    fun observeForRestaurant(restaurantId: String): Flow<List<VisitWithRatings>> = combine(
+        dao.observeForRestaurant(restaurantId),
+        dao.observeVisitRatings(restaurantId),
+        dao.observeCriterionRatings(restaurantId),
+        ::visitsWithRatings,
+    )
 
     /** Id du resto → moyenne de chaque critère noté. */
-    fun observeCriterionAverages(): Flow<Map<String, Map<Criterion, Double>>> =
-        dao.observeCriterionAverages().map(::criteriaByRestaurant)
+    fun observeCriterionAverages(): Flow<Map<String, Map<Criterion, Double>>> = dao.observeCriterionAverages().map(::criteriaByRestaurant)
 
     suspend fun get(id: String): VisitEntity? = dao.get(id)
 

@@ -40,10 +40,9 @@ object TastedDishes {
      * la moyenne porte sur toutes les notes. Les mieux notés d'abord.
      * @param dishes du plus récent au plus ancien : (nom, notes des membres).
      */
-    fun summarize(dishes: List<Pair<String, Collection<Int>>>): List<TastedDish> =
-        dishes.groupBy { TextKey.of(it.first) }.values
-            .map { group -> TastedDish(group.first().first, group.size, Score.average(group.flatMap { it.second })) }
-            .sortedWith(compareBy<TastedDish> { it.average == null }.thenByDescending { it.average ?: 0.0 }.thenBy { TextKey.of(it.name) })
+    fun summarize(dishes: List<Pair<String, Collection<Int>>>): List<TastedDish> = dishes.groupBy { TextKey.of(it.first) }.values
+        .map { group -> TastedDish(group.first().first, group.size, Score.average(group.flatMap { it.second })) }
+        .sortedWith(compareBy<TastedDish> { it.average == null }.thenByDescending { it.average ?: 0.0 }.thenBy { TextKey.of(it.name) })
 
     /** Moyenne minimale d'un plat recommandé. */
     const val RECOMMEND_AVERAGE = 7.0

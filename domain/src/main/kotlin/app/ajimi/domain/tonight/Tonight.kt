@@ -27,8 +27,10 @@ data class Candidate(
 
 enum class Status {
     ALL,
+
     /** Jamais testé. */
     TO_TRY,
+
     /** Testé et bien noté : on sait que ce sera bon. */
     SAFE_BET,
 }
@@ -72,8 +74,7 @@ object Tonight {
         candidates.filter { matches(it, f, now) }
 
     /** Les valeurs proposées pour un filtre (quartiers, cuisines) : sans doublon ni vide, triées. */
-    fun choices(values: List<String>): List<String> =
-        values.filter { it.isNotBlank() }.distinctBy(TextKey::of).sortedBy(TextKey::of)
+    fun choices(values: List<String>): List<String> = values.filter { it.isNotBlank() }.distinctBy(TextKey::of).sortedBy(TextKey::of)
 
     /** Un resto au hasard parmi les résultats, si possible différent du précédent. */
     fun pick(results: List<Candidate>, previous: String? = null, random: Random = Random.Default): Candidate? {

@@ -12,9 +12,9 @@ import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.OutingDao
 import app.ajimi.data.local.PersonDao
 import app.ajimi.data.local.PhotoDao
-import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.local.VisitDao
+import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.data.sync.SyncTrigger
 import app.ajimi.data.sync.WorkManagerSyncTrigger
 import app.ajimi.domain.meta.AppMetaRepository

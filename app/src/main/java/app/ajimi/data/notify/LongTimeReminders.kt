@@ -40,10 +40,7 @@ import javax.inject.Singleton
  * carnet ; au plus un par semaine, en journée. Le réglage et les jours des rappels restent sur ce téléphone.
  */
 @Singleton
-class LongTimeReminders @Inject constructor(
-    @param:ApplicationContext private val context: Context,
-    private val db: AjimiDatabase,
-) {
+class LongTimeReminders @Inject constructor(@param:ApplicationContext private val context: Context, private val db: AjimiDatabase) {
     private val prefs = context.getSharedPreferences("notifications", Context.MODE_PRIVATE)
     private val mutableEnabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
 
@@ -73,11 +70,10 @@ class LongTimeReminders @Inject constructor(
         }
     }
 
-    private fun remindedOn(): Map<String, Long> =
-        prefs.getStringSet(KEY_REMINDED, emptySet()).orEmpty().mapNotNull { entry ->
-            val id = entry.substringBeforeLast('|')
-            entry.substringAfterLast('|').toLongOrNull()?.let { id to it }
-        }.toMap()
+    private fun remindedOn(): Map<String, Long> = prefs.getStringSet(KEY_REMINDED, emptySet()).orEmpty().mapNotNull { entry ->
+        val id = entry.substringBeforeLast('|')
+        entry.substringAfterLast('|').toLongOrNull()?.let { id to it }
+    }.toMap()
 
     private fun show(reminder: LongTimeReminder) {
         val res = context.resources
@@ -85,7 +81,13 @@ class LongTimeReminders @Inject constructor(
             val years = reminder.months / 12
             res.getQuantityString(R.plurals.long_time_years, years, years, reminder.name, Ranking.format(reminder.average))
         } else {
-            res.getQuantityString(R.plurals.long_time_months, reminder.months, reminder.months, reminder.name, Ranking.format(reminder.average))
+            res.getQuantityString(
+                R.plurals.long_time_months,
+                reminder.months,
+                reminder.months,
+                reminder.name,
+                Ranking.format(reminder.average),
+            )
         }
         val channel = NotificationChannel(CHANNEL, context.getString(R.string.long_time_channel), NotificationManager.IMPORTANCE_LOW)
             .apply { description = context.getString(R.string.long_time_channel_description) }

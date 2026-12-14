@@ -26,10 +26,7 @@ import java.io.IOException
  * Le curseur est la liste des fichiers déjà lus : un fichier arrivé en retard (l'outil de synchro ne
  * garantit aucun ordre) est quand même lu au passage suivant.
  */
-class FolderSyncBackend(
-    private val store: FileStore,
-    private val notebookId: String,
-) : SyncBackend {
+class FolderSyncBackend(private val store: FileStore, private val notebookId: String) : SyncBackend {
 
     init {
         require(FileStore.isSafe(notebookId)) { "Identifiant de carnet invalide" }
