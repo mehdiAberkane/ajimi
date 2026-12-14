@@ -231,6 +231,12 @@
     <string name="visit_price">Prix payé (€)</string>
     <string name="visit_price_help">Facultatif : le total de l\'addition.</string>
     <string name="visit_price_error">Montant invalide. Écris-le comme 42 ou 38,50.</string>
+    <string name="receipt_camera">Photographier le ticket</string>
+    <string name="receipt_gallery">Ticket depuis la galerie</string>
+    <string name="receipt_reading">Lecture du ticket…</string>
+    <string name="receipt_found">Total lu sur le ticket : vérifie-le avant d\'enregistrer.</string>
+    <string name="receipt_choose">Total non reconnu. Choisis le bon montant ou écris-le :</string>
+    <string name="receipt_nothing">Aucun montant lu. Réessaie avec le ticket à plat et bien éclairé, ou écris-le.</string>
     <string name="visit_comment">Commentaire</string>
     <string name="visit_score_later">Chaque membre donne sa note depuis son téléphone.</string>
     <string name="visit_delete_title">Supprimer cette visite ?</string>

@@ -80,6 +80,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth(),
         )
+        ReceiptPrice(state.receipt, onPhoto = viewModel::readReceipt, onAmount = viewModel::price)
         OutlinedTextField(
             value = state.draft.comment,
             onValueChange = { v -> viewModel.edit { it.copy(comment = v.take(VisitForm.COMMENT_MAX + 20)) } },

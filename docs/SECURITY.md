@@ -80,7 +80,16 @@ nom, la cuisine, le quartier et la note d'un resto : visible de qui voit l'écra
 récepteur n'est pas exporté ; l'écran qu'il ouvre (« Ce soir ? » ou une fiche) passe par une
 intention explicite vers l'activité, et l'id reçu ne sert qu'à naviguer.
 
-Aucun journal (`Log`), aucun outil d'analyse, aucune publicité.
+La lecture du ticket de caisse (AJI-23) se fait sur le téléphone, avec ML Kit de Google et son modèle
+embarqué dans l'application : ni la photo ni le texte lu ne sortent, ni ne sont gardés (la photo prise
+depuis Ajimi est un fichier temporaire, effacé après lecture). Seul le prix va dans le carnet. ML Kit
+envoie d'habitude des mesures d'usage à Google (modèle du téléphone, version de l'app, identifiant
+d'installation, durées) : les composants qui les transportent (`datatransport`) sont retirés du manifeste,
+et chaque mesure est jetée sur place, sans être stockée. La tâche Gradle `verifyNoTelemetry` fait échouer
+le build s'ils reviennent. Mesuré sur l'émulateur, version de release : zéro octet échangé pendant et après
+la lecture. À refaire à chaque montée de version de ML Kit, qui n'offre pas d'option officielle pour cela.
+
+Aucun journal (`Log`), aucun outil d'analyse actif, aucune publicité.
 
 ## Sauvegarde Android
 

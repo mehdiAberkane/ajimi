@@ -30,19 +30,7 @@ class PhotoImporter @Inject constructor(
 ) {
     /** @return `null` si l'image est illisible. */
     suspend fun import(uri: Uri): ImportedPhoto? = withContext(Dispatchers.IO) {
-        val bitmap = try {
-            val source = ImageDecoder.createSource(context.contentResolver, uri)
-            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                val target = PhotoSize.fit(info.size.width, info.size.height)
-                decoder.setTargetSize(target.width, target.height)
-                // Un bitmap logiciel, pour pouvoir le compresser.
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
-        } catch (_: IOException) {
-            return@withContext null
-        } catch (_: SecurityException) {
-            return@withContext null
-        }
+        val bitmap = decodePhoto(context, uri, PhotoSize.MAX_SIDE) ?: return@withContext null
         try {
             val bytes = ByteArrayOutputStream().use { out ->
                 @Suppress("DEPRECATION")
@@ -57,4 +45,19 @@ class PhotoImporter @Inject constructor(
             bitmap.recycle()
         }
     }
+}
+
+/** Décode une image choisie, réduite à [maxSide] et remise à l'endroit ; `null` si elle est illisible. */
+internal fun decodePhoto(context: Context, uri: Uri, maxSide: Int): Bitmap? = try {
+    val source = ImageDecoder.createSource(context.contentResolver, uri)
+    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        val target = PhotoSize.fit(info.size.width, info.size.height, maxSide)
+        decoder.setTargetSize(target.width, target.height)
+        // Un bitmap logiciel, pour pouvoir lire ses pixels.
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+} catch (_: IOException) {
+    null
+} catch (_: SecurityException) {
+    null
 }
