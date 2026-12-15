@@ -28,3 +28,12 @@ updates:
       # init et analyze doivent rester à la même version, sinon CodeQL refuse de tourner.
       codeql:
         patterns: ["github/codeql-action/*", "github/codeql-action"]
+
+  # Image de base du serveur de synchro (server/Dockerfile).
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: weekly
+    # Une version doit être publiée depuis une semaine : le temps qu'une image piégée soit retirée (zizmor).
+    cooldown:
+      default-days: 7
