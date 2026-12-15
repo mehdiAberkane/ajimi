@@ -3,7 +3,7 @@
 #   ./gradlew :server:installDist
 #   docker build -f server/Dockerfile -t ajimi-server .
 # Le serveur écoute en HTTP sur le port 8080 du conteneur : mettre un reverse proxy TLS devant (AJI-37).
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 
 RUN addgroup -S ajimi && adduser -S -G ajimi -H ajimi \
     && mkdir -p /data && chown ajimi:ajimi /data
