@@ -9,7 +9,7 @@ Le cadrage complet est dans le contexte du tableau Todoom **« Ajimi »** (clé 
 |---|---|
 | `app/` | Android : UI Compose (`ui/`), base Room (`data/local/`), implémentations des dépôts (`data/`), injection Hilt (`di/`). |
 | `domain/` | Kotlin pur : modèles, interfaces des dépôts, cas d'usage. Aucune dépendance Android ni Room. |
-| `sync/` | Kotlin pur : interface `SyncBackend`, enveloppes du journal, empreintes SHA-256, chiffrement (`crypto/`). |
+| `sync/` | Kotlin pur : interface `SyncBackend`, enveloppes du journal, empreintes SHA-256, chiffrement (`crypto/`), transport Firebase (`firebase/`). |
 | `firebase/` | Règles d'accès Firestore (voir `docs/FIREBASE.md`). Tests : `sync/`, paquet `firebase`. |
 
 Règles :
@@ -46,8 +46,8 @@ Tickets sur le tableau Todoom **« Ajimi »** (clé `AJI`), via la commande `tod
 ```bash
 ./gradlew ktlintFormat   # met en forme ; la CI refuse un code mal formaté (ktlintCheck)
 ./gradlew test lint assembleDebug assembleRelease
-tools/firestore-emulator.sh ./gradlew :sync:firestoreTest   # règles d'accès Firebase
-python3 tools/coverage.py        # après ./gradlew coverage : la CI refuse un module sous son seuil
+tools/firestore-emulator.sh ./gradlew :sync:firestoreTest   # règles d'accès et synchro Firebase
+./gradlew coverage && python3 tools/coverage.py   # après l'émulateur, dont les tests comptent : la CI refuse un module sous son seuil
 ```
 
 ktlint supprime les caractères invisibles écrits tels quels dans une chaîne (U+FEFF…) : les écrire `\uFEFF`.

@@ -14,6 +14,7 @@ import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.JournalWriter
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.sync.InMemorySyncBackend
+import app.ajimi.sync.PullResult
 import app.ajimi.sync.SyncBackend
 import app.ajimi.sync.SyncCursor
 import app.ajimi.sync.SyncEnvelope
@@ -329,5 +330,53 @@ class SyncEngineTest {
         // L'horloge n'a pas avancé jusqu'à l'entrée refusée seule : elle suit l'entrée acceptée.
         assertEquals(6_000L, clock.last().wallMillis)
         assertEquals(0, engine.run().received)
+    }
+
+    @Test
+    fun `entries the transport refuses are kept and do not hold back the next ones`() = runTest {
+        val shared = InMemorySyncBackend()
+        var refusing = true
+        // Un transport qui refuse les restos impairs, comme Firebase une entrée datée trop loin dans le futur.
+        val picky = object : SyncBackend by shared {
+            override suspend fun push(envelopes: List<SyncEnvelope>): Set<String> {
+                val refused = envelopes.filter { refusing && "odd" in it.body }
+                shared.push(envelopes - refused.toSet())
+                return refused.map { it.id }.toSet()
+            }
+        }
+        val a = Phone("member-a", notebook, picky) { 1_000L }
+        val count = SyncEngine.BATCH_SIZE * 2 + 10
+        repeat(count) {
+            a.writer.write(
+                EntityType.RESTAURANT,
+                (
+                    if (it % 2 ==
+                        1
+                    ) {
+                        "odd"
+                    } else {
+                        "even"
+                    }
+                    ) + it,
+                buildJsonObject { put("name", "R$it") },
+            )
+        }
+
+        val first = a.engine.run()
+        assertEquals(count / 2, first.pushed)
+        assertEquals(count / 2, first.held)
+        refusing = false
+        val second = a.engine.run()
+        assertEquals(count / 2 to 0, second.pushed to second.held)
+        assertEquals(count, shared.pull(null).envelopes.size)
+    }
+
+    @Test
+    fun `what the transport discarded counts as rejected`() = runTest {
+        val damaged = object : SyncBackend by InMemorySyncBackend() {
+            override suspend fun pull(since: SyncCursor?) = PullResult(emptyList(), SyncCursor("1"), rejected = 2)
+        }
+        val report = Phone("member-a", notebook, damaged) { 1_000L }.engine.run()
+        assertEquals(2 to 2, report.received to report.rejected)
     }
 }

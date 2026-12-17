@@ -1,6 +1,7 @@
 """Résume la couverture des tests unitaires (rapports JaCoCo) et échoue si un module passe sous son seuil.
 
-Usage : ./gradlew coverage && python3 tools/coverage.py
+Usage : tools/firestore-emulator.sh ./gradlew :sync:firestoreTest, puis ./gradlew coverage && python3 tools/coverage.py
+(sans l'émulateur, le transport Firebase de sync ne compte pas comme testé)
 Écrit aussi le tableau dans $GITHUB_STEP_SUMMARY (page du job GitHub) quand la variable existe.
 """
 import os
@@ -11,7 +12,7 @@ import xml.etree.ElementTree as ET
 # À relever quand la couverture monte ; les baisser est un choix à expliquer dans la PR.
 MODULES = {
     "domain": ("domain/build/reports/jacoco/test/jacocoTestReport.xml", 98),
-    "sync": ("sync/build/reports/jacoco/test/jacocoTestReport.xml", 84),
+    "sync": ("sync/build/reports/jacoco/test/jacocoTestReport.xml", 95),
     "server": ("server/build/reports/jacoco/test/jacocoTestReport.xml", 85),
     "app": ("app/build/reports/coverage/test/debug/report.xml", 11),
 }

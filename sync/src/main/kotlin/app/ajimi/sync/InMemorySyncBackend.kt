@@ -13,8 +13,9 @@ class InMemorySyncBackend : SyncBackend {
     private val ids = mutableSetOf<String>()
     private val photos = mutableMapOf<String, ByteArray>()
 
-    override suspend fun push(envelopes: List<SyncEnvelope>) = mutex.withLock {
+    override suspend fun push(envelopes: List<SyncEnvelope>): Set<String> = mutex.withLock {
         envelopes.forEach { if (ids.add(it.id)) log += it }
+        emptySet()
     }
 
     override suspend fun pull(since: SyncCursor?): PullResult = mutex.withLock {

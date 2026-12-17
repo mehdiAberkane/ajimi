@@ -26,7 +26,7 @@ data class Write(val path: String, val fields: Map<String, Any?>?, val merge: Bo
 
 /** Petit client REST de l'émulateur Firestore : de quoi jouer les règles avec n'importe quel compte. */
 class FirestoreEmulator {
-    private val host = checkNotNull(System.getenv("FIRESTORE_EMULATOR_HOST")) {
+    val host = checkNotNull(System.getenv("FIRESTORE_EMULATOR_HOST")) {
         "Émulateur absent : lancer tools/firestore-emulator.sh ./gradlew :sync:firestoreTest"
     }
     private val http = HttpClient.newHttpClient()
@@ -88,6 +88,7 @@ class FirestoreEmulator {
         when (value) {
             null -> put("nullValue", JsonNull)
             is String -> put("stringValue", value)
+            is Boolean -> put("booleanValue", value)
             is Int -> put("integerValue", value.toString())
             is Double -> put("doubleValue", value)
             is ByteArray -> put("bytesValue", Base64.getEncoder().encodeToString(value))
@@ -97,7 +98,7 @@ class FirestoreEmulator {
     }
 
     /** L'émulateur accepte un jeton sans signature ; le vrai service, jamais. */
-    private fun unsignedToken(uid: String): String {
+    fun unsignedToken(uid: String): String {
         val now = Instant.now().epochSecond
         val claims = buildJsonObject {
             put("iss", "https://securetoken.google.com/$PROJECT")

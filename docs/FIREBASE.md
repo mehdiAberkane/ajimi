@@ -1,7 +1,8 @@
-# Firebase (AJI-70)
+# Firebase (AJI-70, AJI-71)
 
 Firebase remplacera le dossier partagé pour échanger le carnet entre les membres (AJI-70, 71, 72). **L'appli ne
-s'y connecte pas encore** : ce dépôt ne contient pour l'instant que les règles d'accès et leurs tests.
+s'y connecte pas encore** : les règles d'accès et le transport (`FirebaseSyncBackend`) sont prêts et testés sur
+l'émulateur ; les brancher dans l'appli est AJI-72.
 
 ## Principe
 
@@ -20,7 +21,9 @@ s'y connecte pas encore** : ce dépôt ne contient pour l'instant que les règle
 - **Invitation** : un code tiré au hasard, valable une fois et 24 h au plus, fait pour un membre précis.
 - **Journal** : une entrée ne se modifie pas et ne s'efface pas. Elle est refusée si elle est datée de plus de 24 h
   dans le futur, si son horloge n'est pas celle de son auteur, ou si elle dépasse 193 Kio.
-- **Photos** et suppression du carnet : pas encore permises (AJI-71, AJI-72).
+- **Photos** : posées d'un bloc, 5 Mo au plus, jamais remplacées. Tout membre peut en effacer une : les règles ne
+  peuvent pas lire le journal pour savoir si elle sert encore. Un téléphone qui l'a gardée la remet.
+- **Suppression du carnet** : pas encore permise (AJI-72).
 
 ## Chiffrement (AJI-53)
 
@@ -34,12 +37,39 @@ AES-256-GCM. La clé fait 32 octets tirés au hasard ; une sous-clé par usage (
 - **Les règles et la clé se complètent** : un téléphone retiré garde la clé, mais n'a plus accès à la base.
 - **La clé perdue ne se retrouve pas** : si plus aucun téléphone du carnet ne l'a, le contenu de Firebase est
   illisible. Elle devra aller dans la sauvegarde chiffrée (AJI-54).
-- **Pas encore fait** : créer la clé, la garder sur le téléphone et la donner dans l'invitation (AJI-72), et s'en
-  servir pour envoyer (AJI-71).
+- **Pas encore fait** : créer la clé, la garder sur le téléphone et la donner dans l'invitation (AJI-72).
 
 Le format (version 1) est figé par un test, calculé par une autre implémentation. Le changer demande une nouvelle version.
 
-## Tester les règles
+## Transport (AJI-71)
+
+`FirebaseSyncBackend` (module `sync`) parle à l'API web de Firestore, **sans bibliothèque Google** : l'APK ne grossit
+pas et aucune mesure d'usage n'y entre. `FirebaseAccount` crée le compte anonyme et renouvelle son jeton.
+
+- **Rien de sauté** : le serveur date une entrée un peu avant qu'elle ne soit visible. Chaque lecture reprend dix
+  minutes avant la précédente et ignore ce qu'elle a déjà rendu.
+- **Coupure** : un envoi passe en entier ou pas du tout. Renvoyer une entrée déjà arrivée est sans effet.
+- **Entrée refusée** (téléphone réglé plus d'un jour en avance, contenu trop gros) : gardée sur le téléphone et
+  renvoyée à chaque synchro, sans bloquer les autres.
+- **Photos** : découpées en morceaux de 1 Mo dans Firestore (Cloud Storage exige une carte bancaire).
+- **Erreurs** : quota atteint, téléphone retiré, compte perdu et panne sont distingués (`FirebaseException`).
+
+Quota gratuit par jour : 20 000 écritures et 50 000 lectures ; 1 Gio en tout.
+
+| | Coût |
+|---|---|
+| Premier envoi d'un carnet de 1 826 restos (2 307 entrées, mesuré) | 2 307 écritures, 12 demandes |
+| Première lecture de ce carnet par un autre téléphone | 2 307 lectures, 24 demandes |
+| Une photo | 2 écritures pour l'envoyer, 2 lectures pour la recevoir (1 de plus par Mo) |
+| Une synchro sans rien de neuf | 2 demandes, quelques lectures |
+
+Les règles ajoutent quelques lectures par demande. `firestore.indexes.json` retire les index inutiles, qui prendraient
+de la place.
+
+**À vérifier sur le vrai projet**, l'émulateur ne le dit pas : la taille des lots (200 entrées), le décompte réel du
+quota, et la création du compte anonyme.
+
+## Tester
 
 ```bash
 tools/firestore-emulator.sh ./gradlew :sync:firestoreTest
@@ -55,8 +85,8 @@ machine, sans compte ni projet. La CI lance les mêmes tests sur chaque PR.
 1. Créer le projet sans Google Analytics, sur l'offre gratuite Spark.
 2. Créer la base Firestore à **Paris (`europe-west9`)**, en mode production. L'emplacement est définitif.
 3. Authentication : activer seulement la connexion **anonyme**.
-4. Publier les règles, en nommant le projet (aucun n'est enregistré dans le dépôt, pour ne pas se tromper de cible) :
-   `cd firebase && npx firebase-tools deploy --only firestore:rules --project <projet>`
+4. Publier les règles et les index, en nommant le projet (aucun n'est enregistré dans le dépôt, pour ne pas se tromper de cible) :
+   `cd firebase && npx firebase-tools deploy --only firestore --project <projet>`
 5. Autoriser le carnet : créer un document vide `openings/<identifiant du carnet>`. Sans lui, personne ne peut créer
    de carnet : un inconnu ne peut donc pas remplir la base ni épuiser le quota gratuit avec le sien.
 

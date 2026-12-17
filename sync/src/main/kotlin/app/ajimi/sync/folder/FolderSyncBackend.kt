@@ -36,13 +36,14 @@ class FolderSyncBackend(private val store: FileStore, private val notebookId: St
     private val journalDir = root + JOURNAL
     private val photosDir = root + PHOTOS
 
-    override suspend fun push(envelopes: List<SyncEnvelope>) {
+    override suspend fun push(envelopes: List<SyncEnvelope>): Set<String> {
         envelopes.groupBy { it.authorId }.forEach { (author, batch) ->
             val sorted = batch.sortedBy { it.hlc }
             val name = sorted.first().hlc + EXTENSION
             val bytes = JSON.encodeToString(ListSerializer(WireEnvelope.serializer()), sorted.map(WireEnvelope::of))
             store.write(journalDir + author + name, bytes.encodeToByteArray())
         }
+        return emptySet()
     }
 
     override suspend fun pull(since: SyncCursor?): PullResult {

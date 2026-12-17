@@ -1,0 +1,50 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "journal",
+      "fieldPath": "authorId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "journal",
+      "fieldPath": "deviceId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "journal",
+      "fieldPath": "hlc",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "journal",
+      "fieldPath": "schemaVersion",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "journal",
+      "fieldPath": "body",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "photos",
+      "fieldPath": "deviceId",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "photos",
+      "fieldPath": "size",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "photos",
+      "fieldPath": "removed",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "parts",
+      "fieldPath": "data",
+      "indexes": []
+    }
+  ]
+}

@@ -154,7 +154,7 @@ Ces règles sont dans `JournalApplier` (module `domain`), par lequel passent aus
 faits sur le téléphone ; elles sont couvertes par `JournalApplierTest`, `FolderSyncBackendTest` et
 `PhotoSyncTest`.
 
-## Firebase (AJI-70)
+## Firebase (AJI-70, AJI-71)
 
 Choisi le 17/12/2026 pour remplacer le dossier partagé et le serveur auto-hébergé. **L'appli ne s'y connecte pas
 encore** : rien n'est envoyé. Qui peut faire quoi, et la mise en place : `docs/FIREBASE.md`.
@@ -163,11 +163,17 @@ encore** : rien n'est envoyé. Qui peut faire quoi, et la mise en place : `docs/
 - **Où vont les données** : la base sera à Paris, mais Firebase Authentication traite les siennes **aux États-Unis
   seulement** (compte anonyme, adresse IP gardée quelques semaines).
 - **Ce que Google pourra lire** : ni restos, ni notes, ni photos, chiffrés sur le téléphone avant l'envoi
-  (`NotebookCipher`, AES-256-GCM, AJI-53). Il verra les identifiants, les heures, les tailles et le nombre de photos.
+  (`NotebookCipher`, AES-256-GCM, AJI-53). Il verra les identifiants, les heures, les tailles et le nombre de photos,
+  et l'adresse IP de chaque téléphone. Les demandes ne disent rien du modèle du téléphone.
   La clé reste entre les membres. Elle protège le contenu envoyé, pas le téléphone : qui le déverrouille lit le carnet.
-- **Ce que les règles n'empêchent pas** : le propriétaire peut inviter un téléphone au nom d'un autre membre (c'est ce
-  qui permet de revenir après une perte) ; les membres voient l'inscription dans la liste des téléphones. Un inconnu
-  qui connaîtrait le projet peut créer des comptes anonymes vides et envoyer des demandes, toutes refusées.
+- **Ce qui est gardé sur le téléphone** : de quoi se reconnecter au compte anonyme. Qui le lit peut se faire passer pour
+  ce téléphone, sans pouvoir lire le contenu s'il n'a pas aussi la clé ; retirer le téléphone du carnet y met fin.
+- **Ce qui revient de Firebase** est une donnée externe : taille bornée, contenu authentifié par le chiffrement, puis
+  contrôlé comme celui du dossier. Une entrée abîmée ou falsifiée est écartée et comptée.
+- **Ce que les règles n'empêchent pas** : un membre peut effacer une photo du serveur ; le propriétaire peut inviter
+  un téléphone au nom d'un autre membre (c'est ce qui permet de revenir après une perte) ; les membres voient
+  l'inscription dans la liste des téléphones. Un inconnu qui connaîtrait le projet peut créer des comptes anonymes
+  vides et envoyer des demandes, toutes refusées.
 
 ## Serveur de synchro (AJI-20)
 
