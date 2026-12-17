@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -16,11 +17,21 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 
 /**
- * « Je suis ici » : la position approximative du téléphone (réseau, quelques centaines de mètres),
- * demandée une fois au moment du clic. Ajimi ne suit jamais la position et ne l'envoie nulle part.
+ * La position approximative du téléphone (réseau, quelques centaines de mètres), lue une fois : au clic sur
+ * « Je suis ici » (AJI-11) ou « Me localiser », et à l'ouverture de la carte (AJI-65). Ajimi ne la suit jamais.
+ * La carte centrée dessus montre la zone au serveur de tuiles (voir docs/SECURITY.md).
  */
 @Singleton
 class CurrentLocation @Inject constructor(@param:ApplicationContext private val context: Context) {
+
+    private val prefs = context.getSharedPreferences("location", Context.MODE_PRIVATE)
+
+    /** Vrai une seule fois : la carte ne redemande pas l'accès à chaque ouverture, le bouton est là pour ça. */
+    fun shouldAskOnMap(): Boolean {
+        if (hasPermission() || prefs.getBoolean(ASKED_ON_MAP, false)) return false
+        prefs.edit { putBoolean(ASKED_ON_MAP, true) }
+        return true
+    }
 
     fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -56,5 +67,6 @@ class CurrentLocation @Inject constructor(@param:ApplicationContext private val 
 
     private companion object {
         const val TIMEOUT_MILLIS = 20_000L
+        const val ASKED_ON_MAP = "asked_on_map"
     }
 }

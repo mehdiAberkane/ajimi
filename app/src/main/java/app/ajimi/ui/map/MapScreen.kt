@@ -1,9 +1,11 @@
 package app.ajimi.ui.map
 
+import android.Manifest
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +82,8 @@ private const val SOURCE = "ajimi-pins"
 private const val LAYER = "ajimi-pins-layer"
 private const val TRACK_SOURCE = "ajimi-track"
 private const val TRACK_LAYER = "ajimi-track-layer"
+private const val HERE_SOURCE = "ajimi-here"
+private const val HERE_LAYER = "ajimi-here-layer"
 private const val KIND = "kind"
 private const val ID = "id"
 
@@ -87,6 +91,10 @@ private val TO_TRY_COLOR = Color(0xFFE0892B)
 private val TRIED_COLOR = Color(0xFF5B7DB1)
 private val LOVED_COLOR = Color(0xFFB7472A)
 private val TRACK_COLOR = Color(0xFF6A3FA0)
+private val HERE_COLOR = Color(0xFF1E8E5A)
+
+/** À l'échelle d'une ville : la position n'est qu'approximative. */
+private const val HERE_ZOOM = 11.0
 
 @Composable
 fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel()) {
@@ -101,15 +109,46 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
     }
     val trip by viewModel.trip.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
+    val here by viewModel.here.collectAsStateWithLifecycle()
+    val locating by viewModel.locating.collectAsStateWithLifecycle()
+    val askAtOpening = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.locate(byUser = false)
+    }
+    val askByButton = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.locate(byUser = true) else viewModel.locationDenied()
+    }
+    LaunchedEffect(Unit) {
+        if (viewModel.hasLocationPermission()) {
+            viewModel.locate(byUser = false)
+        } else if (viewModel.shouldAskLocation()) {
+            askAtOpening.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
     // Beaucoup d'applis enregistrent un GPX sans type reconnu : on laisse tout choisir, la lecture trie.
     val pickTrack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), viewModel::openTrack)
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            PinMap(current, trip, onOpen, Modifier.fillMaxSize())
+            PinMap(current, trip, here, onOpen, Modifier.fillMaxSize())
             // En haut : le bas de la carte garde le logo et l'attribution d'OpenStreetMap, qui doivent rester visibles.
-            Legend(current, Modifier.align(Alignment.TopStart).padding(12.dp))
+            Legend(current, here != null, Modifier.align(Alignment.TopStart).padding(12.dp))
             if (trip == null) {
-                TrackButton(status, { pickTrack.launch(arrayOf("*/*")) }, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+                Column(
+                    Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    LocateButton(
+                        locating,
+                        {
+                            if (viewModel.hasLocationPermission()) {
+                                viewModel.locate(byUser = true)
+                            } else {
+                                askByButton.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                            }
+                        },
+                    )
+                    TrackButton(status) { pickTrack.launch(arrayOf("*/*")) }
+                }
             }
         }
         trip?.let { TripPanel(it, viewModel::setRadius, viewModel::closeTrip, onOpen, Modifier.fillMaxWidth().weight(1f)) }
@@ -117,21 +156,30 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
 }
 
 @Composable
-private fun TrackButton(status: TrackStatus, onClick: () -> Unit, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (status == TrackStatus.UNREADABLE) {
-            Card(Modifier.widthIn(max = 200.dp)) {
-                Text(
-                    stringResource(R.string.trip_unreadable),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(8.dp),
-                )
-            }
-        }
-        FilledTonalButton(onClick = onClick, enabled = status != TrackStatus.READING) {
-            Text(stringResource(if (status == TrackStatus.READING) R.string.trip_reading else R.string.trip_open))
-        }
+private fun LocateButton(status: LocateStatus, onClick: () -> Unit) {
+    if (status == LocateStatus.UNAVAILABLE) MapError(R.string.location_unavailable)
+    FilledTonalButton(onClick = onClick, enabled = status != LocateStatus.LOCATING) {
+        Text(stringResource(if (status == LocateStatus.LOCATING) R.string.map_locating else R.string.map_locate))
+    }
+}
+
+@Composable
+private fun TrackButton(status: TrackStatus, onClick: () -> Unit) {
+    if (status == TrackStatus.UNREADABLE) MapError(R.string.trip_unreadable)
+    FilledTonalButton(onClick = onClick, enabled = status != TrackStatus.READING) {
+        Text(stringResource(if (status == TrackStatus.READING) R.string.trip_reading else R.string.trip_open))
+    }
+}
+
+@Composable
+private fun MapError(@StringRes message: Int) {
+    Card(Modifier.widthIn(max = 200.dp)) {
+        Text(
+            stringResource(message),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(8.dp),
+        )
     }
 }
 
@@ -174,14 +222,15 @@ private fun TripPanel(trip: Trip, onRadius: (Int) -> Unit, onClose: () -> Unit, 
 }
 
 @Composable
-private fun PinMap(pins: MapPins, trip: Trip?, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, onOpen: (String) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val open by rememberUpdatedState(onOpen)
     val view = remember { mapView(context) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
-    // Ce qui est déjà cadré : la trace, ou tout le carnet (`Unit`). On ne recadre pas quand un resto change.
+    var moved by remember { mutableStateOf(false) }
+    // Ce qui est déjà cadré : la trace, ou l'ouverture (`Unit`). On ne recadre pas quand un resto change.
     var framed by remember { mutableStateOf<Any?>(null) }
 
     DisposableEffect(lifecycle, view) {
@@ -205,7 +254,12 @@ private fun PinMap(pins: MapPins, trip: Trip?, onOpen: (String) -> Unit, modifie
                 ready.addLayer(trackLayer())
                 ready.addSource(GeoJsonSource(SOURCE))
                 ready.addLayer(pinLayer())
+                ready.addSource(GeoJsonSource(HERE_SOURCE))
+                ready.addLayer(hereLayer())
                 style = ready
+            }
+            loaded.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved = true
             }
             loaded.addOnMapClickListener { point ->
                 val screen = loaded.projection.toScreenLocation(point)
@@ -230,9 +284,24 @@ private fun PinMap(pins: MapPins, trip: Trip?, onOpen: (String) -> Unit, modifie
         val target = trip?.track ?: Unit
         if (framed !== target) {
             // La carte vient de changer de hauteur : on cadre une fois la nouvelle taille connue.
-            view.post { map?.let { frame(it, trip?.track?.bounds ?: pins.bounds, view.resources.displayMetrics.density) } }
+            view.post {
+                map?.let {
+                    if (trip == null && here != null) {
+                        center(it, here)
+                    } else {
+                        frame(it, trip?.track?.bounds ?: pins.mainZone, view.resources.displayMetrics.density)
+                    }
+                }
+            }
             framed = target
         }
+    }
+    // La position arrive parfois longtemps après la carte : on ne l'impose pas à qui a déjà bougé la carte.
+    LaunchedEffect(style, here) {
+        val ready = style ?: return@LaunchedEffect
+        val place = here ?: return@LaunchedEffect
+        ready.getSourceAs<GeoJsonSource>(HERE_SOURCE)?.setGeoJson(Point.fromLngLat(place.longitude, place.latitude))
+        if (trip == null && (place.asked || !moved)) view.post { map?.let { center(it, place) } }
     }
 
     AndroidView(factory = { view }, modifier = modifier)
@@ -257,6 +326,13 @@ private fun pinLayer() = CircleLayer(LAYER, SOURCE).withProperties(
     ),
 )
 
+private fun hereLayer() = CircleLayer(HERE_LAYER, HERE_SOURCE).withProperties(
+    PropertyFactory.circleRadius(10f),
+    PropertyFactory.circleStrokeWidth(3f),
+    PropertyFactory.circleStrokeColor(Color.White.toArgb()),
+    PropertyFactory.circleColor(HERE_COLOR.toArgb()),
+)
+
 private fun trackLayer() = LineLayer(TRACK_LAYER, TRACK_SOURCE).withProperties(
     PropertyFactory.lineColor(TRACK_COLOR.toArgb()),
     PropertyFactory.lineWidth(4f),
@@ -278,6 +354,10 @@ private fun features(pins: List<Pin>): FeatureCollection = FeatureCollection.fro
     },
 )
 
+private fun center(map: MapLibreMap, here: Here) {
+    map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.latitude, here.longitude), HERE_ZOOM))
+}
+
 private fun frame(map: MapLibreMap, bounds: Bounds?, density: Float) {
     if (bounds == null) return
     val update = if (bounds.isPoint) {
@@ -297,12 +377,13 @@ private fun frame(map: MapLibreMap, bounds: Bounds?, density: Float) {
 }
 
 @Composable
-private fun Legend(pins: MapPins, modifier: Modifier) {
+private fun Legend(pins: MapPins, located: Boolean, modifier: Modifier) {
     Card(modifier) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             LegendRow(TO_TRY_COLOR, stringResource(R.string.map_to_try))
             LegendRow(TRIED_COLOR, stringResource(R.string.map_tried))
             LegendRow(LOVED_COLOR, stringResource(R.string.map_loved))
+            if (located) LegendRow(HERE_COLOR, stringResource(R.string.map_here))
             if (pins.withoutPosition > 0) {
                 Text(
                     pluralStringResource(R.plurals.map_without_position, pins.withoutPosition, pins.withoutPosition),

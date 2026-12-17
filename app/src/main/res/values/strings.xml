@@ -88,6 +88,9 @@
     <string name="map_empty">Aucun resto n\'a encore de position. Ajoutez-en un par son adresse pour le voir sur la carte.</string>
     <string name="map_to_try">À tester</string>
     <string name="map_tried">Testé</string>
+    <string name="map_here">Vous, à peu près</string>
+    <string name="map_locate">Me localiser</string>
+    <string name="map_locating">Localisation…</string>
     <string name="trip_open">Virée (GPX)</string>
     <string name="trip_reading">Lecture…</string>
     <string name="trip_unreadable">Ce fichier n\'est pas une trace GPX lisible (10 Mo au plus).</string>
