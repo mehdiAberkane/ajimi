@@ -1,0 +1,208 @@
+package app.ajimi.data.backup
+
+import android.net.Uri
+import app.ajimi.data.TestNotebook
+import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.domain.backup.Backup
+import app.ajimi.domain.backup.BackupManifest
+import app.ajimi.domain.journal.EntityType
+import app.ajimi.domain.journal.UuidV7
+import app.ajimi.sync.Sha256
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+
+/** De l'export à la restauration, avec de vraies bases et de vrais fichiers. */
+@RunWith(RobolectricTestRunner::class)
+class BackupRestoreTest {
+    private val notebook = UuidV7.generate()
+    private val memberA = UuidV7.generate()
+    private val memberB = UuidV7.generate()
+    private val a = TestNotebook(notebook, memberA)
+    private val file = File.createTempFile("sauvegarde", ".zip")
+    private val phrase = "tomate cheval orage"
+    private val photo = "une photo".encodeToByteArray()
+    private val sha = Sha256.of(photo)
+
+    @AfterTest
+    fun close() {
+        a.close()
+        file.delete()
+    }
+
+    private suspend fun TestNotebook.put(type: EntityType, id: String, vararg fields: Pair<String, Any?>) = session.patch(
+        type,
+        id,
+        fields.associate { (name, value) ->
+            name to when (value) {
+                null -> JsonNull
+                is Number -> JsonPrimitive(value)
+                else -> JsonPrimitive(value.toString())
+            }
+        },
+    )
+
+    private suspend fun fill() {
+        a.start()
+        a.put(EntityType.MEMBER, memberA, "name" to "Aki")
+        a.put(EntityType.RESTAURANT, "r1", "name" to "Chez Lu", "cuisine" to "Vietnamien", "priceLevel" to 2)
+        a.put(EntityType.RESTAURANT, "r1", "note" to "Goûter le « phở »\nprès de la fenêtre")
+        a.put(EntityType.RESTAURANT, "r2", "name" to "Supprimé")
+        a.put(EntityType.RESTAURANT, "r2", "deletedAt" to 5)
+        a.put(EntityType.VISIT, "v1", "restaurantId" to "r1", "dateEpochDay" to 20_000, "pricePaidCents" to 2_350)
+        a.put(EntityType.RATING, "visit:v1:$memberA", "targetType" to "visit", "targetId" to "v1", "memberId" to memberA, "score" to 8)
+        a.put(EntityType.DISH, "d1", "visitId" to "v1", "name" to "Phở")
+        a.photos.write(sha, photo)
+        a.put(EntityType.PHOTO, "p1", "visitId" to "v1", "sha256" to sha, "width" to 10, "height" to 10)
+    }
+
+    private suspend fun export(passphrase: String? = null) = a.exporter.export(Uri.fromFile(file), passphrase)
+
+    private suspend fun TestNotebook.restore(passphrase: String? = null) = importer.restore(Uri.fromFile(file), passphrase) {}
+
+    /** Tout ce que le carnet montre, plus ses suppressions. */
+    private suspend fun AjimiDatabase.content(): List<Any?> = with(backupDao()) {
+        listOf(members(), restaurants(), visits(), dishes(), ratings(), entityDao().restaurant("r2"), entityDao().photo("p1"))
+    }
+
+    private suspend fun otherPhone(check: suspend (TestNotebook) -> Unit) = TestNotebook(notebook, memberB).use { check(it.start()) }
+
+    @Test
+    fun `a notebook comes back whole on another phone`() = runTest {
+        fill()
+        for (passphrase in listOf(null, phrase)) {
+            assertEquals(BackupExport(entries = 9, photos = 1, restaurants = 1, visits = 1), export(passphrase))
+            otherPhone { b ->
+                assertEquals(
+                    BackupRestore.Done(applied = 9, duplicates = 0, rejected = 0, photos = 1, badPhotos = 0),
+                    b.restore(passphrase),
+                )
+                assertEquals(a.db.content(), b.db.content())
+                assertContentEquals(photo, b.photos.read(sha))
+                // À renvoyer à la synchro, en une seule demande.
+                assertEquals(9, b.db.journalDao().pending(100).size)
+                assertEquals(1, b.syncRequests)
+
+                // Une deuxième fois ne change rien.
+                assertEquals(
+                    BackupRestore.Done(applied = 0, duplicates = 9, rejected = 0, photos = 1, badPhotos = 0),
+                    b.restore(passphrase),
+                )
+                assertEquals(a.db.content(), b.db.content())
+            }
+        }
+    }
+
+    @Test
+    fun `what changed since the backup wins over it`() = runTest {
+        fill()
+        export()
+        a.put(EntityType.RESTAURANT, "r1", "name" to "Chez Lu, rouvert")
+        assertEquals(0, (a.restore() as BackupRestore.Done).applied)
+        assertEquals("Chez Lu, rouvert", a.db.entityDao().restaurant("r1")!!.name)
+    }
+
+    @Test
+    fun `writing goes on after a restore made by a phone ahead of time`() = runTest {
+        fill()
+        export()
+        otherPhone { b ->
+            b.restore()
+            val entry = b.put(EntityType.RESTAURANT, "r1", "name" to "Après")
+            assertEquals(entry.hlc, b.db.journalDao().maxHlc())
+            assertEquals("Après", b.db.entityDao().restaurant("r1")!!.name)
+        }
+    }
+
+    @Test
+    fun `a sealed backup needs its phrase, and damage changes nothing`() = runTest {
+        fill()
+        // Plus de deux blocs, pour abîmer le fichier loin de son début.
+        val big = ByteArray(200_000) { (it * 31 % 251).toByte() }.also { kotlin.random.Random(1).nextBytes(it) }
+        a.photos.write(Sha256.of(big), big)
+        a.put(EntityType.PHOTO, "p2", "visitId" to "v1", "sha256" to Sha256.of(big))
+        export(phrase)
+        val sealed = file.readBytes()
+        assertFalse("manifest.json" in sealed.decodeToString())
+        otherPhone { b ->
+            assertEquals(BackupRestore.NeedsPassphrase(wrong = false), b.restore())
+            assertEquals(BackupRestore.NeedsPassphrase(wrong = true), b.restore("une autre phrase"))
+            file.writeBytes(sealed.copyOf().also { it[it.size - 100] = (it[it.size - 100] + 1).toByte() })
+            assertEquals(BackupRestore.Damaged, b.restore(phrase))
+            file.writeBytes(sealed.copyOf(sealed.size - 100))
+            assertEquals(BackupRestore.Damaged, b.restore(phrase))
+            file.writeBytes(sealed.copyOf().also { it[5] = 9 })
+            assertEquals(BackupRestore.NewerVersion, b.restore(phrase))
+            assertEquals(0, b.db.backupDao().journalCount())
+        }
+    }
+
+    @Test
+    fun `other files and other notebooks are refused`() = runTest {
+        a.start()
+        for (bytes in listOf(ByteArray(0), "bonjour".encodeToByteArray(), zip("journal.jsonl" to ""), zip(Backup.MANIFEST to "{}"))) {
+            file.writeBytes(bytes)
+            assertEquals(BackupRestore.NotABackup, a.restore())
+        }
+        file.writeBytes(zip(manifest(UuidV7.generate()), Backup.JOURNAL to ""))
+        assertEquals(BackupRestore.OtherNotebook, a.restore())
+    }
+
+    @Test
+    fun `bad lines and bad photos are counted, the rest comes back`() = runTest {
+        fill()
+        export()
+        val lines = ZipInputStream(file.inputStream()).use { zip ->
+            generateSequence { zip.nextEntry }.first { it.name == Backup.JOURNAL }
+            zip.readBytes().decodeToString().trim().lines()
+        }
+        val foreign = Backup.encodeEntry(Backup.decodeEntry(lines.first())!!.copy(id = UuidV7.generate(), notebookId = UuidV7.generate()))
+        val tooLong = "x".repeat(Backup.MAX_LINE_CHARS * 4 + 10)
+        file.writeBytes(
+            zip(
+                manifest(notebook),
+                Backup.JOURNAL to (listOf("pas du json", foreign, tooLong) + lines).joinToString("\n"),
+                "photos/$sha.webp" to "pas la bonne photo",
+                "photos/../../evil.webp" to "x",
+                "autre.txt" to "ignoré",
+            ),
+        )
+        otherPhone { b ->
+            assertEquals(BackupRestore.Done(applied = 9, duplicates = 0, rejected = 3, photos = 0, badPhotos = 1), b.restore())
+            assertEquals(a.db.content(), b.db.content())
+            assertEquals(emptyList(), b.photos.all())
+        }
+    }
+
+    @Test
+    fun `a phone without a notebook neither exports nor restores`() = runTest {
+        assertFailsWith<IllegalStateException> { export() }
+        assertFailsWith<IllegalStateException> { a.restore() }
+    }
+
+    private fun manifest(notebookId: String) =
+        Backup.MANIFEST to Backup.encodeManifest(BackupManifest(notebookId = notebookId, createdAt = 0, entries = 0, photos = 0))
+
+    private fun zip(vararg entries: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { zip ->
+            entries.forEach { (name, text) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(text.encodeToByteArray())
+                zip.closeEntry()
+            }
+        }
+    }.toByteArray()
+}
