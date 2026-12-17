@@ -11,11 +11,15 @@ import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.applyReceived
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.sync.crypto.NewerCipherFormatException
+import app.ajimi.sync.crypto.PassphraseFile
+import app.ajimi.sync.crypto.SealedFileException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
@@ -28,11 +32,20 @@ sealed interface BackupRestore {
 
     /** La sauvegarde est celle d'un autre carnet : il faut d'abord le rejoindre. */
     data object OtherNotebook : BackupRestore
+
+    /** Le fichier est chiffré. [wrong] : la phrase donnée ne l'ouvre pas. */
+    data class NeedsPassphrase(val wrong: Boolean) : BackupRestore
+
+    /** Coupé ou modifié depuis son écriture : rien n'a été restauré. */
+    data object Damaged : BackupRestore
+
+    data object NewerVersion : BackupRestore
 }
 
 /**
  * Restaure une sauvegarde dans le carnet de ce téléphone : rejoue son journal par le même chemin que la synchro
  * (mêmes contrôles, doublons ignorés), puis remet les photos dont l'empreinte est juste.
+ * Une sauvegarde chiffrée est d'abord lue et vérifiée en entier : abîmée, elle ne touche pas au carnet.
  * Les entrées restaurées sont renvoyées à la synchro, pour le cas où le dossier partagé les aurait perdues.
  */
 class BackupImporter @Inject constructor(
@@ -42,10 +55,29 @@ class BackupImporter @Inject constructor(
     private val observeStatus: ObserveNotebookStatus,
 ) {
     /** @param onProgress appelé avec le nombre d'entrées du journal traitées. */
-    suspend fun restore(source: Uri, onProgress: (Int) -> Unit): BackupRestore = withContext(Dispatchers.IO) {
+    suspend fun restore(source: Uri, passphrase: String?, onProgress: (Int) -> Unit): BackupRestore = withContext(Dispatchers.IO) {
         val status = observeStatus().first() as? NotebookStatus.Configured ?: error("Carnet pas encore configuré")
-        val input = context.contentResolver.openInputStream(source) ?: return@withContext BackupRestore.NotABackup
-        session.quietly { ZipInputStream(input.buffered()).use { read(it, status.notebookId, onProgress) } }
+        try {
+            val header = open(source).use(PassphraseFile::readHeader)
+            val lock = header?.let { it.unlock(passphrase ?: return@withContext BackupRestore.NeedsPassphrase(wrong = false)) }
+            if (lock != null) verify(decrypted(source, lock))
+            val input = if (lock != null) decrypted(source, lock) else open(source)
+            session.quietly { ZipInputStream(input).use { read(it, status.notebookId, onProgress) } }
+        } catch (e: SealedFileException) {
+            if (e.atStart) BackupRestore.NeedsPassphrase(wrong = true) else BackupRestore.Damaged
+        } catch (_: NewerCipherFormatException) {
+            BackupRestore.NewerVersion
+        }
+    }
+
+    private fun open(source: Uri): InputStream =
+        context.contentResolver.openInputStream(source)?.buffered() ?: throw IOException("Fichier inaccessible")
+
+    private fun decrypted(source: Uri, lock: PassphraseFile): InputStream = lock.open(open(source).also(PassphraseFile::readHeader))
+
+    private fun verify(input: InputStream) = input.use {
+        val buffer = ByteArray(64 * 1024)
+        while (it.read(buffer) >= 0) Unit
     }
 
     private suspend fun read(zip: ZipInputStream, notebookId: String, onProgress: (Int) -> Unit): BackupRestore {

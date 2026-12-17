@@ -101,9 +101,18 @@ pour la sauvegarde Google comme pour le transfert d'appareil. Décision : le car
 dans un nuage que l'utilisateur n'a pas choisi. L'autre membre en garde une copie complète ;
 l'export (AJI-19) donne une sauvegarde explicite.
 
-L'export (Réglages → Sauvegarde) écrit un .zip à l'endroit choisi par l'utilisateur, et nulle part
-ailleurs : manifeste, journal complet, photos et trois CSV lisibles. **Le fichier n'est pas
-chiffré** (l'écran le dit) : qui l'a lit tout le carnet. Les cellules CSV qui commencent par
+L'export (Réglages → Sauvegarde) écrit un fichier à l'endroit choisi par l'utilisateur, et nulle part
+ailleurs : un zip avec manifeste, journal complet, photos et trois CSV lisibles.
+
+**Par défaut, il est chiffré par une phrase de passe** (`PassphraseFile`, AJI-54) :
+- Clé tirée de la phrase par PBKDF2-HMAC-SHA256, 600 000 tours et un sel propre à chaque fichier ; contenu en
+  AES-256-GCM par blocs numérotés. Un fichier modifié, coupé ou rallongé est refusé **avant** de toucher au carnet.
+- La phrase fait 12 caractères au moins. Courte ou devinable, elle reste le point faible : qui a le fichier peut en
+  essayer autant qu'il veut. Oubliée, la sauvegarde est perdue.
+- Elle n'est jamais enregistrée. Si Android ferme l'app pendant le choix du fichier, l'export s'arrête : il n'écrit
+  jamais en clair à la place.
+
+Sans phrase, au choix de l'utilisateur, le zip est en clair (l'écran le dit) : qui l'a lit tout le carnet. Les cellules CSV qui commencent par
 `=`, `+`, `-` ou `@` sont préfixées d'une apostrophe contre l'injection de formules dans un tableur.
 
 La restauration traite le fichier comme le dossier de synchro, c'est-à-dire comme non fiable :
