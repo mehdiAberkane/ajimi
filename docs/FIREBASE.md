@@ -36,7 +36,7 @@ AES-256-GCM. La clé fait 32 octets tirés au hasard ; une sous-clé par usage (
   un autre carnet, est refusé. Un hébergeur peut encore cacher des entrées.
 - **Les règles et la clé se complètent** : un téléphone retiré garde la clé, mais n'a plus accès à la base.
 - **La clé perdue ne se retrouve pas** : si plus aucun téléphone du carnet ne l'a, le contenu de Firebase est
-  illisible. Elle devra aller dans la sauvegarde chiffrée (AJI-54).
+  illisible. Elle devra aller dans la sauvegarde, seulement quand celle-ci est chiffrée (AJI-72).
 - **Pas encore fait** : créer la clé, la garder sur le téléphone et la donner dans l'invitation (AJI-72).
 
 Le format (version 1) est figé par un test, calculé par une autre implémentation. Le changer demande une nouvelle version.
