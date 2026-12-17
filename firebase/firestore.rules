@@ -1,0 +1,160 @@
+rules_version = '2';
+
+// Règles d'accès au carnet partagé (AJI-70). Elles sont la seule protection : l'adresse du projet et sa clé
+// d'API ne sont pas des secrets. Tout ce qui n'est pas permis ici est refusé. Expliquées dans docs/FIREBASE.md,
+// vérifiées par FirestoreRulesTest (tools/firestore-emulator.sh ./gradlew :sync:firestoreTest).
+//
+//   openings/{carnet}                  posé à la main dans la console : ce carnet a le droit d'être créé
+//   notebooks/{carnet}                 ownerId (membre), createdAt
+//   notebooks/{carnet}/devices/{uid}   un compte anonyme = un téléphone ; memberId, invite, joinedAt, revokedAt
+//   notebooks/{carnet}/invites/{code}  memberId, createdBy (compte), expiresAt, usedBy (compte)
+//   notebooks/{carnet}/journal/{id}    authorId (membre), deviceId (compte), hlc, schemaVersion, body, receivedAt
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isUuidV7(value) {
+      return value is string
+        && value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+    }
+
+    function hasExactly(data, names) {
+      return data.keys().hasOnly(names) && data.keys().hasAll(names);
+    }
+
+    match /notebooks/{notebookId} {
+      function notebookPath() {
+        return /databases/$(database)/documents/notebooks/$(notebookId);
+      }
+
+      function devicePath(uid) {
+        return /databases/$(database)/documents/notebooks/$(notebookId)/devices/$(uid);
+      }
+
+      function invitePath(code) {
+        return /databases/$(database)/documents/notebooks/$(notebookId)/invites/$(code);
+      }
+
+      // Le téléphone qui fait la demande. S'il n'est pas du carnet, la lecture échoue et tout est refusé.
+      function me() {
+        return get(devicePath(request.auth.uid)).data;
+      }
+
+      function isMember() {
+        return request.auth != null && me().revokedAt == null;
+      }
+
+      function isOwner() {
+        return isMember() && me().memberId == get(notebookPath()).data.ownerId;
+      }
+
+      allow get: if isMember();
+
+      // Réservé aux carnets attendus : sinon, n'importe qui pourrait remplir la base et épuiser le quota gratuit.
+      allow create: if request.auth != null
+        && isUuidV7(notebookId)
+        && exists(/databases/$(database)/documents/openings/$(notebookId))
+        && hasExactly(request.resource.data, ['ownerId', 'createdAt'])
+        && isUuidV7(request.resource.data.ownerId)
+        && request.resource.data.createdAt == request.time
+        && getAfter(devicePath(request.auth.uid)).data.memberId == request.resource.data.ownerId;
+
+      match /devices/{uid} {
+        // Le premier téléphone, inscrit en même temps que le carnet est créé.
+        function founds() {
+          return request.resource.data.invite == null
+            && !exists(notebookPath())
+            && getAfter(notebookPath()).data.ownerId == request.resource.data.memberId;
+        }
+
+        // Une invitation ne vaut plus rien si le téléphone qui l'a faite a été retiré entre-temps.
+        // createdBy est nul pour une invitation posée à la main dans la console (dépannage).
+        function inviterStillThere(invite) {
+          return invite.createdBy == null || get(devicePath(invite.createdBy)).data.revokedAt == null;
+        }
+
+        function joins() {
+          let code = request.resource.data.invite;
+          return code is string
+            && code.matches('^[A-Za-z0-9_-]{22,64}$')
+            && get(invitePath(code)).data.usedBy == null
+            && get(invitePath(code)).data.expiresAt > request.time
+            && get(invitePath(code)).data.memberId == request.resource.data.memberId
+            && inviterStillThere(get(invitePath(code)).data)
+            && getAfter(invitePath(code)).data.usedBy == uid;
+        }
+
+        allow read: if isMember();
+
+        allow create: if request.auth != null
+          && request.auth.uid == uid
+          && hasExactly(request.resource.data, ['memberId', 'invite', 'joinedAt', 'revokedAt'])
+          && isUuidV7(request.resource.data.memberId)
+          && request.resource.data.joinedAt == request.time
+          && request.resource.data.revokedAt == null
+          && (founds() || joins());
+
+        // Retirer un téléphone, pour de bon : les siens, ou n'importe lequel pour le propriétaire.
+        allow update: if isMember()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
+          && resource.data.revokedAt == null
+          && request.resource.data.revokedAt == request.time
+          && (resource.data.memberId == me().memberId || isOwner());
+      }
+
+      match /invites/{code} {
+        function isMine() {
+          return isMember() && resource.data.memberId == me().memberId;
+        }
+
+        allow read: if isOwner();
+
+        // Un membre n'invite que ses autres téléphones ; le propriétaire invite qui il veut.
+        allow create: if isMember()
+          && code.matches('^[A-Za-z0-9_-]{22,64}$')
+          && hasExactly(request.resource.data, ['memberId', 'createdBy', 'expiresAt', 'usedBy'])
+          && isUuidV7(request.resource.data.memberId)
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.usedBy == null
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
+          && (request.resource.data.memberId == me().memberId || isOwner());
+
+        // Consommée par celui qui entre, dans la même écriture que son inscription.
+        allow update: if request.auth != null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy'])
+          && resource.data.usedBy == null
+          && request.resource.data.usedBy == request.auth.uid
+          && getAfter(devicePath(request.auth.uid)).data.invite == code;
+
+        allow delete: if isMine() || isOwner();
+      }
+
+      match /journal/{entryId} {
+        // L'horloge est « 15 chiffres de millisecondes - 5 chiffres - membre » (Hlc.encode).
+        function isClockOf(hlc, memberId) {
+          return hlc is string
+            && hlc.matches('^[0-9]{15}-[0-9]{5}-' + memberId + '$')
+            && int(hlc.split('-')[0]) <= request.time.toMillis() + 86400000;
+        }
+
+        allow read: if isMember();
+
+        // Ni modification ni effacement : une entrée écrite reste telle quelle.
+        allow create: if isMember()
+          && isUuidV7(entryId)
+          && hasExactly(request.resource.data, ['authorId', 'deviceId', 'hlc', 'schemaVersion', 'body', 'receivedAt'])
+          && request.resource.data.authorId == me().memberId
+          && request.resource.data.deviceId == request.auth.uid
+          && isClockOf(request.resource.data.hlc, request.resource.data.authorId)
+          && request.resource.data.schemaVersion is int
+          && request.resource.data.schemaVersion >= 1
+          && request.resource.data.schemaVersion <= 1000
+          && request.resource.data.body is bytes
+          && request.resource.data.body.size() >= 1
+          // 64 Kio, comme sur le téléphone, et 1 Kio de marge pour le chiffrement (AJI-53).
+          && request.resource.data.body.size() <= 66560
+          && request.resource.data.receivedAt == request.time;
+      }
+    }
+  }
+}

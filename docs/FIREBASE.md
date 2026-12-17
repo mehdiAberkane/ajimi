@@ -1,0 +1,56 @@
+# Firebase (AJI-70)
+
+Firebase remplacera le dossier partagé pour échanger le carnet entre les membres (AJI-70, 71, 72). **L'appli ne
+s'y connecte pas encore** : ce dépôt ne contient pour l'instant que les règles d'accès et leurs tests.
+
+## Principe
+
+- Un compte **anonyme** par téléphone : ni e-mail, ni mot de passe. Un membre peut avoir plusieurs téléphones.
+- Les règles de [`firebase/firestore.rules`](../firebase/firestore.rules) décident de tout. Ce qui n'y est pas
+  permis est refusé.
+- Le contenu sera chiffré sur le téléphone avant l'envoi (AJI-53). Restent lisibles par Google : les identifiants
+  du carnet, des membres et des comptes, l'horloge, la taille et l'heure d'arrivée de chaque entrée.
+
+| Qui | Peut |
+|---|---|
+| Un inconnu | Rien lire, rien écrire, même avec la clé d'API et l'identifiant du carnet |
+| Un membre | Lire le carnet ; écrire sous son propre nom ; inviter ou retirer **ses** téléphones |
+| Le propriétaire (celui qui a créé le carnet) | En plus : inviter n'importe qui, retirer n'importe quel téléphone |
+| Un téléphone retiré | Plus rien, pour de bon ; ses invitations en attente ne valent plus rien |
+
+- **Invitation** : un code tiré au hasard, valable une fois et 24 h au plus, fait pour un membre précis.
+- **Journal** : une entrée ne se modifie pas et ne s'efface pas. Elle est refusée si elle est datée de plus de 24 h
+  dans le futur, si son horloge n'est pas celle de son auteur, ou si elle dépasse 65 Kio.
+- **Photos** et suppression du carnet : pas encore permises (AJI-71, AJI-72).
+
+## Tester les règles
+
+```bash
+tools/firestore-emulator.sh ./gradlew :sync:firestoreTest
+```
+
+Le premier lancement télécharge l'émulateur officiel (137 Mo, vérifié par son empreinte). Il tourne sur la
+machine, sans compte ni projet. La CI lance les mêmes tests sur chaque PR.
+
+## Mettre en place un projet
+
+À faire une seule fois, dans la console Firebase, par la personne à qui appartient le projet :
+
+1. Créer le projet sans Google Analytics, sur l'offre gratuite Spark.
+2. Créer la base Firestore à **Paris (`europe-west9`)**, en mode production. L'emplacement est définitif.
+3. Authentication : activer seulement la connexion **anonyme**.
+4. Publier les règles, en nommant le projet (aucun n'est enregistré dans le dépôt, pour ne pas se tromper de cible) :
+   `cd firebase && npx firebase-tools deploy --only firestore:rules --project <projet>`
+5. Autoriser le carnet : créer un document vide `openings/<identifiant du carnet>`. Sans lui, personne ne peut créer
+   de carnet : un inconnu ne peut donc pas remplir la base ni épuiser le quota gratuit avec le sien.
+
+L'identifiant et la clé d'API du projet **ne sont pas dans le dépôt ni dans l'APK** : ils seront saisis par le
+propriétaire et transmis aux autres par l'invitation (AJI-72). Ce ne sont pas des secrets, mais inutile de les
+donner à tout le monde.
+
+## Dépannage
+
+- **Téléphone perdu ou désinstallé** : le propriétaire retire l'ancien et invite le nouveau pour le même membre.
+- **Le propriétaire a perdu tous ses téléphones** : dans la console, créer `notebooks/<carnet>/invites/<code>` avec
+  `memberId` (le sien, lisible dans `devices`), `createdBy` nul, `expiresAt` (dans l'heure) et `usedBy` nul. Le code fait 22 à 64
+  caractères, lettres et chiffres, tirés au hasard.

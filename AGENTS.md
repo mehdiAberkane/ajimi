@@ -10,6 +10,7 @@ Le cadrage complet est dans le contexte du tableau Todoom **« Ajimi »** (clé 
 | `app/` | Android : UI Compose (`ui/`), base Room (`data/local/`), implémentations des dépôts (`data/`), injection Hilt (`di/`). |
 | `domain/` | Kotlin pur : modèles, interfaces des dépôts, cas d'usage. Aucune dépendance Android ni Room. |
 | `sync/` | Kotlin pur : interface `SyncBackend`, enveloppes du journal, empreintes SHA-256. |
+| `firebase/` | Règles d'accès Firestore (voir `docs/FIREBASE.md`). Tests : `sync/`, paquet `firebase`. |
 
 Règles :
 - Dépendances à sens unique : `app` → `domain`, `app` → `sync`. `domain` et `sync` ne dépendent jamais d'`app`.
@@ -26,6 +27,7 @@ Règles :
 - Le carnet est exclu de la sauvegarde Google et du transfert d'appareil (`data_extraction_rules.xml`).
 - Rien ne sort du téléphone en dehors du transport de synchro et de la recherche d'adresse (texte cherché uniquement).
 - Tout ce qui est lu depuis le dossier de synchro est une donnée externe : valider taille, schéma et version avant de l'appliquer.
+- Firebase : toute règle ajoutée ou assouplie dans `firebase/firestore.rules` a un test de refus. Ne jamais publier les règles ni toucher au projet en ligne sans l'accord de l'utilisateur.
 - GitHub Actions : épingler les actions par SHA de commit.
 
 ## 3. Workflow tickets (Todoom) et Git
@@ -44,6 +46,7 @@ Tickets sur le tableau Todoom **« Ajimi »** (clé `AJI`), via la commande `tod
 ```bash
 ./gradlew ktlintFormat   # met en forme ; la CI refuse un code mal formaté (ktlintCheck)
 ./gradlew test lint assembleDebug assembleRelease
+tools/firestore-emulator.sh ./gradlew :sync:firestoreTest   # règles d'accès Firebase
 python3 tools/coverage.py        # après ./gradlew coverage : la CI refuse un module sous son seuil
 ```
 

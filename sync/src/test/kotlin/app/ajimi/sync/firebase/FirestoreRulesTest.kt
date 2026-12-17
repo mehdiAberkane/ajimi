@@ -1,0 +1,434 @@
+package app.ajimi.sync.firebase
+
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Les règles de `firebase/firestore.rules`, jouées sur l'émulateur : chaque test a son propre carnet. */
+class FirestoreRulesTest {
+    private val firestore = FirestoreEmulator()
+    private val notebook = uuidV7()
+    private val root = "notebooks/$notebook"
+
+    /** Un téléphone : son compte anonyme et le membre qu'il représente. */
+    private inner class Phone(val memberId: String = uuidV7(), val uid: String = "compte-" + UUID.randomUUID()) {
+        val client = firestore.client(uid)
+        val device = "$root/devices/$uid"
+
+        fun found(id: String = notebook): Int = client.commit(
+            Write("notebooks/$id", mapOf("ownerId" to memberId, "createdAt" to ServerTime)),
+            Write("notebooks/$id/devices/$uid", device(memberId, invite = null)),
+        )
+
+        fun invite(
+            memberId: String,
+            code: String = newCode(),
+            expiresAt: Instant = Instant.now().plusSeconds(3600),
+            createdBy: String = uid,
+        ): Pair<Int, String> = client.commit(Write("$root/invites/$code", invitation(memberId, createdBy, expiresAt))) to code
+
+        fun join(code: String, memberId: String = this.memberId): Int = client.commit(
+            Write(device, device(memberId, code)),
+            Write("$root/invites/$code", mapOf("usedBy" to uid), merge = true),
+        )
+
+        fun revoke(other: Phone): Int = client.commit(Write(other.device, mapOf("revokedAt" to ServerTime), merge = true))
+
+        fun write(id: String = uuidV7(), change: Map<String, Any?> = emptyMap()): Int =
+            client.commit(Write("$root/journal/$id", entry(this) + change))
+    }
+
+    private fun device(memberId: String, invite: String?) =
+        mapOf("memberId" to memberId, "invite" to invite, "joinedAt" to ServerTime, "revokedAt" to null)
+
+    private fun invitation(memberId: String, createdBy: String?, expiresAt: Instant) =
+        mapOf("memberId" to memberId, "createdBy" to createdBy, "expiresAt" to expiresAt, "usedBy" to null)
+
+    private fun entry(phone: Phone) = mapOf(
+        "authorId" to phone.memberId,
+        "deviceId" to phone.uid,
+        "hlc" to hlc(phone.memberId),
+        "schemaVersion" to 1,
+        "body" to byteArrayOf(1, 2, 3),
+        "receivedAt" to ServerTime,
+    )
+
+    private fun hlc(memberId: String, at: Instant = Instant.now()) = "%015d-%05d-%s".format(at.toEpochMilli(), 0, memberId)
+
+    private fun newCode() = UUID.randomUUID().toString().replace("-", "")
+
+    private fun uuidV7() = UUID.randomUUID().toString().replaceRange(14, 15, "7")
+
+    private fun open(id: String = notebook) = assertEquals(OK, firestore.console.commit(Write("openings/$id", mapOf("note" to "test"))))
+
+    private fun owner(): Phone {
+        open()
+        return Phone().also { assertEquals(OK, it.found()) }
+    }
+
+    private fun Phone.welcomes(guest: Phone): Phone {
+        val (status, code) = invite(guest.memberId)
+        assertEquals(OK, status)
+        assertEquals(OK, guest.join(code))
+        return guest
+    }
+
+    // --- Étranger ---
+
+    @Test
+    fun `a stranger reads nothing and writes nothing`() {
+        val owner = owner()
+        val entry = uuidV7()
+        assertEquals(OK, owner.write(entry))
+        val (_, code) = owner.invite(uuidV7())
+        val stranger = Phone()
+        val paths = listOf(root, owner.device, "$root/invites/$code", "$root/journal/$entry", "openings/$notebook", "autre/document")
+        for (client in listOf(stranger.client, firestore.client(null))) {
+            paths.forEach { path ->
+                assertEquals(DENIED, client.get(path), "lecture de $path")
+                assertEquals(DENIED, client.commit(Write(path, mapOf("x" to "1"))), "écriture de $path")
+                assertEquals(DENIED, client.commit(Write(path, null)), "effacement de $path")
+            }
+            listOf("notebooks", "openings", "$root/devices", "$root/invites", "$root/journal").forEach {
+                assertEquals(DENIED, client.list(it), "liste de $it")
+            }
+        }
+        assertEquals(DENIED, stranger.write())
+        assertEquals(DENIED, stranger.revoke(owner))
+        assertEquals(DENIED, stranger.invite(stranger.memberId).first)
+    }
+
+    @Test
+    fun `a member of another notebook is a stranger here`() {
+        val owner = owner()
+        val entry = uuidV7()
+        assertEquals(OK, owner.write(entry))
+        val other = uuidV7()
+        open(other)
+        val neighbour = Phone()
+        assertEquals(OK, neighbour.found(other))
+        assertEquals(DENIED, neighbour.client.get("$root/journal/$entry"))
+        assertEquals(DENIED, neighbour.client.list("$root/journal"))
+        assertEquals(DENIED, neighbour.write())
+    }
+
+    // --- Création du carnet ---
+
+    @Test
+    fun `a notebook is only created when the console opened it, and only once`() {
+        assertEquals(DENIED, Phone().found(), "carnet non ouvert")
+        val owner = owner()
+        assertEquals(DENIED, Phone().found(), "carnet déjà créé")
+        assertEquals(DENIED, owner.client.commit(Write(root, mapOf("ownerId" to uuidV7()), merge = true)))
+        assertEquals(DENIED, owner.client.commit(Write(root, null)))
+    }
+
+    @Test
+    fun `a notebook and its first phone are created together`() {
+        open()
+        val phone = Phone()
+        val notebookOnly = Write(root, mapOf("ownerId" to phone.memberId, "createdAt" to ServerTime))
+        assertEquals(DENIED, phone.client.commit(notebookOnly))
+        assertEquals(DENIED, phone.client.commit(Write(phone.device, device(phone.memberId, null))))
+        assertEquals(
+            DENIED,
+            phone.client.commit(notebookOnly, Write(phone.device, device(uuidV7(), null))),
+            "autre membre que le propriétaire",
+        )
+        assertEquals(OK, phone.found())
+    }
+
+    @Test
+    fun `a stranger who knows the owner cannot register as them`() {
+        val owner = owner()
+        val intruder = Phone(owner.memberId)
+        assertEquals(DENIED, intruder.client.commit(Write(intruder.device, device(owner.memberId, null))))
+        assertEquals(DENIED, intruder.found())
+        assertEquals(DENIED, intruder.client.get(root))
+    }
+
+    @Test
+    fun `a new notebook is well formed and brings in one phone only`() {
+        open()
+        val phone = Phone()
+        val goodNotebook = mapOf("ownerId" to phone.memberId, "createdAt" to ServerTime)
+        val goodDevice = device(phone.memberId, null)
+        fun create(notebook: Map<String, Any?> = goodNotebook, device: Map<String, Any?> = goodDevice, vararg more: Write) =
+            phone.client.commit(Write(root, notebook), Write(phone.device, device), *more)
+
+        val past = Instant.now().minusSeconds(60)
+        assertEquals(DENIED, create(notebook = goodNotebook + ("extra" to "x")), "champ en plus")
+        assertEquals(DENIED, create(notebook = goodNotebook + ("createdAt" to past)), "date choisie")
+        assertEquals(DENIED, create(goodNotebook + ("ownerId" to "moi"), goodDevice + ("memberId" to "moi")), "membre mal formé")
+        assertEquals(DENIED, create(device = goodDevice + ("extra" to "x")), "champ en plus au téléphone")
+        assertEquals(DENIED, create(device = goodDevice + ("joinedAt" to past)), "date d'entrée choisie")
+        assertEquals(DENIED, create(device = goodDevice + ("revokedAt" to past)), "téléphone déjà retiré")
+        assertEquals(DENIED, create(more = arrayOf(Write("$root/devices/un-autre", goodDevice))), "un autre compte au passage")
+        assertEquals(OK, create())
+    }
+
+    @Test
+    fun `a notebook id is a UUID even when the console opened something else`() {
+        open("carnet")
+        assertEquals(DENIED, Phone().found("carnet"))
+    }
+
+    // --- Invitations ---
+
+    @Test
+    fun `an invited phone joins, reads and writes`() {
+        val owner = owner()
+        val entry = uuidV7()
+        assertEquals(OK, owner.write(entry))
+        val guest = owner.welcomes(Phone())
+        assertEquals(OK, guest.client.get(root))
+        assertEquals(OK, guest.client.get("$root/journal/$entry"))
+        assertEquals(OK, guest.client.list("$root/journal"))
+        assertEquals(OK, guest.client.list("$root/devices"))
+        assertEquals(OK, guest.write())
+        assertEquals(guest.memberId, owner.client.fields(guest.device).text("memberId"))
+    }
+
+    @Test
+    fun `a used code is refused`() {
+        val owner = owner()
+        val first = Phone()
+        val (_, code) = owner.invite(first.memberId)
+        assertEquals(OK, first.join(code))
+        assertEquals(DENIED, Phone(first.memberId).join(code))
+    }
+
+    @Test
+    fun `two phones racing for the same code, only one enters`() {
+        val owner = owner()
+        val memberId = uuidV7()
+        val (_, code) = owner.invite(memberId)
+        val phones = List(6) { Phone(memberId) }
+        val pool = Executors.newFixedThreadPool(phones.size)
+        val results = try {
+            pool.invokeAll(phones.map { Callable { it.join(code) } }).map { it.get() }
+        } finally {
+            pool.shutdown()
+        }
+        assertEquals(1, results.count { it == OK }, "réponses : $results")
+        assertEquals(1, phones.count { it.write() == OK })
+    }
+
+    @Test
+    fun `an expired code is refused`() {
+        owner()
+        val guest = Phone()
+        val code = newCode()
+        val expired = invitation(guest.memberId, createdBy = null, expiresAt = Instant.now().minusSeconds(1))
+        assertEquals(OK, firestore.console.commit(Write("$root/invites/$code", expired)))
+        assertEquals(DENIED, guest.join(code))
+    }
+
+    @Test
+    fun `a code is spent by joining, and joining needs the code`() {
+        val owner = owner()
+        val guest = Phone()
+        val (_, code) = owner.invite(guest.memberId)
+        assertEquals(DENIED, guest.join(newCode()), "code inventé")
+        assertEquals(DENIED, guest.client.commit(Write(guest.device, device(guest.memberId, code))), "sans consommer le code")
+        assertEquals(
+            DENIED,
+            guest.client.commit(Write("$root/invites/$code", mapOf("usedBy" to guest.uid), merge = true)),
+            "code brûlé sans entrer",
+        )
+        assertEquals(DENIED, guest.join(code, memberId = owner.memberId), "autre membre que l'invité")
+        assertEquals(OK, guest.join(code))
+    }
+
+    @Test
+    fun `an invitation lasts one day at most and names its author`() {
+        val owner = owner()
+        val day = 24 * 3600L
+        assertEquals(DENIED, owner.invite(uuidV7(), expiresAt = Instant.now().plusSeconds(day + 60)).first)
+        assertEquals(DENIED, owner.invite(uuidV7(), expiresAt = Instant.now().minusSeconds(1)).first)
+        assertEquals(DENIED, owner.invite(uuidV7(), createdBy = "un-autre").first)
+        assertEquals(DENIED, owner.invite(uuidV7(), code = "court").first)
+        assertEquals(DENIED, owner.invite("pas-un-membre").first)
+        assertEquals(OK, owner.invite(uuidV7(), expiresAt = Instant.now().plusSeconds(day - 60)).first)
+    }
+
+    @Test
+    fun `an invitation is well formed and not altered on the way in`() {
+        val owner = owner()
+        val guest = Phone()
+        val good = invitation(guest.memberId, owner.uid, Instant.now().plusSeconds(3600))
+        assertEquals(DENIED, owner.client.commit(Write("$root/invites/${newCode()}", good + ("extra" to "x"))))
+        assertEquals(DENIED, owner.client.commit(Write("$root/invites/${newCode()}", good + ("usedBy" to guest.uid))))
+
+        val (_, code) = owner.invite(guest.memberId)
+        val altered = mapOf("usedBy" to guest.uid, "memberId" to owner.memberId)
+        assertEquals(
+            DENIED,
+            guest.client.commit(
+                Write(guest.device, device(guest.memberId, code)),
+                Write("$root/invites/$code", altered, merge = true),
+            ),
+        )
+        assertEquals(OK, firestore.console.commit(Write("$root/invites/court", good)))
+        assertEquals(DENIED, guest.join("court"), "un code trop court se devine")
+        assertEquals(OK, guest.join(code))
+    }
+
+    @Test
+    fun `a member invites a second phone of their own but nobody else`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        assertEquals(DENIED, guest.invite(uuidV7()).first, "une nouvelle personne")
+        assertEquals(DENIED, guest.invite(owner.memberId).first, "se faire passer pour le propriétaire")
+        val second = guest.welcomes(Phone(guest.memberId))
+        assertEquals(OK, second.write())
+    }
+
+    @Test
+    fun `an invitation is cancelled by the owner or its member, not by others`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        val (_, code) = owner.invite(uuidV7())
+        assertEquals(DENIED, guest.client.get("$root/invites/$code"))
+        assertEquals(DENIED, guest.client.commit(Write("$root/invites/$code", null)))
+        assertEquals(OK, owner.client.commit(Write("$root/invites/$code", null)))
+        val (_, mine) = guest.invite(guest.memberId)
+        assertEquals(OK, guest.client.commit(Write("$root/invites/$mine", null)))
+        assertEquals(DENIED, Phone(guest.memberId).join(mine))
+    }
+
+    @Test
+    fun `the console can bring back an owner who lost every phone`() {
+        val owner = owner()
+        val code = newCode()
+        val rescue = invitation(owner.memberId, createdBy = null, expiresAt = Instant.now().plusSeconds(3600))
+        assertEquals(OK, firestore.console.commit(Write("$root/invites/$code", rescue)))
+        val replacement = Phone(owner.memberId)
+        assertEquals(OK, replacement.join(code))
+        assertEquals(OK, replacement.revoke(owner))
+        assertEquals(DENIED, owner.write())
+    }
+
+    // --- Téléphone retiré ---
+
+    @Test
+    fun `a removed phone reads nothing, writes nothing and cannot come back alone`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        val entry = uuidV7()
+        assertEquals(OK, guest.write(entry))
+        val (_, pending) = guest.invite(guest.memberId)
+        assertEquals(OK, owner.revoke(guest))
+
+        assertEquals(DENIED, guest.client.get("$root/journal/$entry"))
+        assertEquals(DENIED, guest.client.list("$root/journal"))
+        assertEquals(DENIED, guest.client.get(root))
+        assertEquals(DENIED, guest.write())
+        assertEquals(DENIED, guest.invite(guest.memberId).first)
+        assertEquals(DENIED, guest.client.commit(Write(guest.device, mapOf("revokedAt" to null), merge = true)))
+        assertEquals(DENIED, owner.client.commit(Write(guest.device, mapOf("revokedAt" to null), merge = true)), "retiré pour de bon")
+        assertEquals(DENIED, Phone(guest.memberId).join(pending), "invitation faite avant d'être retiré")
+        assertEquals(OK, owner.client.get("$root/journal/$entry"), "ses entrées restent")
+
+        owner.welcomes(Phone(guest.memberId)).let { assertEquals(OK, it.write()) }
+    }
+
+    @Test
+    fun `a member removes their own phones but not those of others`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        val lost = guest.welcomes(Phone(guest.memberId))
+        assertEquals(DENIED, guest.revoke(owner))
+        assertEquals(OK, guest.revoke(lost))
+        assertEquals(DENIED, lost.write())
+        assertEquals(DENIED, guest.client.commit(Write(guest.device, mapOf("memberId" to owner.memberId), merge = true)))
+        assertEquals(DENIED, guest.client.commit(Write(lost.device, null)), "l'inscription ne s'efface pas")
+    }
+
+    @Test
+    fun `removing a phone changes nothing else and happens once, at the server's time`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        val withMore = mapOf("revokedAt" to ServerTime, "memberId" to owner.memberId)
+        assertEquals(DENIED, owner.client.commit(Write(guest.device, withMore, merge = true)))
+        val past = mapOf("revokedAt" to Instant.now().minusSeconds(60))
+        assertEquals(DENIED, owner.client.commit(Write(guest.device, past, merge = true)))
+        assertEquals(OK, owner.revoke(guest))
+        assertEquals(DENIED, owner.revoke(guest), "la date de retrait ne bouge plus")
+    }
+
+    // --- Journal ---
+
+    @Test
+    fun `nobody writes in the name of someone else`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        assertEquals(DENIED, guest.write(change = mapOf("authorId" to owner.memberId, "hlc" to hlc(owner.memberId))))
+        assertEquals(DENIED, guest.write(change = mapOf("hlc" to hlc(owner.memberId))))
+        assertEquals(DENIED, guest.write(change = mapOf("deviceId" to owner.uid)))
+    }
+
+    @Test
+    fun `an entry is never changed nor erased, not even by its author`() {
+        val owner = owner()
+        val entry = uuidV7()
+        assertEquals(OK, owner.write(entry))
+        assertEquals(DENIED, owner.write(entry))
+        assertEquals(DENIED, owner.client.commit(Write("$root/journal/$entry", mapOf("body" to byteArrayOf(9)), merge = true)))
+        assertEquals(DENIED, owner.client.commit(Write("$root/journal/$entry", null)))
+    }
+
+    @Test
+    fun `a clock more than a day ahead is refused`() {
+        val owner = owner()
+        val now = Instant.now()
+        assertEquals(DENIED, owner.write(change = mapOf("hlc" to hlc(owner.memberId, now.plusSeconds(25 * 3600)))))
+        assertEquals(OK, owner.write(change = mapOf("hlc" to hlc(owner.memberId, now.plusSeconds(23 * 3600)))))
+        assertEquals(OK, owner.write(change = mapOf("hlc" to hlc(owner.memberId, Instant.EPOCH))), "une vieille entrée passe")
+    }
+
+    @Test
+    fun `entries are bounded and well formed`() {
+        val owner = owner()
+        val refused = mapOf(
+            "corps trop gros" to mapOf("body" to ByteArray(MAX_BODY + 1)),
+            "corps vide" to mapOf("body" to ByteArray(0)),
+            "corps en texte" to mapOf("body" to "texte en clair"),
+            "champ en plus" to mapOf("extra" to "x"),
+            "version nulle" to mapOf("schemaVersion" to 0),
+            "version démesurée" to mapOf("schemaVersion" to 1001),
+            "version à virgule" to mapOf("schemaVersion" to 1.5),
+            "version en texte" to mapOf("schemaVersion" to "1"),
+            "horloge mal formée" to mapOf("hlc" to "hier"),
+            "horloge suivie d'autre chose" to mapOf("hlc" to hlc(owner.memberId) + "-x"),
+            "heure de réception choisie" to mapOf("receivedAt" to Instant.now().minusSeconds(60)),
+        )
+        refused.forEach { (reason, change) -> assertEquals(DENIED, owner.write(change = change), reason) }
+        assertEquals(DENIED, owner.write(id = "pas-un-uuid"))
+        assertEquals(DENIED, owner.client.commit(Write("$root/journal/${uuidV7()}", entry(owner) - "deviceId")), "champ absent")
+        assertEquals(OK, owner.write(change = mapOf("body" to ByteArray(MAX_BODY))))
+    }
+
+    @Test
+    fun `a batch of 500 entries passes, and one bad entry refuses it all`() {
+        val owner = owner()
+        val ids = List(500) { uuidV7() }
+        val good = ids.map { Write("$root/journal/$it", entry(owner)) }
+        // 50 seulement : le refus cite chaque entrée, et l'émulateur ne sait pas renvoyer un message plus long.
+        val mixed = good.take(50) + Write("$root/journal/${uuidV7()}", entry(owner) + ("authorId" to uuidV7()))
+        assertEquals(DENIED, owner.client.commit(*mixed.toTypedArray()))
+        assertEquals(NOT_FOUND, owner.client.get("$root/journal/${ids.first()}"))
+        assertEquals(OK, owner.client.commit(*good.toTypedArray()))
+        assertEquals(OK, owner.client.get("$root/journal/${ids.last()}"))
+    }
+
+    private companion object {
+        const val OK = 200
+        const val DENIED = 403
+        const val NOT_FOUND = 404
+        const val MAX_BODY = 65 * 1024
+    }
+}
