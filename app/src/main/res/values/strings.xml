@@ -485,6 +485,7 @@
     <string name="restaurant_link">Lien</string>
     <string name="restaurant_link_error">Seuls les liens web (https://…) sont acceptés.</string>
     <string name="restaurant_link_open">Ouvrir le lien</string>
+    <string name="restaurant_link_maps">Ouvrir dans Maps</string>
     <string name="restaurant_link_no_app">Aucune appli pour ouvrir ce lien.</string>
     <string name="restaurant_position_known">Position connue : elle servira pour la carte.</string>
     <string name="address_search">Chercher l\'adresse</string>

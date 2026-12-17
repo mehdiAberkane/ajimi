@@ -59,4 +59,34 @@ class SharedLinkTest {
         assertEquals("Chez Lu", zero.name)
         assertEquals(null, SharedLink.parse("https://www.openstreetmap.org/?mlat=123.0&mlon=2.0").latitude)
     }
+
+    @Test
+    fun `long and short Google Maps links are recognised`() {
+        listOf(
+            "https://www.google.com/maps/place/Chez+Lu/data=!4m2!3m1!1s0x0:0x0",
+            "https://www.google.com/maps/search/48.85,2.35",
+            "https://google.fr/maps?q=Chez+Lu",
+            "https://www.google.co.uk/maps/place/Chez+Lu",
+            "https://maps.google.com/?cid=123",
+            "HTTPS://MAPS.APP.GOO.GL/AbCdEf123",
+            "https://goo.gl/maps/AbCdEf",
+        ).forEach { assertTrue(SharedLink.isGoogleMaps(it), it) }
+    }
+
+    @Test
+    fun `other links are not taken for Google Maps`() {
+        listOf(
+            "",
+            "https://chezlu.fr/maps/",
+            "https://www.google.com/search?q=maps",
+            "https://www.google.com/mapsfake",
+            "https://goo.gl/AbCdEf",
+            "https://google.exemple.com/maps/place/Chez+Lu",
+            "https://maps.google.com.exemple.fr/maps",
+            "https://www.google.com@exemple.fr/maps/",
+            "https://www.openstreetmap.org/?mlat=48.85&mlon=2.35",
+            "geo:48.85,2.35",
+            "javascript:alert(1)",
+        ).forEach { assertFalse(SharedLink.isGoogleMaps(it), it) }
+    }
 }
