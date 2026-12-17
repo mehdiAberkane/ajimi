@@ -47,7 +47,8 @@ class FirebaseSyncBackend internal constructor(
         account: TokenSource,
         photoMemory: TextStore,
         knownPhotos: suspend () -> Collection<String>,
-    ) : this(config, notebookId, cipher, account, photoMemory, knownPhotos, Firestore(config, account, UrlConnectionFirebaseHttp))
+        http: FirebaseHttp = UrlConnectionFirebaseHttp,
+    ) : this(config, notebookId, cipher, account, photoMemory, knownPhotos, Firestore(config, account, http))
 
     init {
         require(NOTEBOOK.matches(notebookId)) { "Identifiant de carnet invalide" }

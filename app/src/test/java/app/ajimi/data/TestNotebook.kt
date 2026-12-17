@@ -7,7 +7,10 @@ import app.ajimi.data.backup.BackupImporter
 import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.journal.RoomJournalPersistence
 import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.sync.SyncRunner
+import app.ajimi.data.sync.SyncTransports
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import org.robolectric.RuntimeEnvironment
@@ -26,6 +29,15 @@ class TestNotebook(val notebookId: String, val memberId: String) : AutoCloseable
     val session = NotebookSession(db, persistence, status) { syncRequests++ }
     val exporter = BackupExporter(context, db.backupDao(), db.photoDao(), photos, status)
     val importer = BackupImporter(context, session, photos, status)
+
+    fun syncRunner(transports: SyncTransports) = SyncRunner(
+        context, db, meta, session, status, photos,
+        ChangeNotifier(
+            context,
+            db,
+        ),
+        CuisineRepository(db.cuisineDao(), session), transports,
+    )
 
     suspend fun start() = apply {
         meta.set(MetaKey.NOTEBOOK_ID, notebookId)

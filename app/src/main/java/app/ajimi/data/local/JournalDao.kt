@@ -17,6 +17,13 @@ interface JournalDao {
     @Query("SELECT * FROM journal WHERE pushed = 0 ORDER BY hlc LIMIT :limit")
     suspend fun pending(limit: Int): List<JournalEntryEntity>
 
+    @Query("SELECT * FROM journal WHERE pushed = 0 AND authorId = :author ORDER BY hlc LIMIT :limit")
+    suspend fun pendingOf(author: String, limit: Int): List<JournalEntryEntity>
+
+    /** Tout est à renvoyer : on change de transport. */
+    @Query("UPDATE journal SET pushed = 0")
+    suspend fun markAllPending()
+
     @Query("UPDATE journal SET pushed = 1 WHERE id IN (:ids)")
     suspend fun markPushed(ids: List<String>)
 

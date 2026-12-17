@@ -47,7 +47,7 @@ jobs:
 
       # Émulateur local, sans compte ni projet Firebase (AJI-70).
       - name: Règles d'accès et synchro Firebase
-        run: tools/firestore-emulator.sh ./gradlew :sync:firestoreTest --console=plain
+        run: tools/firestore-emulator.sh ./gradlew :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest' --console=plain
 
       # Après l'émulateur, dont les tests comptent aussi (AJI-71). Tableau sur la page du job ; échoue si un module passe sous son seuil (AJI-63, voir le script).
       - name: Couverture des tests

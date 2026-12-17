@@ -53,6 +53,20 @@ class FolderSyncBackendTest {
     }
 
     @Test
+    fun `sending again never replaces a batch that holds more`() = runTest {
+        val a1 = envelope("a1", "member-a", 1)
+        phoneA.push(listOf(a1, envelope("a2", "member-a", 2)))
+
+        // Un autre téléphone renvoie l'entrée de A sans avoir la suite, puis recommence.
+        repeat(2) { phoneB.push(listOf(a1)) }
+
+        assertEquals(setOf("a1", "a2"), phoneB.pull(null).envelopes.map { it.id }.toSet())
+        assertEquals(2, authorDir("member-a").list()!!.size)
+        phoneA.push(listOf(a1, envelope("a2", "member-a", 2)))
+        assertEquals(2, authorDir("member-a").list()!!.size)
+    }
+
+    @Test
     fun `conflict copies are read like other batches`() = runTest {
         phoneA.push(listOf(envelope("a1", "member-a", 1)))
         val original = authorDir("member-a").listFiles()!!.single()

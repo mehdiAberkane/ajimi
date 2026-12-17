@@ -1,8 +1,8 @@
-# Firebase (AJI-70, AJI-71)
+# Firebase (AJI-70, AJI-71, AJI-72)
 
-Firebase remplacera le dossier partagé pour échanger le carnet entre les membres (AJI-70, 71, 72). **L'appli ne
-s'y connecte pas encore** : les règles d'accès et le transport (`FirebaseSyncBackend`) sont prêts et testés sur
-l'émulateur ; les brancher dans l'appli est AJI-72.
+Firebase remplacera le dossier partagé pour échanger le carnet entre les membres. **La version publiée ne le
+propose pas encore** : dans la version de test seulement, les Réglages ont un bouton « Passer à Firebase ». Il sera
+montré à tous quand un autre membre pourra rejoindre le carnet (AJI-80).
 
 ## Principe
 
@@ -23,7 +23,7 @@ l'émulateur ; les brancher dans l'appli est AJI-72.
   dans le futur, si son horloge n'est pas celle de son auteur, ou si elle dépasse 193 Kio.
 - **Photos** : posées d'un bloc, 5 Mo au plus, jamais remplacées. Tout membre peut en effacer une : les règles ne
   peuvent pas lire le journal pour savoir si elle sert encore. Un téléphone qui l'a gardée la remet.
-- **Suppression du carnet** : pas encore permise (AJI-72).
+- **Suppression du carnet** : pas encore permise (AJI-81).
 
 ## Chiffrement (AJI-53)
 
@@ -36,8 +36,9 @@ AES-256-GCM. La clé fait 32 octets tirés au hasard ; une sous-clé par usage (
   un autre carnet, est refusé. Un hébergeur peut encore cacher des entrées.
 - **Les règles et la clé se complètent** : un téléphone retiré garde la clé, mais n'a plus accès à la base.
 - **La clé perdue ne se retrouve pas** : si plus aucun téléphone du carnet ne l'a, le contenu de Firebase est
-  illisible. Elle devra aller dans la sauvegarde, seulement quand celle-ci est chiffrée (AJI-72).
-- **Pas encore fait** : créer la clé, la garder sur le téléphone et la donner dans l'invitation (AJI-72).
+  illisible. Elle devra aller dans la sauvegarde, seulement quand celle-ci est chiffrée (AJI-81).
+- **Où elle est** : créée par le téléphone du propriétaire, dans le stockage privé de l'app, comme le carnet.
+- **Pas encore fait** : la donner dans l'invitation (AJI-80).
 
 Le format (version 1) est figé par un test, calculé par une autre implémentation. Le changer demande une nouvelle version.
 
@@ -69,10 +70,28 @@ de la place.
 **À vérifier sur le vrai projet**, l'émulateur ne le dit pas : la taille des lots (200 entrées), le décompte réel du
 quota, et la création du compte anonyme.
 
+## Passer du dossier à Firebase (AJI-72)
+
+- **Le choix est par téléphone**, et rien ne part avant. Si la connexion échoue, la synchro reste sur le dossier.
+- **Chacun envoie ses propres entrées** : les règles interdisent d'écrire au nom d'un autre. Celles d'un autre membre,
+  remises par une restauration, ne sont donc pas envoyées (AJI-42). Un membre pas encore relié est nommé à l'écran.
+- **Retour au dossier** : tout le journal y est renvoyé, avec ce qui est venu de Firebase entre-temps. Un lot déjà là
+  n'est jamais remplacé par un autre. Le carnet en ligne, le compte et la clé restent en place.
+
 ## Tester
 
 ```bash
-tools/firestore-emulator.sh ./gradlew :sync:firestoreTest
+tools/firestore-emulator.sh ./gradlew :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest'
+```
+
+Pour essayer l'appli elle-même, version de test, sans rien envoyer en ligne :
+
+1. `tools/firestore-emulator.sh sleep 3600`, puis `adb reverse tcp:8185 tcp:8185`.
+2. Réglages → « Passer à Firebase » : projet `demo-ajimi`, clé `demo-ajimi-cle-de-test`.
+3. Autoriser le carnet, comme le ferait la console (l'identifiant est affiché par l'appli) :
+
+```bash
+curl -H "Authorization: Bearer owner" -H "Content-Type: application/json" -d '{"writes":[{"update":{"name":"projects/demo-ajimi/databases/(default)/documents/openings/<carnet>","fields":{}}}]}' "http://127.0.0.1:8185/v1/projects/demo-ajimi/databases/(default)/documents:commit"
 ```
 
 Le premier lancement télécharge l'émulateur officiel (137 Mo, vérifié par son empreinte). Il tourne sur la
@@ -88,10 +107,10 @@ machine, sans compte ni projet. La CI lance les mêmes tests sur chaque PR.
 4. Publier les règles et les index, en nommant le projet (aucun n'est enregistré dans le dépôt, pour ne pas se tromper de cible) :
    `cd firebase && npx firebase-tools deploy --only firestore --project <projet>`
 5. Autoriser le carnet : créer un document vide `openings/<identifiant du carnet>`. Sans lui, personne ne peut créer
-   de carnet : un inconnu ne peut donc pas remplir la base ni épuiser le quota gratuit avec le sien.
+   de carnet (les Réglages affichent cet identifiant) : un inconnu ne peut donc pas remplir la base ni épuiser le quota gratuit avec le sien.
 
-L'identifiant et la clé d'API du projet **ne sont pas dans le dépôt ni dans l'APK** : ils seront saisis par le
-propriétaire et transmis aux autres par l'invitation (AJI-72). Ce ne sont pas des secrets, mais inutile de les
+L'identifiant et la clé d'API du projet **ne sont pas dans le dépôt ni dans l'APK** : le propriétaire les
+saisit dans les Réglages, et l'invitation les transmettra aux autres (AJI-80). Ce ne sont pas des secrets, mais inutile de les
 donner à tout le monde.
 
 ## Dépannage
