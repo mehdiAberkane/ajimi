@@ -1,0 +1,304 @@
+package app.ajimi.sync.firebase
+
+import app.ajimi.sync.PhotoRefusedException
+import app.ajimi.sync.Sha256
+import app.ajimi.sync.SyncCursor
+import app.ajimi.sync.SyncEnvelope
+import app.ajimi.sync.crypto.NewerCipherFormatException
+import app.ajimi.sync.crypto.NotebookCipher
+import app.ajimi.sync.crypto.NotebookKey
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runTest
+import java.io.IOException
+import java.time.Instant
+import java.util.UUID
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Deux téléphones d'un même carnet, sur l'émulateur et avec les vraies règles d'accès. */
+class FirebaseSyncBackendTest {
+    private val firestore = FirestoreEmulator()
+    private val notebook = uuidV7()
+    private val root = "notebooks/$notebook"
+    private val key = NotebookKey.generate()
+    private val shas = mutableSetOf<String>()
+    private val a = Phone()
+    private val b = Phone()
+
+    private class Memory(var text: String? = null) : TextStore {
+        override suspend fun load() = text
+        override suspend fun save(value: String) {
+            text = value
+        }
+    }
+
+    /** Ce qui arrive à une demande : elle passe, se perd avant le serveur, ou c'est sa réponse qui se perd. */
+    private enum class Network { OK, REQUEST_LOST, REPLY_LOST }
+
+    private inner class Phone(val member: String = uuidV7()) : TokenSource {
+        val uid = "compte-" + UUID.randomUUID()
+        var network = Network.OK
+        val requests = mutableListOf<String>()
+        val memory = Memory()
+        val http = FirebaseHttp { url, type, token, body ->
+            requests += url.substringAfterLast(':')
+            if (network == Network.REQUEST_LOST) throw IOException("coupure")
+            val reply = UrlConnectionFirebaseHttp.send(url, type, token, body)
+            if (network == Network.REPLY_LOST) throw IOException("coupure")
+            reply
+        }
+        private val config = FirebaseConfig(FirestoreEmulator.PROJECT, "cle-de-test-0123456789")
+        val backend = backend(key)
+
+        init {
+            val device = mapOf("memberId" to member, "invite" to null, "joinedAt" to ServerTime, "revokedAt" to null)
+            assertEquals(200, firestore.console.commit(Write("$root/devices/$uid", device)))
+        }
+
+        fun backend(key: NotebookKey) = FirebaseSyncBackend(
+            config,
+            notebook,
+            NotebookCipher(key, notebook),
+            this,
+            memory,
+            {
+                shas
+            },
+            Firestore(config, this, http, "http://${firestore.host}"),
+        )
+
+        override suspend fun uid() = uid
+        override suspend fun token(rejected: String?) = firestore.unsignedToken(uid)
+
+        fun entry(name: String = "Chez Lu", id: String = uuidV7(), at: Instant = Instant.now()) =
+            SyncEnvelope(id, notebook, member, "%015d-%05d-%s".format(at.toEpochMilli(), 0, member), 1, """{"name":"$name"}""")
+
+        fun revoke() = assertEquals(
+            200,
+            firestore.console.commit(Write("$root/devices/$uid", mapOf("revokedAt" to ServerTime), merge = true)),
+        )
+    }
+
+    private fun uuidV7() = UUID.randomUUID().toString().replaceRange(14, 15, "7")
+
+    private fun photo(size: Int, seed: Int = size): Pair<String, ByteArray> {
+        val bytes = Random(seed).nextBytes(size)
+        return Sha256.of(bytes).also { shas += it } to bytes
+    }
+
+    private fun raw(phone: Phone, entry: SyncEnvelope, body: ByteArray, receivedAt: Any = ServerTime) = firestore.console.commit(
+        Write(
+            "$root/journal/${entry.id}",
+            mapOf(
+                "authorId" to entry.authorId,
+                "deviceId" to phone.uid,
+                "hlc" to entry.hlc,
+                "schemaVersion" to 1,
+                "body" to body,
+                "receivedAt" to receivedAt,
+            ),
+        ),
+    )
+
+    private fun seal(entry: SyncEnvelope) = NotebookCipher(key, notebook).sealEntry(entry)
+
+    // --- Journal ---
+
+    @Test
+    fun `both phones read what each other wrote, once`() = runTest {
+        val fromA = listOf(a.entry("Chez Lu"), a.entry("Takara"))
+        val fromB = b.entry("Le Bouchon")
+        assertEquals(emptySet(), a.backend.push(fromA))
+        val first = b.backend.pull(null)
+        assertEquals(fromA.toSet(), first.envelopes.toSet())
+
+        b.backend.push(listOf(fromB))
+        val next = a.backend.pull(first.cursor)
+        assertEquals(listOf(fromB), next.envelopes)
+        assertEquals(emptyList(), a.backend.pull(next.cursor).envelopes)
+        assertEquals(3, a.backend.pull(null).envelopes.size)
+        assertEquals(3, a.backend.pull(SyncCursor("member-a/000.json")).envelopes.size, "curseur d'un autre transport")
+    }
+
+    @Test
+    fun `an entry stamped before our last read but visible after it is not skipped`() = runTest {
+        a.backend.push(listOf(a.entry()))
+        val first = b.backend.pull(null)
+        val late = a.entry("En retard")
+        assertEquals(200, raw(a, late, seal(late), receivedAt = Instant.now().minusSeconds(280)))
+
+        val next = b.backend.pull(first.cursor)
+        assertEquals(listOf(late), next.envelopes)
+        assertEquals(emptyList(), b.backend.pull(next.cursor).envelopes)
+    }
+
+    @Test
+    fun `two phones writing at the same time while a third reads lose nothing`() = runTest {
+        val reader = Phone()
+        val written = listOf(a, b).map { phone -> phone to List(60) { phone.entry("$it") } }
+        val read = mutableListOf<SyncEnvelope>()
+        val writers = written.map { (phone, entries) ->
+            async(kotlinx.coroutines.Dispatchers.IO) { entries.chunked(4).forEach { phone.backend.push(it) } }
+        }
+        var cursor: SyncCursor? = null
+        while (true) {
+            val done = writers.all { it.isCompleted }
+            val page = reader.backend.pull(cursor)
+            read += page.envelopes
+            cursor = page.cursor
+            if (done) break
+        }
+        writers.awaitAll()
+        assertEquals(written.flatMap { it.second }.map { it.id }.sorted(), read.map { it.id }.sorted())
+    }
+
+    @Test
+    fun `a cut connection neither loses nor doubles entries`() = runTest {
+        val entries = List(5) { a.entry("$it") }
+        a.network = Network.REQUEST_LOST
+        assertFailsWith<IOException> { a.backend.push(entries) }
+        a.network = Network.REPLY_LOST
+        assertFailsWith<IOException> { a.backend.push(entries) }
+
+        a.network = Network.OK
+        val more = entries + a.entry("de plus")
+        assertEquals(emptySet(), a.backend.push(more))
+        assertEquals(more.toSet(), b.backend.pull(null).envelopes.also { assertEquals(6, it.size) }.toSet())
+    }
+
+    @Test
+    fun `entries the server refuses are held back and do not block the others`() = runTest {
+        val good = List(7) { a.entry("$it") }
+        val future = a.entry("2030", at = Instant.now().plusSeconds(3 * 86_400))
+        val stranger = b.entry("sous un autre nom")
+        val huge = a.entry("x".repeat(200_000))
+        val batch = good.take(3) + future + good.drop(3).take(2) + stranger + huge + good.drop(5)
+        assertEquals(setOf(future.id, stranger.id, huge.id), a.backend.push(batch))
+        assertEquals(good.map { it.id }.toSet(), b.backend.pull(null).envelopes.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `a removed phone is told so`() = runTest {
+        a.backend.push(listOf(a.entry()))
+        a.revoke()
+        assertFailsWith<AccessRefusedException> { a.backend.push(listOf(a.entry())) }
+        assertFailsWith<AccessRefusedException> { a.backend.pull(null) }
+        assertFailsWith<AccessRefusedException> { a.backend.photos() }
+        val (sha, bytes) = photo(10)
+        assertFailsWith<AccessRefusedException> { a.backend.putPhoto(sha, bytes) }
+    }
+
+    @Test
+    fun `a whole notebook goes through in a few requests`() = runTest(timeout = kotlin.time.Duration.parse("2m")) {
+        val entries = List(2_307) { a.entry("resto $it " + "x".repeat(330)) }
+        entries.chunked(500).forEach { assertEquals(emptySet(), a.backend.push(it)) }
+        assertTrue(a.requests.size <= 15, "${a.requests.size} demandes")
+        val pulled = b.backend.pull(null)
+        assertEquals(entries.map { it.id }.sorted(), pulled.envelopes.map { it.id }.sorted())
+        assertEquals(24, b.requests.size)
+    }
+
+    @Test
+    fun `damaged or forged entries are counted once and skipped`() = runTest {
+        val good = a.entry()
+        a.backend.push(listOf(good))
+        assertEquals(200, raw(a, a.entry(), byteArrayOf(1, 2, 3)))
+        val sealed = a.entry()
+        assertEquals(200, raw(a, sealed.copy(id = uuidV7()), seal(sealed)), "présentée sous un autre identifiant")
+
+        val pulled = b.backend.pull(null)
+        assertEquals(listOf(good), pulled.envelopes)
+        assertEquals(2, pulled.rejected)
+        assertEquals(0, b.backend.pull(pulled.cursor).rejected)
+    }
+
+    @Test
+    fun `an entry from a newer version stops the read instead of being lost`() = runTest {
+        a.backend.push(listOf(a.entry()))
+        val newer = a.entry()
+        assertEquals(200, raw(a, newer, seal(newer).also { it[0] = 2 }))
+        assertFailsWith<NewerCipherFormatException> { b.backend.pull(null) }
+    }
+
+    @Test
+    fun `nothing readable reaches the server`() = runTest {
+        val entry = a.entry("Chez Lu")
+        val (sha, bytes) = photo(100)
+        a.backend.push(listOf(entry))
+        a.backend.putPhoto(sha, bytes)
+        val stored = firestore.console.fields("$root/journal/${entry.id}")
+        val body = java.util.Base64.getDecoder().decode(stored.value("body", "bytesValue"))
+        assertFalse("Lu" in body.decodeToString())
+        assertEquals(404, firestore.console.get("$root/photos/$sha"))
+        assertTrue(b.backend(NotebookKey.generate()).pull(null).let { it.envelopes.isEmpty() && it.rejected == 1 }, "autre clé")
+    }
+
+    // --- Photos ---
+
+    @Test
+    fun `a photo in one or several parts comes back identical`() = runTest {
+        for (size in listOf(1, 300_000, 999_971, 999_972, 2_500_000)) {
+            val (sha, bytes) = photo(size)
+            a.backend.putPhoto(sha, bytes)
+            assertContentEquals(bytes, b.backend.getPhoto(sha), "$size octets")
+        }
+        assertEquals(shas, b.backend.photos())
+        assertEquals(b.backend.photoBytes(), a.backend.also { it.photos() }.photoBytes())
+        assertTrue(b.backend.photoBytes() > 4_799_944)
+        assertNull(b.backend.getPhoto("ab".repeat(32)))
+        assertNull(b.backend.getPhoto("../journal"))
+        assertFailsWith<IllegalArgumentException> { a.backend.putPhoto(shas.first(), "autre".encodeToByteArray()) }
+        val (big, bytes) = photo(5_000_000)
+        assertFailsWith<PhotoRefusedException> { a.backend.putPhoto(big, bytes) }
+    }
+
+    @Test
+    fun `a photo is erased by any phone, then put back`() = runTest {
+        val (sha, bytes) = photo(1_200_000)
+        a.backend.putPhoto(sha, bytes)
+        assertEquals(setOf(sha), b.backend.photos())
+        b.backend.deletePhoto(sha)
+        b.backend.deletePhoto(sha)
+        assertEquals(emptySet(), a.backend.photos())
+        assertNull(a.backend.getPhoto(sha))
+        assertEquals(0, a.backend.photoBytes())
+
+        a.backend.putPhoto(sha, bytes)
+        assertEquals(setOf(sha), b.backend.photos())
+        assertContentEquals(bytes, b.backend.getPhoto(sha))
+        assertFailsWith<IllegalArgumentException> { a.backend.deletePhoto("../journal") }
+    }
+
+    @Test
+    fun `two phones doing the same thing to a photo, or a lost reply, are no trouble`() = runTest {
+        val (sha, bytes) = photo(1_200_000)
+        a.network = Network.REPLY_LOST
+        assertFailsWith<IOException> { a.backend.putPhoto(sha, bytes) }
+        a.network = Network.OK
+        a.backend.putPhoto(sha, bytes)
+        b.backend.putPhoto(sha, bytes)
+        assertContentEquals(bytes, a.backend.getPhoto(sha))
+
+        a.backend.photos()
+        b.backend.deletePhoto(sha)
+        a.backend.deletePhoto(sha)
+        assertEquals(emptySet(), a.backend.photos())
+    }
+
+    @Test
+    fun `the photo list survives a restart and is read again when lost`() = runTest {
+        val (sha, bytes) = photo(10)
+        a.backend.putPhoto(sha, bytes)
+        assertEquals(setOf(sha), b.backend.photos())
+        assertEquals(setOf(sha), b.backend(key).photos())
+        b.memory.text = "illisible"
+        assertEquals(setOf(sha), b.backend.photos())
+    }
+}

@@ -1,0 +1,271 @@
+package app.ajimi.sync.firebase
+
+import app.ajimi.sync.PhotoRefusedException
+import app.ajimi.sync.PullResult
+import app.ajimi.sync.Sha256
+import app.ajimi.sync.SyncBackend
+import app.ajimi.sync.SyncCursor
+import app.ajimi.sync.SyncEnvelope
+import app.ajimi.sync.crypto.NotebookCipher
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.time.Duration
+import java.time.Instant
+
+/**
+ * Synchro par Firebase (AJI-71) : une base Firestore, protégée par `firebase/firestore.rules`.
+ *
+ * ```
+ * notebooks/<carnet>/journal/<entrée>           une entrée, au contenu chiffré
+ * notebooks/<carnet>/photos/<nom>               une photo : sa taille, et si elle a été effacée
+ * notebooks/<carnet>/photos/<nom>/parts/<n>     son contenu chiffré, en morceaux (un document fait 1 Mio au plus)
+ * ```
+ *
+ * **Rien de sauté** : le serveur date une entrée quand il reçoit la demande, un peu avant qu'elle ne soit visible. Deux
+ * téléphones qui écrivent en même temps peuvent donc se doubler. Chaque lecture reprend [OVERLAP] avant la précédente,
+ * et le curseur garde les entrées déjà rendues dans cet intervalle.
+ *
+ * **Peu de lectures** : le quota gratuit les compte une par une. On ne lit que ce qui a changé, photos comprises.
+ *
+ * @param photoMemory ce que ce téléphone sait des photos présentes. Perdu, il est relu en entier.
+ * @param knownPhotos les empreintes que le carnet connaît : le nom d'une photo sur le serveur ne les donne pas.
+ */
+class FirebaseSyncBackend internal constructor(
+    private val config: FirebaseConfig,
+    private val notebookId: String,
+    private val cipher: NotebookCipher,
+    private val account: TokenSource,
+    private val photoMemory: TextStore,
+    private val knownPhotos: suspend () -> Collection<String>,
+    private val firestore: Firestore,
+) : SyncBackend {
+
+    constructor(
+        config: FirebaseConfig,
+        notebookId: String,
+        cipher: NotebookCipher,
+        account: TokenSource,
+        photoMemory: TextStore,
+        knownPhotos: suspend () -> Collection<String>,
+    ) : this(config, notebookId, cipher, account, photoMemory, knownPhotos, Firestore(config, account, UrlConnectionFirebaseHttp))
+
+    init {
+        require(NOTEBOOK.matches(notebookId)) { "Identifiant de carnet invalide" }
+    }
+
+    private val root = "notebooks/$notebookId"
+
+    // --- Journal ---
+
+    private class Sealed(val envelope: SyncEnvelope, val body: ByteArray)
+
+    override suspend fun push(envelopes: List<SyncEnvelope>): Set<String> {
+        val uid = account.uid()
+        val held = mutableSetOf<String>()
+        val batch = mutableListOf<Sealed>()
+        var bytes = 0
+        suspend fun flush() {
+            held += send(batch.toList(), uid)
+            batch.clear()
+            bytes = 0
+        }
+        for (envelope in envelopes.distinctBy { it.id }) {
+            val body = cipher.sealEntry(envelope)
+            if (body.size > MAX_ENTRY_BYTES) {
+                held += envelope.id
+                continue
+            }
+            if (batch.size == MAX_BATCH || bytes + body.size > MAX_BATCH_BYTES) flush()
+            batch += Sealed(envelope, body)
+            bytes += body.size
+        }
+        flush()
+        return held
+    }
+
+    /**
+     * Envoie [entries] d'un bloc. Une entrée déjà arrivée ou inacceptable fait refuser tout le bloc : on écarte alors
+     * celles-là, et on renvoie les autres. @return les entrées que le serveur n'accepte pas.
+     */
+    private suspend fun send(entries: List<Sealed>, uid: String): Set<String> {
+        if (entries.isEmpty()) return emptySet()
+        val refused = firestore.commit(entries.map { write(it, uid) }) ?: return emptySet()
+        // Échoue si c'est le téléphone entier qui n'a plus accès : aucune entrée n'est alors en cause.
+        val present = firestore.get(entries.map { path(it) }, fields = listOf("hlc")).map { it.id }.toSet()
+        val (ahead, rest) = entries.filter { it.envelope.id !in present }.partition { isAhead(it.envelope.hlc, refused.serverNow) }
+        val held = ahead.map { it.envelope.id }.toSet()
+        return held + when {
+            rest.size < entries.size -> send(rest, uid)
+            rest.size == 1 -> setOf(rest.single().envelope.id)
+            else -> send(rest.take(rest.size / 2), uid) + send(rest.drop(rest.size / 2), uid)
+        }
+    }
+
+    private fun path(entry: Sealed) = "$root/journal/${entry.envelope.id}"
+
+    private fun write(entry: Sealed, uid: String) = SetDocument(
+        path = path(entry),
+        fields = mapOf(
+            "authorId" to entry.envelope.authorId,
+            "deviceId" to uid,
+            "hlc" to entry.envelope.hlc,
+            "schemaVersion" to entry.envelope.schemaVersion,
+            "body" to entry.body,
+        ),
+        serverTime = "receivedAt",
+    )
+
+    /** Datée de plus d'un jour dans le futur : le serveur la refusera tant que ce jour n'est pas venu. */
+    private fun isAhead(hlc: String, serverNow: Long?): Boolean {
+        val wall = hlc.substringBefore('-').toLongOrNull() ?: return false
+        return serverNow != null && wall > serverNow + MAX_AHEAD.toMillis()
+    }
+
+    override suspend fun pull(since: SyncCursor?): PullResult {
+        val previous = since?.let { Position.parse(it.value) }
+        val recent = mutableListOf<Pair<String, Instant>>()
+        val received = mutableListOf<SyncEnvelope>()
+        var rejected = 0
+        val readAt = firestore.changes(root, "journal", "receivedAt", previous?.let { it.readAt - OVERLAP }, PAGE) { document ->
+            document.time("receivedAt")?.let { recent += document.id to it }
+            if (previous == null || document.id !in previous.seen) {
+                val envelope = open(document)
+                if (envelope == null) rejected++ else received += envelope
+            }
+        }
+        val seen = recent.filter { (_, at) -> at > readAt - OVERLAP }.map { it.first }.toSet()
+        return PullResult(received.sortedBy { it.hlc }, SyncCursor(Position(readAt, seen).encode()), rejected)
+    }
+
+    private fun open(document: Document): SyncEnvelope? {
+        val header = SyncEnvelope(
+            id = document.id,
+            notebookId = notebookId,
+            authorId = document.text("authorId") ?: return null,
+            hlc = document.text("hlc") ?: return null,
+            schemaVersion = document.int("schemaVersion") ?: return null,
+            body = "",
+        )
+        return cipher.openEntry(header, document.bytes("body") ?: return null)
+    }
+
+    /** Jusqu'où le journal a été lu, et les entrées rendues dans l'intervalle qui sera relu. */
+    private class Position(val readAt: Instant, val seen: Set<String>) {
+        fun encode(): String = (listOf(readAt.toString()) + seen).joinToString("\n")
+
+        companion object {
+            /** `null` pour le curseur d'un autre transport : on relit tout, les doublons sont ignorés plus loin. */
+            fun parse(text: String): Position? {
+                val lines = text.split('\n')
+                val readAt = runCatching { Instant.parse(lines.first()) }.getOrNull() ?: return null
+                return Position(readAt, lines.drop(1).toSet())
+            }
+        }
+    }
+
+    // --- Photos ---
+
+    /** @param sizes les photos présentes, par leur nom sur le serveur, et la taille de leur contenu chiffré. */
+    @Serializable
+    private data class PhotoIndex(
+        val projectId: String,
+        val notebookId: String,
+        val readAt: String? = null,
+        val sizes: Map<String, Int> = emptyMap(),
+    )
+
+    private suspend fun photoIndex(): PhotoIndex = photoMemory.load()
+        ?.let { text -> runCatching { Json.decodeFromString(PhotoIndex.serializer(), text) }.getOrNull() }
+        ?.takeIf { it.projectId == config.projectId && it.notebookId == notebookId }
+        ?: PhotoIndex(config.projectId, notebookId)
+
+    private suspend fun save(index: PhotoIndex) = photoMemory.save(Json.encodeToString(PhotoIndex.serializer(), index))
+
+    private suspend fun refreshPhotos(): PhotoIndex {
+        val index = photoIndex()
+        val sizes = index.sizes.toMutableMap()
+        val after = index.readAt?.let { Instant.parse(it) - OVERLAP }
+        val readAt = firestore.changes(root, "photos", "changedAt", after, PAGE) { document ->
+            val size = document.int("size")
+            if (document.flag("removed") == false && size != null && size in 1..MAX_PHOTO_BYTES) {
+                sizes[document.id] = size
+            } else {
+                sizes -= document.id
+            }
+        }
+        return index.copy(readAt = readAt.toString(), sizes = sizes).also { save(it) }
+    }
+
+    override suspend fun photos(): Set<String> {
+        val present = refreshPhotos().sizes.keys
+        return knownPhotos().filter { Sha256.isValid(it) && cipher.photoName(it) in present }.toSet()
+    }
+
+    /** La place prise par les photos du carnet, d'après la dernière lecture : le gratuit s'arrête à 1 Gio en tout. */
+    suspend fun photoBytes(): Long = photoIndex().sizes.values.sumOf { it.toLong() }
+
+    override suspend fun putPhoto(sha256: String, bytes: ByteArray) {
+        val sealed = cipher.sealPhoto(sha256, bytes)
+        if (sealed.size > MAX_PHOTO_BYTES) throw PhotoRefusedException()
+        val name = cipher.photoName(sha256)
+        // D'un bloc : une photo annoncée est toujours entière, et deux téléphones ne mélangent pas leurs morceaux.
+        val parts = (0 until partCount(sealed.size)).map { n ->
+            val part = sealed.copyOfRange(n * PART_BYTES, minOf(sealed.size, (n + 1) * PART_BYTES))
+            SetDocument(partPath(name, n), mapOf("data" to part))
+        }
+        if (firestore.commit(listOf(photoDocument(name, sealed.size, removed = false)) + parts) != null && !isPresent(name)) {
+            throw FirebaseUnavailableException("photo refusée")
+        }
+        photoIndex().let { save(it.copy(sizes = it.sizes + (name to sealed.size))) }
+    }
+
+    override suspend fun getPhoto(sha256: String): ByteArray? {
+        if (!Sha256.isValid(sha256)) return null
+        val name = cipher.photoName(sha256)
+        val size = photoIndex().sizes[name] ?: refreshPhotos().sizes[name] ?: return null
+        val paths = (0 until partCount(size)).map { partPath(name, it) }
+        val parts = firestore.get(paths, fields = listOf("data")).associate { it.path to it.bytes("data") }
+        val sealed = paths.map { parts[it] ?: return null }.fold(ByteArray(0)) { all, part -> all + part }
+        return cipher.openPhoto(sha256, sealed)
+    }
+
+    override suspend fun deletePhoto(sha256: String) {
+        val name = cipher.photoName(sha256)
+        val size = photoIndex().sizes[name] ?: refreshPhotos().sizes[name] ?: return
+        val parts = (0 until partCount(size)).map { DeleteDocument(partPath(name, it)) }
+        if (firestore.commit(listOf(photoDocument(name, size, removed = true)) + parts) != null && isPresent(name)) {
+            throw FirebaseUnavailableException("effacement refusé")
+        }
+        photoIndex().let { save(it.copy(sizes = it.sizes - name)) }
+    }
+
+    private suspend fun photoDocument(name: String, size: Int, removed: Boolean) = SetDocument(
+        path = "$root/photos/$name",
+        fields = mapOf("deviceId" to account.uid(), "size" to size, "removed" to removed),
+        serverTime = "changedAt",
+    )
+
+    /** Un autre téléphone a pu faire la même chose juste avant, ou notre demande passer malgré une coupure. */
+    private suspend fun isPresent(name: String): Boolean =
+        firestore.get(listOf("$root/photos/$name"), fields = listOf("removed")).any { it.flag("removed") == false }
+
+    private fun partPath(name: String, n: Int) = "$root/photos/$name/parts/$n"
+
+    private fun partCount(size: Int) = (size + PART_BYTES - 1) / PART_BYTES
+
+    companion object {
+        /** Bien plus qu'une écriture ne peut durer (Firestore les arrête avant cinq minutes). */
+        val OVERLAP: Duration = Duration.ofMinutes(10)
+
+        // Les quatre limites suivantes sont aussi dans firebase/firestore.rules : les changer ensemble.
+        const val MAX_ENTRY_BYTES = 197_632
+        const val PART_BYTES = 1_000_000
+        const val MAX_PHOTO_BYTES = 5 * PART_BYTES
+        private val MAX_AHEAD = Duration.ofHours(24)
+
+        private const val MAX_BATCH = 200
+        private const val MAX_BATCH_BYTES = 3 * 1024 * 1024
+        internal const val PAGE = 100
+        private val NOTEBOOK = Regex("^[0-9a-f-]{36}$")
+    }
+}

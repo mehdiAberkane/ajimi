@@ -1,5 +1,6 @@
 package app.ajimi.data.photo
 
+import app.ajimi.sync.PhotoRefusedException
 import app.ajimi.sync.Sha256
 import app.ajimi.sync.SyncBackend
 
@@ -42,8 +43,12 @@ class PhotoSync(
             if (sent >= maxPerRun) break
             if (sha in remote) continue
             val bytes = files.read(sha) ?: continue
-            backend.putPhoto(sha, bytes)
-            sent++
+            try {
+                backend.putPhoto(sha, bytes)
+                sent++
+            } catch (_: PhotoRefusedException) {
+                // Trop grosse pour ce transport : elle reste sur ce téléphone et ne retient pas les autres.
+            }
         }
 
         var received = 0

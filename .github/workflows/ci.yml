@@ -43,15 +43,15 @@ jobs:
         run: ./gradlew ktlintCheck --console=plain
 
       - name: Tests, lint et build
-        run: ./gradlew test lint coverage assembleDebug assembleRelease --console=plain
+        run: ./gradlew test lint assembleDebug assembleRelease --console=plain
 
       # Émulateur local, sans compte ni projet Firebase (AJI-70).
-      - name: Règles d'accès Firebase
+      - name: Règles d'accès et synchro Firebase
         run: tools/firestore-emulator.sh ./gradlew :sync:firestoreTest --console=plain
 
-      # Tableau sur la page du job ; échoue si un module passe sous son seuil (AJI-63, voir le script).
+      # Après l'émulateur, dont les tests comptent aussi (AJI-71). Tableau sur la page du job ; échoue si un module passe sous son seuil (AJI-63, voir le script).
       - name: Couverture des tests
-        run: python3 tools/coverage.py
+        run: ./gradlew coverage --console=plain && python3 tools/coverage.py
 
       - name: Rapports en cas d'échec
         if: failure()

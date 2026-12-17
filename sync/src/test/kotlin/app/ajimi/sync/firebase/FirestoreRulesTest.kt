@@ -455,6 +455,72 @@ class FirestoreRulesTest {
         assertEquals(OK, owner.client.get("$root/journal/${ids.last()}"))
     }
 
+// --- Photos ---
+
+    private val photo = "ab".repeat(32)
+
+    private fun Phone.photo(removed: Boolean = false, size: Int = 3, name: String = photo, change: Map<String, Any?> = emptyMap()) =
+        Write("$root/photos/$name", mapOf("deviceId" to uid, "size" to size, "removed" to removed, "changedAt" to ServerTime) + change)
+
+    private fun part(n: String = "0", data: Any? = byteArrayOf(1, 2, 3)) = Write("$root/photos/$photo/parts/$n", mapOf("data" to data))
+
+    private fun erase(n: String = "0") = Write("$root/photos/$photo/parts/$n", null)
+
+    @Test
+    fun `a photo is put, read by members only, removed, then put back`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        assertEquals(OK, owner.client.commit(owner.photo(), part()))
+        val paths = listOf("$root/photos/$photo", "$root/photos/$photo/parts/0")
+        paths.forEach { assertEquals(OK, guest.client.get(it)) }
+        assertEquals(OK, guest.client.list("$root/photos"))
+        for (client in listOf(Phone().client, firestore.client(null))) {
+            paths.forEach { assertEquals(DENIED, client.get(it)) }
+            assertEquals(DENIED, client.list("$root/photos"))
+        }
+        assertEquals(DENIED, Phone().let { it.client.commit(it.photo(name = "cd".repeat(32))) })
+
+        assertEquals(OK, guest.client.commit(guest.photo(removed = true), erase()))
+        assertEquals(OK, owner.client.commit(owner.photo(), part()))
+
+        assertEquals(OK, owner.revoke(guest))
+        paths.forEach { assertEquals(DENIED, guest.client.get(it)) }
+        assertEquals(DENIED, guest.client.commit(guest.photo(removed = true), erase()))
+    }
+
+    @Test
+    fun `a photo in place is never replaced, nor are its parts`() {
+        val owner = owner()
+        assertEquals(OK, owner.client.commit(owner.photo(), part()))
+        assertEquals(DENIED, owner.client.commit(owner.photo(), part(data = byteArrayOf(9))))
+        assertEquals(DENIED, owner.client.commit(part(data = byteArrayOf(9))))
+        assertEquals(DENIED, owner.client.commit(erase()))
+        assertEquals(DENIED, owner.client.commit(Write("$root/photos/$photo", null)))
+        assertEquals(DENIED, owner.client.commit(owner.photo(removed = true, size = 4), erase()))
+    }
+
+    @Test
+    fun `photos are bounded and well formed`() {
+        val owner = owner()
+        val refused = mapOf(
+            "nom" to arrayOf(owner.photo(name = "chez-lu")),
+            "déjà effacée" to arrayOf(owner.photo(removed = true)),
+            "vide" to arrayOf(owner.photo(size = 0)),
+            "trop grosse" to arrayOf(owner.photo(size = 5_000_001)),
+            "autre compte" to arrayOf(owner.photo(change = mapOf("deviceId" to "autre"))),
+            "heure choisie" to arrayOf(owner.photo(change = mapOf("changedAt" to Instant.now()))),
+            "champ en plus" to arrayOf(owner.photo(change = mapOf("nom" to "Chez Lu"))),
+            "morceau seul" to arrayOf(part()),
+            "morceau trop gros" to arrayOf(owner.photo(size = 1_000_001), part(data = ByteArray(1_000_001))),
+            "morceau en trop" to arrayOf(owner.photo(size = 1_000_000), part(), part("1")),
+            "morceau mal nommé" to arrayOf(owner.photo(), part("x")),
+            "morceau en texte" to arrayOf(owner.photo(), part(data = "Chez Lu")),
+        )
+        refused.forEach { (why, writes) -> assertEquals(DENIED, owner.client.commit(*writes), why) }
+        val parts = (0..4).map { part("$it", ByteArray(1_000_000)) }.toTypedArray()
+        assertEquals(OK, owner.client.commit(owner.photo(size = 5_000_000), *parts), "la plus grosse")
+    }
+
     private companion object {
         const val OK = 200
         const val DENIED = 403

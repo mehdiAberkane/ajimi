@@ -26,7 +26,8 @@ interface SyncCursorStore {
 
 /**
  * [changes] : les entrées reçues et appliquées à cette passe ; [firstPull] : première lecture du dossier
- * (arrivée dans un carnet, nouveau dossier), où tout le carnet arrive d'un coup.
+ * (arrivée dans un carnet, nouveau dossier), où tout le carnet arrive d'un coup ;
+ * [held] : les entrées d'ici que le transport refuse pour l'instant, gardées pour la prochaine fois.
  */
 data class SyncReport(
     val pushed: Int,
@@ -35,6 +36,7 @@ data class SyncReport(
     val rejected: Int,
     val changes: List<JournalEntry> = emptyList(),
     val firstPull: Boolean = false,
+    val held: Int = 0,
 )
 
 /**
@@ -50,12 +52,16 @@ class SyncEngine(
 ) {
     suspend fun run(): SyncReport {
         var pushed = 0
+        // Refusées par le transport : elles restent à envoyer, sans retenir les suivantes.
+        val held = mutableSetOf<String>()
         while (true) {
-            val batch = outbox.pending(BATCH_SIZE)
+            val batch = outbox.pending(BATCH_SIZE + held.size).filter { it.id !in held }
             if (batch.isEmpty()) break
-            backend.push(batch.map(EnvelopeCodec::encode))
-            outbox.markPushed(batch.map { it.id })
-            pushed += batch.size
+            val refused = backend.push(batch.map(EnvelopeCodec::encode))
+            val sent = batch.map { it.id }.filter { it !in refused }
+            outbox.markPushed(sent)
+            held += refused
+            pushed += sent.size
             if (batch.size < BATCH_SIZE) break
         }
 
@@ -63,7 +69,7 @@ class SyncEngine(
         val result = backend.pull(cursor)
         val changes = mutableListOf<JournalEntry>()
         var applied = 0
-        var rejected = 0
+        var rejected = result.rejected
         for (envelope in result.envelopes) {
             val entry = EnvelopeCodec.decode(envelope)
             val hlc = entry?.let { Hlc.parse(it.hlc) }
@@ -86,7 +92,15 @@ class SyncEngine(
             }
         }
         cursors.save(result.cursor)
-        return SyncReport(pushed, result.envelopes.size, applied, rejected, changes, firstPull = cursor == null)
+        return SyncReport(
+            pushed = pushed,
+            received = result.envelopes.size + result.rejected,
+            applied = applied,
+            rejected = rejected,
+            changes = changes,
+            firstPull = cursor == null,
+            held = held.size,
+        )
     }
 
     companion object {

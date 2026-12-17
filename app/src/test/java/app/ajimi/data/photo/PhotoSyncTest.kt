@@ -1,6 +1,7 @@
 package app.ajimi.data.photo
 
 import app.ajimi.sync.InMemorySyncBackend
+import app.ajimi.sync.PhotoRefusedException
 import app.ajimi.sync.Sha256
 import app.ajimi.sync.SyncBackend
 import kotlinx.coroutines.test.runTest
@@ -55,5 +56,19 @@ class PhotoSyncTest {
         val files = files()
         assertFailsWith<IllegalArgumentException> { files.write(Sha256.of("a".toByteArray()), "b".toByteArray()) }
         assertFailsWith<IllegalArgumentException> { files.file("../evil") }
+    }
+
+    @Test
+    fun `a photo the transport refuses does not hold back the others`() = runTest {
+        val (big, small) = listOf("trop grosse", "petite").map { it.toByteArray() }
+        val shared = InMemorySyncBackend()
+        val picky = object : SyncBackend by shared {
+            override suspend fun putPhoto(sha256: String, bytes: ByteArray) =
+                if (bytes.size > 6) throw PhotoRefusedException() else shared.putPhoto(sha256, bytes)
+        }
+        val files = files()
+        val shas = listOf(big, small).map { bytes -> Sha256.of(bytes).also { files.write(it, bytes) } }
+        assertEquals(PhotoSyncReport(1, 0, 0), sync(picky, files, Index(shas)).run(0))
+        assertEquals(setOf(shas[1]), shared.photos())
     }
 }

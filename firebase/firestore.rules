@@ -9,6 +9,8 @@ rules_version = '2';
 //   notebooks/{carnet}/devices/{uid}   un compte anonyme = un téléphone ; memberId, invite, joinedAt, revokedAt
 //   notebooks/{carnet}/invites/{code}  memberId, createdBy (compte), expiresAt, usedBy (compte)
 //   notebooks/{carnet}/journal/{id}    authorId (membre), deviceId (compte), hlc, schemaVersion, body, receivedAt
+//   notebooks/{carnet}/photos/{nom}    deviceId (compte), size, removed, changedAt
+//   notebooks/{carnet}/photos/{nom}/parts/{0 à 4}   data : le contenu chiffré, en morceaux (AJI-71)
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -154,6 +156,53 @@ service cloud.firestore {
           // Le téléphone accepte 64 Ki caractères, de 3 octets au plus chacun en UTF-8 ; et 1 Kio pour le chiffrement.
           && request.resource.data.body.size() <= 197632
           && request.resource.data.receivedAt == request.time;
+      }
+
+      match /photos/{name} {
+        function photoPath() {
+          return /databases/$(database)/documents/notebooks/$(notebookId)/photos/$(name);
+        }
+
+        function isPhoto(data) {
+          return name.matches('^[0-9a-f]{64}$')
+            && hasExactly(data, ['deviceId', 'size', 'removed', 'changedAt'])
+            && data.deviceId == request.auth.uid
+            && data.size is int
+            && data.size >= 1
+            && data.size <= 5000000
+            && data.removed is bool
+            && data.changedAt == request.time;
+        }
+
+        allow read: if isMember();
+
+        allow create: if isMember()
+          && isPhoto(request.resource.data)
+          && request.resource.data.removed == false;
+
+        // Effacée, ou remise ensuite : jamais remplacée tant qu'elle est là. Par tout membre, car l'appli efface une
+        // photo quand le journal, que ces règles ne peuvent pas lire, dit que plus rien ne s'en sert.
+        allow update: if isMember()
+          && isPhoto(request.resource.data)
+          && request.resource.data.size == resource.data.size
+          && request.resource.data.removed != resource.data.removed;
+
+        match /parts/{part} {
+          allow read: if isMember();
+
+          // Seulement dans l'écriture qui pose la photo.
+          allow create, update: if isMember()
+            && part.matches('^[0-4]$')
+            && hasExactly(request.resource.data, ['data'])
+            && request.resource.data.data is bytes
+            && request.resource.data.data.size() >= 1
+            && request.resource.data.data.size() <= 1000000
+            && getAfter(photoPath()).data.removed == false
+            && getAfter(photoPath()).data.changedAt == request.time
+            && getAfter(photoPath()).data.size > int(part) * 1000000;
+
+          allow delete: if isMember() && getAfter(photoPath()).data.removed == true;
+        }
       }
     }
   }

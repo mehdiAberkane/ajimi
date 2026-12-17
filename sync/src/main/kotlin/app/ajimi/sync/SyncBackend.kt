@@ -26,7 +26,11 @@ data class SyncEnvelope(
 @JvmInline
 value class SyncCursor(val value: String)
 
-data class PullResult(val envelopes: List<SyncEnvelope>, val cursor: SyncCursor)
+/** @param rejected combien d'entrées reçues étaient abîmées ou falsifiées, et ont été écartées par le transport. */
+data class PullResult(val envelopes: List<SyncEnvelope>, val cursor: SyncCursor, val rejected: Int = 0)
+
+/** Le transport ne prendra jamais cette photo (trop grosse) : inutile de réessayer, les autres peuvent partir. */
+class PhotoRefusedException : Exception("Photo refusée par le transport")
 
 /**
  * Transport de la synchro. Ni la base locale ni l'UI ne savent s'il s'agit d'un dossier ou d'un serveur.
@@ -37,12 +41,19 @@ data class PullResult(val envelopes: List<SyncEnvelope>, val cursor: SyncCursor)
  * - les photos sont adressées par leur SHA-256 en hexadécimal minuscule, vérifié à l'envoi.
  */
 interface SyncBackend {
-    suspend fun push(envelopes: List<SyncEnvelope>)
+    /**
+     * @return les [SyncEnvelope.id] que le transport n'accepte pas, au moins pour l'instant (datées trop loin dans le
+     *   futur par un téléphone mal réglé, trop grosses). À garder et à renvoyer ; elles n'ont pas bloqué les autres.
+     */
+    suspend fun push(envelopes: List<SyncEnvelope>): Set<String>
 
     /** Entrées arrivées depuis [since] ; `null` pour tout reprendre depuis le début. */
     suspend fun pull(since: SyncCursor?): PullResult
 
-    /** @throws IllegalArgumentException si [sha256] ne correspond pas à [bytes]. */
+    /**
+     * @throws IllegalArgumentException si [sha256] ne correspond pas à [bytes].
+     * @throws PhotoRefusedException si elle est trop grosse pour ce transport.
+     */
     suspend fun putPhoto(sha256: String, bytes: ByteArray)
 
     /** La photo, ou `null` si elle n'est pas (encore) arrivée. */
