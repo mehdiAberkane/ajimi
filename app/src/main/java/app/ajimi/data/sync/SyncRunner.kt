@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
+import app.ajimi.data.CuisineRepository
 import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.data.local.AjimiDatabase
@@ -50,6 +51,7 @@ class SyncRunner @Inject constructor(
     private val observeStatus: ObserveNotebookStatus,
     private val photoFiles: LocalPhotoFiles,
     private val changeNotifier: ChangeNotifier,
+    private val cuisines: CuisineRepository,
 ) {
     private val mutex = Mutex()
     private val mutableStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
@@ -79,6 +81,7 @@ class SyncRunner @Inject constructor(
         cleanup.cleanPhone(System.currentTimeMillis())
         val folder = meta.observe(MetaKey.SYNC_FOLDER).first()
         if (folder == null) {
+            cuisines.tidy()
             mutableStatus.value = SyncStatus.NoFolder
             return false
         }
@@ -87,6 +90,8 @@ class SyncRunner @Inject constructor(
             val backend = FolderSyncBackend(SafFileStore(context, folder.toUri()), notebook.notebookId)
             val parts = session.parts()
             val report = SyncEngine(backend, parts.applier, parts.clock, RoomOutbox(), MetaCursors()).run()
+            // Après avoir reçu les changements des autres, pour ne pas réécrire un type qu'ils viennent de changer.
+            cuisines.tidy()
             // Les photos après le journal : on sait alors lesquelles les autres membres ont ajoutées.
             PhotoSync(backend, photoFiles, photoIndex, cleanup).run(System.currentTimeMillis())
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())

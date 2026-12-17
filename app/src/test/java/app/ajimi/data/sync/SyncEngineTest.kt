@@ -1,5 +1,10 @@
 package app.ajimi.data.sync
 
+import app.ajimi.data.journal.NotebookSession
+import app.ajimi.data.journal.RoomJournalPersistence
+import app.ajimi.data.local.CuisineEntity
+import app.ajimi.domain.cuisine.CuisineRow
+import app.ajimi.domain.cuisine.Cuisines
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.HlcClock
@@ -16,6 +21,7 @@ import app.ajimi.sync.folder.DirectoryFileStore
 import app.ajimi.sync.folder.FolderSyncBackend
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -166,6 +172,40 @@ class SyncEngineTest {
             assertEquals(a.restaurant("r1"), b.restaurant("r1"))
             assertEquals(JsonPrimitive(2_000L), b.restaurant("r1")!!["deletedAt"])
             assertEquals(JsonPrimitive("très bon"), a.restaurant("r1")!!["note"])
+        }
+    }
+
+    @Test
+    fun `a cuisine added on both phones before a sync is there once, on both`() = runTest {
+        backends().forEach { backend ->
+            val a = Phone("member-a", notebook, backend()) { 1_000L }
+            val b = Phone("member-b", notebook, backend()) { 2_000L }
+
+            suspend fun Phone.add(name: String) = Cuisines.add(emptyList(), name).added.forEach { row ->
+                val entity = CuisineEntity(row.id, row.name, createdAt = 1)
+                val fields = NotebookSession.changedFields(null, entity, CuisineEntity.serializer())
+                writer.write(EntityType.CUISINE, row.id, JsonObject(fields))
+            }
+
+            fun Phone.list() = Cuisines.list(
+                store.states.filterKeys { it.first == EntityType.CUISINE }.values.map {
+                    val row = RoomJournalPersistence.JSON.decodeFromJsonElement(CuisineEntity.serializer(), it)
+                    CuisineRow(row.id, row.name, row.deletedAt != null)
+                },
+                emptyList(),
+            ).map { it.name }
+
+            a.add("Péruvien")
+            a.add("Laotien")
+            b.add("peruvien")
+            repeat(2) {
+                a.engine.run()
+                b.engine.run()
+            }
+
+            assertEquals(a.list(), b.list())
+            assertEquals((Cuisines.DEFAULTS + "Laotien" + "peruvien").toSet(), a.list().toSet())
+            assertEquals(Cuisines.DEFAULTS.size + 2, a.list().size)
         }
     }
 

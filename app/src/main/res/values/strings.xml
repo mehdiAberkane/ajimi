@@ -257,6 +257,26 @@
     <string name="add_person">Ajouter « %1$s »</string>
     <string name="remove_person">Retirer %1$s</string>
     <string name="rename">Renommer</string>
+    <string name="cuisines_title">Types de cuisine</string>
+    <string name="cuisines_explain">La liste proposée sur les fiches, partagée dans le carnet.</string>
+    <string name="cuisine_search">Chercher ou ajouter un type</string>
+    <string name="cuisine_none">Aucun type</string>
+    <string name="cuisine_choose">Choisir le type de cuisine</string>
+    <string name="cuisine_add">Ajouter « %1$s »</string>
+    <string name="cuisine_delete">Supprimer %1$s</string>
+    <string name="cuisine_delete_title">Supprimer « %1$s » ?</string>
+    <string name="cuisine_delete_unused">Aucun resto n\'a ce type. Il disparaîtra de la liste sur tous les téléphones.</string>
+    <plurals name="cuisine_delete_used">
+        <item quantity="one">%1$d resto a ce type. Par quoi le remplacer ?</item>
+        <item quantity="many">%1$d restos ont ce type. Par quoi le remplacer ?</item>
+        <item quantity="other">%1$d restos ont ce type. Par quoi le remplacer ?</item>
+    </plurals>
+    <string name="cuisine_rename_merge">« %1$s » existe déjà : les deux types seront réunis.</string>
+    <plurals name="cuisine_count">
+        <item quantity="one">%1$d resto</item>
+        <item quantity="many">%1$d restos</item>
+        <item quantity="other">%1$d restos</item>
+    </plurals>
     <string name="people_title">Carnet de personnes</string>
     <string name="people_explain">Les personnes avec qui vous sortez. Juste des prénoms, partagés dans le carnet.</string>
     <string name="people_empty_title">Personne pour l\'instant</string>

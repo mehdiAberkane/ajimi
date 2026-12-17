@@ -37,7 +37,7 @@ class NotebookChangesTest {
         val changes = NotebookChanges.of(
             listOf(
                 entry("restaurant", "r1", "you", "name" to "Takara", "createdAt" to 1, "deletedAt" to jsonNull),
-                entry("restaurant", "r2", "you", "cuisine" to "Thaï"),
+                entry("restaurant", "r2", "you", "cuisine" to "Thaï", "note" to "bon"),
                 entry("restaurant", "r1", "you", "cuisine" to "Japonais"),
             ),
             me = "me",
@@ -72,10 +72,23 @@ class NotebookChangesTest {
     }
 
     @Test
+    fun `renaming a cuisine does not announce every restaurant that has it`() {
+        val changes = NotebookChanges.of(
+            listOf(
+                entry("cuisine", "cuisine:nippon", "you", "name" to "Nippon", "createdAt" to 1),
+                entry("restaurant", "r1", "you", "cuisine" to "Nippon"),
+                entry("restaurant", "r2", "you", "cuisine" to "Nippon"),
+            ),
+            me = "me",
+        )
+        assertTrue(changes.isEmpty)
+    }
+
+    @Test
     fun `a single restaurant can be opened, several cannot`() {
         val added = entry("restaurant", "r1", "you", "name" to "Takara", "createdAt" to 1)
         val visit = entry("visit", "v1", "you", "restaurantId" to "r1", "createdAt" to 1)
-        val other = entry("restaurant", "r2", "you", "cuisine" to "Thaï")
+        val other = entry("restaurant", "r2", "you", "note" to "bon")
         assertEquals("r1", NotebookChanges.of(listOf(added, visit), "me").onlyRestaurant)
         assertEquals(null, NotebookChanges.of(listOf(added, other), "me").onlyRestaurant)
         assertEquals(null, NotebookChanges.of(emptyList(), "me").onlyRestaurant)
