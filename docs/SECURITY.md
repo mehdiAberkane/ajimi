@@ -159,8 +159,9 @@ encore** : rien n'est envoyé. Qui peut faire quoi, et la mise en place : `docs/
   le membre d'un autre carnet, un téléphone retiré, l'usurpation d'un membre, un code expiré ou déjà utilisé.
 - **Où vont les données** : la base sera à Paris, mais Firebase Authentication traite les siennes **aux États-Unis
   seulement** (compte anonyme, adresse IP gardée quelques semaines).
-- **Ce que Google peut lire** : le contenu des entrées tant qu'il n'est pas chiffré. Le chiffrement (AJI-53) passe
-  donc avant le premier envoi (AJI-71).
+- **Ce que Google pourra lire** : ni restos, ni notes, ni photos, chiffrés sur le téléphone avant l'envoi
+  (`NotebookCipher`, AES-256-GCM, AJI-53). Il verra les identifiants, les heures, les tailles et le nombre de photos.
+  La clé reste entre les membres. Elle protège le contenu envoyé, pas le téléphone : qui le déverrouille lit le carnet.
 - **Ce que les règles n'empêchent pas** : le propriétaire peut inviter un téléphone au nom d'un autre membre (c'est ce
   qui permet de revenir après une perte) ; les membres voient l'inscription dans la liste des téléphones. Un inconnu
   qui connaîtrait le projet peut créer des comptes anonymes vides et envoyer des demandes, toutes refusées.

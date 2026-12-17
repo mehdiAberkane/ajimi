@@ -151,8 +151,8 @@ service cloud.firestore {
           && request.resource.data.schemaVersion <= 1000
           && request.resource.data.body is bytes
           && request.resource.data.body.size() >= 1
-          // 64 Kio, comme sur le téléphone, et 1 Kio de marge pour le chiffrement (AJI-53).
-          && request.resource.data.body.size() <= 66560
+          // Le téléphone accepte 64 Ki caractères, de 3 octets au plus chacun en UTF-8 ; et 1 Kio pour le chiffrement.
+          && request.resource.data.body.size() <= 197632
           && request.resource.data.receivedAt == request.time;
       }
     }

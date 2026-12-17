@@ -9,7 +9,7 @@ Le cadrage complet est dans le contexte du tableau Todoom **« Ajimi »** (clé 
 |---|---|
 | `app/` | Android : UI Compose (`ui/`), base Room (`data/local/`), implémentations des dépôts (`data/`), injection Hilt (`di/`). |
 | `domain/` | Kotlin pur : modèles, interfaces des dépôts, cas d'usage. Aucune dépendance Android ni Room. |
-| `sync/` | Kotlin pur : interface `SyncBackend`, enveloppes du journal, empreintes SHA-256. |
+| `sync/` | Kotlin pur : interface `SyncBackend`, enveloppes du journal, empreintes SHA-256, chiffrement (`crypto/`). |
 | `firebase/` | Règles d'accès Firestore (voir `docs/FIREBASE.md`). Tests : `sync/`, paquet `firebase`. |
 
 Règles :
