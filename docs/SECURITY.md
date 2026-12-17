@@ -163,10 +163,10 @@ Ces règles sont dans `JournalApplier` (module `domain`), par lequel passent aus
 faits sur le téléphone ; elles sont couvertes par `JournalApplierTest`, `FolderSyncBackendTest` et
 `PhotoSyncTest`.
 
-## Firebase (AJI-70, AJI-71)
+## Firebase (AJI-70, AJI-71, AJI-72)
 
-Choisi le 17/12/2026 pour remplacer le dossier partagé et le serveur auto-hébergé. **L'appli ne s'y connecte pas
-encore** : rien n'est envoyé. Qui peut faire quoi, et la mise en place : `docs/FIREBASE.md`.
+Choisi le 17/12/2026 pour remplacer le dossier partagé et le serveur auto-hébergé. **Rien n'est envoyé
+sans le choix de l'utilisateur** dans les Réglages, et seule la version de test le propose pour l'instant. Qui peut faire quoi, et la mise en place : `docs/FIREBASE.md`.
 - **Accès** : tout est fermé par défaut (`firebase/firestore.rules`). `FirestoreRulesTest` joue dans la CI un inconnu,
   le membre d'un autre carnet, un téléphone retiré, l'usurpation d'un membre, un code expiré ou déjà utilisé.
 - **Où vont les données** : la base sera à Paris, mais Firebase Authentication traite les siennes **aux États-Unis
@@ -175,8 +175,10 @@ encore** : rien n'est envoyé. Qui peut faire quoi, et la mise en place : `docs/
   (`NotebookCipher`, AES-256-GCM, AJI-53). Il verra les identifiants, les heures, les tailles et le nombre de photos,
   et l'adresse IP de chaque téléphone. Les demandes ne disent rien du modèle du téléphone.
   La clé reste entre les membres. Elle protège le contenu envoyé, pas le téléphone : qui le déverrouille lit le carnet.
-- **Ce qui est gardé sur le téléphone** : de quoi se reconnecter au compte anonyme. Qui le lit peut se faire passer pour
-  ce téléphone, sans pouvoir lire le contenu s'il n'a pas aussi la clé ; retirer le téléphone du carnet y met fin.
+- **Ce qui est gardé sur le téléphone** : de quoi se reconnecter au compte anonyme, et la clé du carnet, dans le
+  stockage privé de l'app et hors des sauvegardes. Qui le lit peut se faire passer pour
+  ce téléphone et lire le carnet, comme qui lit déjà sa base ; retirer le téléphone du carnet y met fin.
+- **HTTP en clair** : permis dans la version de test seulement, et vers `127.0.0.1` seulement, pour l'émulateur Firestore.
 - **Ce qui revient de Firebase** est une donnée externe : taille bornée, contenu authentifié par le chiffrement, puis
   contrôlé comme celui du dossier. Une entrée abîmée ou falsifiée est écartée et comptée.
 - **Ce que les règles n'empêchent pas** : un membre peut effacer une photo du serveur ; le propriétaire peut inviter

@@ -5,7 +5,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Réseau : mises à jour depuis GitHub (AJI-26) et recherche d'adresse Nominatim (AJI-11), sur action de l'utilisateur. -->
+    <!-- Réseau : mises à jour depuis GitHub (AJI-26) et recherche d'adresse Nominatim (AJI-11), sur action de l'utilisateur ; synchro Firebase (AJI-72), si choisie. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Rappels des sorties prévues (AJI-29) : demandée quand on prévoit une sortie avec rappel. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

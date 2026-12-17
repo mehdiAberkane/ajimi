@@ -85,6 +85,8 @@ class FirebaseAccountTest {
         reply(429)
         assertFailsWith<QuotaReachedException> { account().create() }
         reply(400, """{"error":{"message":"ADMIN_ONLY_OPERATION"}}""")
+        assertFailsWith<SetupRefusedException> { account().create() }
+        reply(503)
         assertFailsWith<FirebaseUnavailableException> { account().create() }
         for (body in listOf("<html>", "{}", "[]")) {
             reply(200, body)

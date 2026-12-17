@@ -28,7 +28,7 @@ dependencies {
 
 // Règles d'accès (AJI-70) et transport Firebase (AJI-71) : ces tests parlent à l'émulateur Firestore, que lance
 //   tools/firestore-emulator.sh ./gradlew :sync:firestoreTest
-val firestoreTests = listOf("FirestoreRulesTest", "FirebaseSyncBackendTest").map { "app/ajimi/sync/firebase/$it*" }
+val firestoreTests = listOf("FirestoreRulesTest", "FirebaseSyncBackendTest", "FirebaseNotebookTest").map { "app/ajimi/sync/firebase/$it*" }
 
 tasks.test { exclude(firestoreTests) }
 

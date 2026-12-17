@@ -27,7 +27,7 @@ Règles :
 - Le carnet est exclu de la sauvegarde Google et du transfert d'appareil (`data_extraction_rules.xml`).
 - Rien ne sort du téléphone en dehors du transport de synchro et de la recherche d'adresse (texte cherché uniquement).
 - Tout ce qui est lu depuis le dossier de synchro est une donnée externe : valider taille, schéma et version avant de l'appliquer.
-- Firebase : toute règle ajoutée ou assouplie dans `firebase/firestore.rules` a un test de refus. Ne jamais publier les règles ni toucher au projet en ligne sans l'accord de l'utilisateur.
+- Firebase : toute règle ajoutée ou assouplie dans `firebase/firestore.rules` a un test de refus. Ne jamais publier les règles ni toucher au projet en ligne sans l'accord de l'utilisateur. Pour essayer l'appli, l'émulateur local suffit (voir `docs/FIREBASE.md`).
 - GitHub Actions : épingler les actions par SHA de commit.
 
 ## 3. Workflow tickets (Todoom) et Git
@@ -46,7 +46,7 @@ Tickets sur le tableau Todoom **« Ajimi »** (clé `AJI`), via la commande `tod
 ```bash
 ./gradlew ktlintFormat   # met en forme ; la CI refuse un code mal formaté (ktlintCheck)
 ./gradlew test lint assembleDebug assembleRelease
-tools/firestore-emulator.sh ./gradlew :sync:firestoreTest   # règles d'accès et synchro Firebase
+tools/firestore-emulator.sh ./gradlew :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest'   # règles d'accès et synchro Firebase
 ./gradlew coverage && python3 tools/coverage.py   # après l'émulateur, dont les tests comptent : la CI refuse un module sous son seuil
 ```
 

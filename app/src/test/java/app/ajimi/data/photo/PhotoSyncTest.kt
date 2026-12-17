@@ -68,7 +68,7 @@ class PhotoSyncTest {
         }
         val files = files()
         val shas = listOf(big, small).map { bytes -> Sha256.of(bytes).also { files.write(it, bytes) } }
-        assertEquals(PhotoSyncReport(1, 0, 0), sync(picky, files, Index(shas)).run(0))
+        assertEquals(PhotoSyncReport(1, 0, 0, refused = 1), sync(picky, files, Index(shas)).run(0))
         assertEquals(setOf(shas[1]), shared.photos())
     }
 }

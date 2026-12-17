@@ -92,6 +92,7 @@ class FirebaseAccount(
         return when {
             reply.status == 429 || "QUOTA_EXCEEDED" in reason || "TOO_MANY_ATTEMPTS" in reason -> QuotaReachedException()
             LOST.any { it in reason } -> AccountLostException()
+            reply.status in 400..499 -> SetupRefusedException()
             else -> FirebaseUnavailableException("connexion refusée (${reply.status})")
         }
     }

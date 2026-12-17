@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
+import androidx.room.withTransaction
 import app.ajimi.data.CuisineRepository
 import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
@@ -20,13 +21,18 @@ import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.sync.SyncCursor
-import app.ajimi.sync.folder.FolderSyncBackend
+import app.ajimi.sync.crypto.NewerCipherFormatException
+import app.ajimi.sync.firebase.AccessRefusedException
+import app.ajimi.sync.firebase.AccountLostException
+import app.ajimi.sync.firebase.QuotaReachedException
+import app.ajimi.sync.firebase.SetupRefusedException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -36,12 +42,33 @@ import javax.inject.Singleton
 sealed interface SyncStatus {
     data object Idle : SyncStatus
     data object Running : SyncStatus
-    data class Done(val report: SyncReport) : SyncStatus
-    data object NoFolder : SyncStatus
-    data object FolderUnavailable : SyncStatus
+
+    /** [absent] : les noms des membres pas encore reliés à ce transport. */
+    data class Done(val report: SyncReport, val absent: List<String> = emptyList(), val photosRefused: Int = 0) : SyncStatus
+    data object NoTransport : SyncStatus
+    data class Failed(val reason: SyncFailure) : SyncStatus
 }
 
-/** Lance une passe de synchro avec le transport configuré (le dossier partagé en V1). */
+enum class SyncFailure {
+    /** Dossier supprimé, ou accès retiré. */
+    FOLDER,
+    NETWORK,
+    QUOTA,
+
+    /** Ce téléphone a été retiré du carnet. */
+    REMOVED,
+    ACCOUNT_LOST,
+    SETUP,
+
+    /** Une entrée vient d'une version plus récente de l'app. */
+    UPDATE_NEEDED,
+
+    /** Firebase n'attend pas ce carnet, ou un autre téléphone l'a déjà créé. */
+    NOT_ALLOWED,
+    INVALID_CONFIG,
+}
+
+/** Lance une passe de synchro avec le transport configuré, et passe de l'un à l'autre. */
 @Singleton
 class SyncRunner @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -52,26 +79,63 @@ class SyncRunner @Inject constructor(
     private val photoFiles: LocalPhotoFiles,
     private val changeNotifier: ChangeNotifier,
     private val cuisines: CuisineRepository,
+    private val transports: SyncTransports,
 ) {
     private val mutex = Mutex()
     private val mutableStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = mutableStatus.asStateFlow()
 
     fun folder(): Flow<String?> = meta.observe(MetaKey.SYNC_FOLDER)
+    fun onFirebase(): Flow<Boolean> = meta.observe(MetaKey.SYNC_TRANSPORT).map { it == ConfiguredSyncTransports.FIREBASE }
     fun lastSuccess(): Flow<String?> = meta.observe(MetaKey.SYNC_LAST_SUCCESS)
 
     /** Garde l'accès au dossier choisi après redémarrage, et repart de zéro pour le curseur. */
     suspend fun setFolder(uri: Uri) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        meta.observe(MetaKey.SYNC_FOLDER).first()?.toUri()?.let { previous ->
-            runCatching { context.contentResolver.releasePersistableUriPermission(previous, flags) }
-        }
+        val previous = meta.observe(MetaKey.SYNC_FOLDER).first()?.toUri()
+        if (previous != null) runCatching { context.contentResolver.releasePersistableUriPermission(previous, flags) }
         context.contentResolver.takePersistableUriPermission(uri, flags)
-        meta.set(MetaKey.SYNC_FOLDER, uri.toString())
-        meta.set(MetaKey.SYNC_CURSOR, null)
+        db.withTransaction {
+            meta.set(MetaKey.SYNC_FOLDER, uri.toString())
+            meta.set(MetaKey.SYNC_CURSOR, null)
+            // Un autre dossier n'a pas ce que l'ancien avait déjà reçu.
+            if (previous != uri) db.journalDao().markAllPending()
+        }
     }
 
-    /** @return faux si la synchro n'a pas pu se faire (pas de carnet, pas de dossier, dossier inaccessible). */
+    /**
+     * Crée le carnet sur Firebase et s'en sert désormais à la place du dossier. Rien ne change si cela échoue.
+     * @return ce qui a empêché, ou `null`.
+     */
+    suspend fun useFirebase(projectId: String, apiKey: String): SyncFailure? = mutex.withLock {
+        val notebook = observeStatus().first() as? NotebookStatus.Configured ?: error("Carnet pas encore configuré")
+        try {
+            transports.foundFirebase(projectId, apiKey, notebook)
+        } catch (_: IllegalArgumentException) {
+            return SyncFailure.INVALID_CONFIG
+        } catch (e: IOException) {
+            return failure(e, SyncFailure.NETWORK)
+        }
+        switchTo(ConfiguredSyncTransports.FIREBASE)
+        null
+    }
+
+    /** Revient au dossier partagé, qui reçoit alors tout ce qui a été fait entre-temps. Le carnet reste sur Firebase. */
+    suspend fun useFolder() = mutex.withLock { switchTo(null) }
+
+    /** D'un bloc : sinon, une coupure laisserait le nouveau transport avec le curseur de l'ancien. */
+    private suspend fun switchTo(transport: String?) {
+        db.withTransaction {
+            meta.set(MetaKey.SYNC_TRANSPORT, transport)
+            meta.set(MetaKey.SYNC_CURSOR, null)
+            meta.set(MetaKey.SYNC_LAST_SUCCESS, null)
+            // Le nouveau n'a rien reçu de ce que l'ancien a déjà. Renvoyer une entrée qu'il aurait est sans effet.
+            db.journalDao().markAllPending()
+        }
+        mutableStatus.value = SyncStatus.Idle
+    }
+
+    /** @return faux si la synchro n'a pas pu se faire (pas de carnet, pas de transport, transport inaccessible). */
     suspend fun run(): Boolean = mutex.withLock {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
         replayDeferred()
@@ -79,34 +143,52 @@ class SyncRunner @Inject constructor(
         val photoIndex = RoomPhotoIndex()
         val cleanup = PhotoCleanup(photoFiles, photoIndex)
         cleanup.cleanPhone(System.currentTimeMillis())
-        val folder = meta.observe(MetaKey.SYNC_FOLDER).first()
-        if (folder == null) {
-            cuisines.tidy()
-            mutableStatus.value = SyncStatus.NoFolder
-            return false
-        }
-        mutableStatus.value = SyncStatus.Running
+        val onFirebase = onFirebase().first()
         try {
-            val backend = FolderSyncBackend(SafFileStore(context, folder.toUri()), notebook.notebookId)
+            val transport = transports.current(notebook)
+            if (transport == null) {
+                cuisines.tidy()
+                mutableStatus.value = SyncStatus.NoTransport
+                return false
+            }
+            mutableStatus.value = SyncStatus.Running
+            val backend = transport.backend
             val parts = session.parts()
-            val report = SyncEngine(backend, parts.applier, parts.clock, RoomOutbox(), MetaCursors()).run()
+            val outbox = RoomOutbox(author = notebook.memberId.takeIf { transport.ownEntriesOnly })
+            val report = SyncEngine(backend, parts.applier, parts.clock, outbox, MetaCursors()).run()
             // Après avoir reçu les changements des autres, pour ne pas réécrire un type qu'ils viennent de changer.
             cuisines.tidy()
             // Les photos après le journal : on sait alors lesquelles les autres membres ont ajoutées.
-            PhotoSync(backend, photoFiles, photoIndex, cleanup).run(System.currentTimeMillis())
+            val photos = PhotoSync(backend, photoFiles, photoIndex, cleanup).run(System.currentTimeMillis())
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())
-            mutableStatus.value = SyncStatus.Done(report)
+            mutableStatus.value = SyncStatus.Done(report, absent(transport), photos.refused)
             // Après le journal et les photos : la notification ne doit pas faire échouer la synchro.
             runCatching { changeNotifier.notify(report, notebook.memberId) }
             true
-        } catch (_: IOException) {
-            mutableStatus.value = SyncStatus.FolderUnavailable
+        } catch (e: IOException) {
+            mutableStatus.value = SyncStatus.Failed(failure(e, if (onFirebase) SyncFailure.NETWORK else SyncFailure.FOLDER))
             false
         } catch (_: SecurityException) {
             // L'accès au dossier a été retiré (dossier supprimé, permission révoquée).
-            mutableStatus.value = SyncStatus.FolderUnavailable
+            mutableStatus.value = SyncStatus.Failed(SyncFailure.FOLDER)
             false
         }
+    }
+
+    /** Les membres du carnet que ce transport ne connaît pas : leurs changements n'arrivent pas, ni les nôtres chez eux. */
+    private suspend fun absent(transport: SyncTransport): List<String> {
+        val present = transport.members?.invoke() ?: return emptyList()
+        return db.memberDao().observeActive().first().filter { it.id !in present }.map { it.name }
+    }
+
+    private fun failure(error: IOException, other: SyncFailure): SyncFailure = when (error) {
+        is QuotaReachedException -> SyncFailure.QUOTA
+        is AccessRefusedException -> SyncFailure.REMOVED
+        is AccountLostException -> SyncFailure.ACCOUNT_LOST
+        is SetupRefusedException -> SyncFailure.SETUP
+        is NewerCipherFormatException -> SyncFailure.UPDATE_NEEDED
+        is NotebookNotAllowedException -> SyncFailure.NOT_ALLOWED
+        else -> other
     }
 
     /**
@@ -120,10 +202,11 @@ class SyncRunner @Inject constructor(
         deferred.forEach { applier.replay(it.toEntry()) }
     }
 
-    private inner class RoomOutbox : SyncOutbox {
-        override suspend fun pending(limit: Int): List<JournalEntry> = db.journalDao().pending(limit).map {
-            it.toEntry()
-        }
+    /** @param author pour n'envoyer que ses entrées : celles des autres, remises par une restauration, attendent (AJI-42). */
+    private inner class RoomOutbox(private val author: String?) : SyncOutbox {
+        override suspend fun pending(limit: Int): List<JournalEntry> = with(db.journalDao()) {
+            if (author == null) pending(limit) else pendingOf(author, limit)
+        }.map { it.toEntry() }
 
         override suspend fun markPushed(ids: List<String>) = db.journalDao().markPushed(ids)
     }

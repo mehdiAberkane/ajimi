@@ -17,7 +17,7 @@ interface PhotoIndex {
     suspend fun saveWaiting(waiting: Map<String, Long>)
 }
 
-data class PhotoSyncReport(val uploaded: Int, val downloaded: Int, val missing: Int, val removed: Int = 0)
+data class PhotoSyncReport(val uploaded: Int, val downloaded: Int, val missing: Int, val removed: Int = 0, val refused: Int = 0)
 
 /**
  * Après le journal, les photos : on envoie celles d'ici que le transport n'a pas, on récupère celles des autres membres
@@ -39,6 +39,7 @@ class PhotoSync(
         val remote = backend.photos()
 
         var sent = 0
+        var refused = 0
         for (sha in referenced) {
             if (sent >= maxPerRun) break
             if (sha in remote) continue
@@ -48,6 +49,7 @@ class PhotoSync(
                 sent++
             } catch (_: PhotoRefusedException) {
                 // Trop grosse pour ce transport : elle reste sur ce téléphone et ne retient pas les autres.
+                refused++
             }
         }
 
@@ -66,6 +68,6 @@ class PhotoSync(
 
         val removable = cleanup.removableFromTransport(now).filter { it in remote }
         removable.forEach { backend.deletePhoto(it) }
-        return PhotoSyncReport(sent, received, missing, removable.size)
+        return PhotoSyncReport(sent, received, missing, removable.size, refused)
     }
 }

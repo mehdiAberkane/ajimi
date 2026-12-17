@@ -36,4 +36,7 @@ class AccessRefusedException : FirebaseException("Ce téléphone n'a pas accès 
 /** Le compte anonyme de ce téléphone n'existe plus : il faut une nouvelle invitation. */
 class AccountLostException : FirebaseException("Compte Firebase de ce téléphone introuvable")
 
+/** Google refuse la clé d'API ou la création de comptes anonymes : le projet est mal réglé, ou mal recopié. */
+class SetupRefusedException : FirebaseException("Projet Firebase mal réglé")
+
 class FirebaseUnavailableException(detail: String) : FirebaseException("Firebase indisponible : $detail")

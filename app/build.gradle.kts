@@ -60,6 +60,8 @@ android {
         all {
             // Les schémas exportés : MigrationTest part de chacun d'eux.
             it.inputs.dir("schemas")
+            // FirebaseSwitchTest ne tourne que si l'émulateur Firestore est là.
+            it.inputs.property("firestore", providers.environmentVariable("FIRESTORE_EMULATOR_HOST").orElse(""))
             it.systemProperty("ajimi.schemas", "$projectDir/schemas/app.ajimi.data.local.AjimiDatabase")
             // Sans cela, la couverture ignore le code exécuté sous Robolectric.
             it.extensions.configure<JacocoTaskExtension> {

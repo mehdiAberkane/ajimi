@@ -39,11 +39,25 @@ class FolderSyncBackend(private val store: FileStore, private val notebookId: St
     override suspend fun push(envelopes: List<SyncEnvelope>): Set<String> {
         envelopes.groupBy { it.authorId }.forEach { (author, batch) ->
             val sorted = batch.sortedBy { it.hlc }
-            val name = sorted.first().hlc + EXTENSION
-            val bytes = JSON.encodeToString(ListSerializer(WireEnvelope.serializer()), sorted.map(WireEnvelope::of))
-            store.write(journalDir + author + name, bytes.encodeToByteArray())
+            val bytes = JSON.encodeToString(ListSerializer(WireEnvelope.serializer()), sorted.map(WireEnvelope::of)).encodeToByteArray()
+            write(journalDir + author, sorted.first().hlc, bytes)
         }
         return emptySet()
+    }
+
+    /**
+     * Ne remplace jamais un lot différent qui commence par la même entrée : lors d'un renvoi (retour au dossier,
+     * restauration), les lots sont coupés autrement, et l'ancien peut contenir des entrées que ce téléphone n'a pas.
+     */
+    private suspend fun write(dir: List<String>, firstHlc: String, bytes: ByteArray) {
+        val path = dir + (firstHlc + EXTENSION)
+        if (!store.exists(path)) return store.write(path, bytes)
+        val same = try {
+            store.read(path, MAX_BATCH_BYTES).contentEquals(bytes)
+        } catch (_: IOException) {
+            false
+        }
+        if (!same) store.write(dir + "$firstHlc-${Sha256.of(bytes).take(16)}$EXTENSION", bytes)
     }
 
     override suspend fun pull(since: SyncCursor?): PullResult {

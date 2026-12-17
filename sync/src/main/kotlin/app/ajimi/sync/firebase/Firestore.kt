@@ -3,6 +3,7 @@ package app.ajimi.sync.firebase
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -38,8 +39,8 @@ internal sealed interface DocumentWrite {
     val path: String
 }
 
-/** Remplace le document par [fields] (texte, entier, booléen ou octets), plus l'heure du serveur dans [serverTime]. */
-internal class SetDocument(override val path: String, val fields: Map<String, Any>, val serverTime: String? = null) : DocumentWrite
+/** Remplace le document par [fields] (texte, entier, booléen, octets ou `null`), plus l'heure du serveur dans [serverTime]. */
+internal class SetDocument(override val path: String, val fields: Map<String, Any?>, val serverTime: String? = null) : DocumentWrite
 
 internal class DeleteDocument(override val path: String) : DocumentWrite
 
@@ -190,8 +191,9 @@ internal class Firestore(
         }
     }
 
-    private fun encodeValue(value: Any): JsonObject = buildJsonObject {
+    private fun encodeValue(value: Any?): JsonObject = buildJsonObject {
         when (value) {
+            null -> put("nullValue", JsonNull)
             is String -> put("stringValue", value)
             is Int -> put("integerValue", value.toString())
             is Boolean -> put("booleanValue", value)

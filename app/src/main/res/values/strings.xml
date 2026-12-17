@@ -176,6 +176,36 @@
     <string name="sync_now">Synchroniser</string>
     <string name="sync_last">Dernière synchro : %1$s</string>
     <string name="sync_folder_unavailable">Le dossier n\'est plus accessible : choisis-le à nouveau.</string>
+    <string name="sync_absent">Pas encore reliés à Firebase : %1$s. Ce qui change sur leur téléphone n\'arrive plus ici, et tes changements n\'arrivent pas chez eux.</string>
+    <plurals name="sync_held">
+        <item quantity="one">%1$d changement d\'ici n\'a pas pu partir. Vérifie la date et l\'heure du téléphone ; nouvel essai à la prochaine synchro.</item>
+        <item quantity="many">%1$d changements d\'ici n\'ont pas pu partir. Vérifie la date et l\'heure du téléphone ; nouvel essai à la prochaine synchro.</item>
+        <item quantity="other">%1$d changements d\'ici n\'ont pas pu partir. Vérifie la date et l\'heure du téléphone ; nouvel essai à la prochaine synchro.</item>
+    </plurals>
+    <plurals name="sync_photos_refused">
+        <item quantity="one">%1$d photo est trop grosse pour être partagée : elle reste sur ce téléphone.</item>
+        <item quantity="many">%1$d photos sont trop grosses pour être partagées : elles restent sur ce téléphone.</item>
+        <item quantity="other">%1$d photos sont trop grosses pour être partagées : elles restent sur ce téléphone.</item>
+    </plurals>
+
+    <string name="firebase_title">Synchro par Firebase</string>
+    <string name="firebase_explain">Le contenu du carnet est chiffré sur ce téléphone avant de partir.</string>
+    <string name="firebase_use">Passer à Firebase</string>
+    <string name="firebase_use_explain">Tes restos, tes notes et tes photos partiront, chiffrés, sur ton projet Firebase. Ce téléphone n\'écrira plus dans le dossier partagé. Tu pourras y revenir.</string>
+    <string name="firebase_opening">Avant de te connecter, crée dans la console Firebase un document vide dans « openings », avec cet identifiant :</string>
+    <string name="firebase_project">Identifiant du projet</string>
+    <string name="firebase_api_key">Clé d\'API web</string>
+    <string name="firebase_connect">Se connecter</string>
+    <string name="firebase_leave">Revenir au dossier</string>
+    <string name="firebase_leave_explain">Ce téléphone enverra tout le carnet dans le dossier partagé et n\'échangera plus par Firebase. Ce qui est déjà sur Firebase y reste.</string>
+    <string name="firebase_error_network">Firebase ne répond pas. Vérifie ta connexion à Internet ; nouvel essai à la prochaine synchro.</string>
+    <string name="firebase_error_quota">La limite gratuite de Firebase est atteinte. Rien n\'est perdu : la synchro reprendra plus tard, au pire demain.</string>
+    <string name="firebase_error_removed">Firebase refuse l\'accès : ce téléphone a été retiré du carnet. Ce qui est déjà ici y reste.</string>
+    <string name="firebase_error_account">Ce téléphone n\'est plus reconnu par Firebase. Ce qui est déjà ici y reste ; tu peux revenir au dossier.</string>
+    <string name="firebase_error_setup">Firebase refuse la connexion. Vérifie la clé d\'API, et que la connexion anonyme est activée dans la console.</string>
+    <string name="firebase_error_update">Un autre téléphone utilise une version plus récente d\'Ajimi. Mets l\'appli à jour pour continuer la synchro.</string>
+    <string name="firebase_error_not_allowed">Firebase refuse ce carnet. Vérifie l\'identifiant du projet et le document créé dans « openings ».</string>
+    <string name="firebase_error_config">L\'identifiant du projet ou la clé d\'API n\'a pas la bonne forme.</string>
     <plurals name="map_without_position">
         <item quantity="one">%d resto sans position, absent de la carte</item>
         <item quantity="many">%d restos sans position, absents de la carte</item>

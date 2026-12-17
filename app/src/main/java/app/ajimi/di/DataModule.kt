@@ -16,6 +16,8 @@ import app.ajimi.data.local.PhotoDao
 import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.local.VisitDao
 import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.sync.ConfiguredSyncTransports
+import app.ajimi.data.sync.SyncTransports
 import app.ajimi.data.sync.SyncTrigger
 import app.ajimi.data.sync.WorkManagerSyncTrigger
 import app.ajimi.domain.meta.AppMetaRepository
@@ -82,6 +84,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun appMetaRepository(impl: RoomAppMetaRepository): AppMetaRepository
+
+    @Binds
+    abstract fun syncTransports(impl: ConfiguredSyncTransports): SyncTransports
 
     @Binds
     abstract fun syncTrigger(impl: WorkManagerSyncTrigger): SyncTrigger

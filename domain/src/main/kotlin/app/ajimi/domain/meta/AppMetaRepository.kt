@@ -10,6 +10,9 @@ enum class MetaKey(val storageKey: String) {
     /** Dossier de synchro choisi dans le sélecteur d'Android (URI SAF). */
     SYNC_FOLDER("sync_folder"),
 
+    /** Le transport de la synchro : « firebase », ou absent pour le dossier partagé. */
+    SYNC_TRANSPORT("sync_transport"),
+
     /** Curseur opaque du transport de synchro. */
     SYNC_CURSOR("sync_cursor"),
 
