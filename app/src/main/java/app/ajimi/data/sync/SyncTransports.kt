@@ -16,8 +16,14 @@ import javax.inject.Inject
 /**
  * @param ownEntriesOnly ce transport refuse qu'on écrive au nom d'un autre membre.
  * @param members les membres reliés à ce transport, ou `null` s'il ne le sait pas.
+ * @param onlineBytes la place prise par les photos en ligne, ou `null` si elle n'est pas comptée.
  */
-class SyncTransport(val backend: SyncBackend, val ownEntriesOnly: Boolean, val members: (suspend () -> Set<String>)?)
+class SyncTransport(
+    val backend: SyncBackend,
+    val ownEntriesOnly: Boolean,
+    val members: (suspend () -> Set<String>)?,
+    val onlineBytes: (suspend () -> Long)? = null,
+)
 
 /** Le transport choisi sur ce téléphone. */
 interface SyncTransports {
@@ -32,6 +38,15 @@ interface SyncTransports {
 
     /** Ce téléphone est déjà entré dans ce carnet en ligne. */
     suspend fun isLinkedToFirebase(notebookId: String): Boolean
+
+    /** [FirebaseLink.access] : secret, seulement pour une sauvegarde chiffrée. */
+    suspend fun firebaseAccess(notebookId: String): String?
+
+    /** Revient dans un carnet en ligne, sans encore s'en servir. Lève ce que lève [FirebaseLink.recover]. */
+    suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String)
+
+    /** Efface le carnet en ligne. Voir [FirebaseLink.erase]. */
+    suspend fun eraseFirebase(notebookId: String)
 }
 
 class ConfiguredSyncTransports @Inject constructor(
@@ -55,6 +70,12 @@ class ConfiguredSyncTransports @Inject constructor(
     override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) = firebase.join(notebookId, invitation)
 
     override suspend fun isLinkedToFirebase(notebookId: String) = firebase.isLinked(notebookId)
+
+    override suspend fun firebaseAccess(notebookId: String) = firebase.access(notebookId)
+
+    override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) = firebase.recover(notebook, access)
+
+    override suspend fun eraseFirebase(notebookId: String) = firebase.erase(notebookId)
 
     companion object {
         /** Valeur de [MetaKey.SYNC_TRANSPORT] ; absente, c'est le dossier partagé. */

@@ -539,6 +539,63 @@ class FirestoreRulesTest {
         assertEquals(OK, owner.client.commit(owner.photo(size = 5_000_000), *parts), "la plus grosse")
     }
 
+    // --- Effacement du carnet ---
+
+    @Test
+    fun `only the owner closes the notebook, once, and only then erases it`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        val entry = uuidV7()
+        assertEquals(OK, guest.write(entry))
+        assertEquals(OK, owner.client.commit(owner.photo(), part()))
+        val (_, code) = owner.invite(uuidV7())
+        val everything = listOf(
+            "$root/journal/$entry",
+            "$root/photos/$photo/parts/0",
+            "$root/photos/$photo",
+            guest.device,
+            owner.device,
+            root,
+            "openings/$notebook",
+        )
+        fun refuseAll(phone: Phone, why: String) = everything.forEach {
+            assertEquals(DENIED, phone.client.commit(Write(it, null)), "$why : $it")
+        }
+        val close = Write(root, mapOf("closedAt" to ServerTime), merge = true)
+
+        refuseAll(owner, "pas fermé")
+        val stranger = Phone()
+        for (other in listOf(guest, stranger)) assertEquals(DENIED, other.client.commit(close))
+        assertEquals(
+            DENIED,
+            owner.client.commit(Write(root, mapOf("closedAt" to Instant.now().minusSeconds(60)), merge = true)),
+            "date choisie",
+        )
+        assertEquals(DENIED, owner.client.commit(close.copy(fields = mapOf("closedAt" to ServerTime, "ownerId" to guest.memberId))))
+        assertEquals(OK, owner.client.commit(close))
+        assertEquals(DENIED, owner.client.commit(close), "déjà fermé")
+
+        refuseAll(guest, "pas le propriétaire")
+        refuseAll(stranger, "inconnu")
+        everything.forEach { assertEquals(DENIED, firestore.client(null).commit(Write(it, null)), "sans compte : $it") }
+        val neighbourNotebook = uuidV7()
+        open(neighbourNotebook)
+        assertEquals(DENIED, owner.client.commit(Write("openings/$neighbourNotebook", null)), "autorisation d'un autre carnet")
+
+        assertEquals(OK, owner.client.commit(*(everything + "$root/invites/$code").map { Write(it, null) }.toTypedArray()))
+        assertEquals(DENIED, guest.found(), "un ancien membre ne le recrée pas")
+    }
+
+    @Test
+    fun `a removed phone of the owner erases nothing`() {
+        val owner = owner()
+        val second = owner.welcomes(Phone(owner.memberId))
+        assertEquals(OK, owner.client.commit(Write(root, mapOf("closedAt" to ServerTime), merge = true)))
+        assertEquals(OK, owner.revoke(second))
+        assertEquals(DENIED, second.client.commit(Write(root, null)))
+        assertEquals(DENIED, second.client.commit(Write("openings/$notebook", null)))
+    }
+
     private companion object {
         const val OK = 200
         const val DENIED = 403

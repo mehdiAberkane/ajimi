@@ -155,6 +155,7 @@
     <string name="onboarding_invitation_error">Ce code n\'est pas une invitation Ajimi.</string>
     <string name="onboarding_create_action">Créer le carnet</string>
     <string name="onboarding_join_action">Rejoindre le carnet</string>
+    <string name="onboarding_restore">Restaurer une sauvegarde</string>
     <string name="onboarding_already_member">Ce téléphone a déjà un carnet.</string>
 
     <string name="settings_you">Toi</string>
@@ -204,7 +205,15 @@
     <string name="devices_invite_body">Ce code donne accès à tout le carnet : ne le montre qu\'à la personne invitée. Elle le scanne avec l\'appareil photo de son téléphone, où Ajimi est installé. Il sert une seule fois, dans les 24 heures.</string>
     <string name="devices_remove">Retirer ce téléphone</string>
     <string name="devices_remove_title">Retirer ce téléphone ?</string>
-    <string name="devices_remove_body">Il n\'aura plus accès au carnet en ligne, mais garde ce qu\'il a déjà reçu. Pour y revenir, il lui faudra une nouvelle invitation.</string>
+    <string name="devices_remove_body">Il n\'aura plus accès au carnet en ligne, mais garde ce qu\'il a déjà reçu. Pour y revenir, il lui faudra une nouvelle invitation. Les sauvegardes faites avec lui ne redonneront plus accès au carnet en ligne.</string>
+    <string name="devices_erase">Effacer le carnet de Firebase</string>
+    <string name="devices_erase_explain">Arrêter le partage : tout ce que le carnet a sur Firebase est effacé, pour tout le monde.</string>
+    <string name="devices_erase_title">Effacer le carnet de Firebase ?</string>
+    <string name="devices_erase_body">Les restos, les notes et les photos en ligne seront effacés, et tous les téléphones déconnectés. C\'est définitif. Chaque téléphone garde sa copie du carnet, mais les changements ne s\'échangeront plus. Si un autre téléphone a des changements pas encore envoyés, synchronise-le d\'abord.</string>
+    <string name="devices_erase_confirm">Tout effacer</string>
+    <string name="devices_closing">L\'effacement du carnet en ligne a commencé, mais il n\'est pas fini.</string>
+    <string name="devices_erase_finish">Finir d\'effacer</string>
+    <string name="devices_erased">Le carnet n\'est plus sur Firebase. Ta copie est toujours sur ce téléphone.</string>
     <string name="firebase_error_invitation">Cette invitation ne marche plus : elle a déjà servi, elle a plus de 24 heures, ou elle a été annulée. Demandes-en une nouvelle.</string>
     <string name="firebase_error_key">La clé de cette invitation n\'est pas celle du carnet. Demande une nouvelle invitation.</string>
     <string name="firebase_error_other_member">Cette invitation est pour un autre carnet ou pour une autre personne. Demande-en une à ton nom.</string>
@@ -221,11 +230,14 @@
     <string name="firebase_leave_explain">Ce téléphone enverra tout le carnet dans le dossier partagé et n\'échangera plus par Firebase. Ce qui est déjà sur Firebase y reste.</string>
     <string name="firebase_error_network">Firebase ne répond pas. Vérifie ta connexion à Internet ; nouvel essai à la prochaine synchro.</string>
     <string name="firebase_error_quota">La limite gratuite de Firebase est atteinte. Rien n\'est perdu : la synchro reprendra plus tard, au pire demain.</string>
-    <string name="firebase_error_removed">Firebase refuse l\'accès : ce téléphone a été retiré du carnet. Ce qui est déjà ici y reste ; demande une nouvelle invitation pour continuer.</string>
+    <string name="firebase_error_removed">Firebase refuse l\'accès : ce téléphone a été retiré du carnet, ou le carnet en ligne a été effacé. Ce qui est déjà ici y reste ; demande une nouvelle invitation pour continuer.</string>
     <string name="firebase_error_account">Ce téléphone n\'est plus reconnu par Firebase. Ce qui est déjà ici y reste ; demande une nouvelle invitation pour continuer.</string>
     <string name="firebase_error_setup">Firebase refuse la connexion. Vérifie la clé d\'API, et que la connexion anonyme est activée dans la console.</string>
     <string name="firebase_error_update">Un autre téléphone utilise une version plus récente d\'Ajimi. Mets l\'appli à jour pour continuer la synchro.</string>
     <string name="firebase_error_not_allowed">Firebase refuse ce carnet. Vérifie l\'identifiant du projet et le document créé dans « openings ».</string>
+    <string name="firebase_error_closing">Le carnet en ligne est en cours d\'effacement. Finis-le depuis « Téléphones du carnet ».</string>
+    <string name="firebase_space">Photos en ligne : %1$s sur 1 Go gratuit.</string>
+    <string name="firebase_almost_full">Photos en ligne : %1$s sur 1 Go gratuit. C\'est presque plein : une fois la limite atteinte, plus rien ne partira. Retire des photos (la place se libère après 30 jours), ou passe le projet Firebase à l\'offre payante.</string>
     <string name="firebase_error_config">L\'identifiant du projet ou la clé d\'API n\'a pas la bonne forme.</string>
     <plurals name="map_without_position">
         <item quantity="one">%d resto sans position, absent de la carte</item>
@@ -356,8 +368,8 @@
     <string name="backup_export_how">Un fichier avec tout le carnet : fiches, visites, notes et photos.</string>
     <string name="backup_export">Exporter le carnet</string>
     <string name="backup_encrypt">Protéger par une phrase de passe</string>
-    <string name="backup_encrypted_hint">Choisissez plusieurs mots sans lien entre eux. Sans cette phrase, personne ne pourra ouvrir la sauvegarde, vous non plus : notez-la ailleurs que sur ce téléphone.</string>
-    <string name="backup_not_encrypted">Un .zip lisible par tous ceux qui l\'ont : gardez-le en lieu sûr. Il contient aussi des tableaux CSV à ouvrir dans un tableur.</string>
+    <string name="backup_encrypted_hint">Choisissez plusieurs mots sans lien entre eux. Sans cette phrase, personne ne pourra ouvrir la sauvegarde, vous non plus : notez-la ailleurs que sur ce téléphone. Si le carnet est sur Firebase, la sauvegarde permet aussi d\'y revenir.</string>
+    <string name="backup_not_encrypted">Un .zip lisible par tous ceux qui l\'ont : gardez-le en lieu sûr. Il contient aussi des tableaux CSV à ouvrir dans un tableur, mais pas l\'accès au carnet sur Firebase.</string>
     <string name="backup_passphrase">Phrase de passe</string>
     <string name="backup_passphrase_repeat">La même, encore une fois</string>
     <string name="backup_passphrase_short">Au moins %1$d caractères.</string>
@@ -380,6 +392,9 @@
     <string name="backup_bad_photos">Photos abîmées ignorées : %1$d.</string>
     <string name="backup_not_a_backup">Ce fichier n\'est pas une sauvegarde Ajimi.</string>
     <string name="backup_other_notebook">Cette sauvegarde est celle d\'un autre carnet. Rejoignez-le d\'abord avec son invitation, puis restaurez.</string>
+    <string name="backup_unknown_member">Cette sauvegarde est trop ancienne pour un téléphone sans carnet. Rejoignez d\'abord le carnet avec une invitation, puis restaurez-la depuis les réglages.</string>
+    <string name="backup_online_back">Ce téléphone est de nouveau relié au carnet sur Firebase. Si l\'ancien est perdu, retirez-le dans « Téléphones du carnet », puis faites une nouvelle sauvegarde : celle-ci ne donnera plus accès au carnet en ligne.</string>
+    <string name="backup_online_failed">Le carnet est là, mais pas relié à Firebase. Vous pouvez restaurer de nouveau cette sauvegarde, ou demander une invitation.</string>
     <string name="backup_failed">La sauvegarde n\'a pas pu être écrite ou lue. Réessayez.</string>
     <string name="achievements_title">Succès</string>
     <string name="achievements_explain">Les trophées du carnet et de chaque membre, obtenus et à venir.</string>

@@ -47,6 +47,17 @@ class FirestoreEmulator {
 
         fun list(path: String): Int = send("GET", "$DOCUMENTS/$path").statusCode()
 
+        /** Les documents sous [path], à tous les niveaux. */
+        fun below(path: String): List<String> {
+            val query = """{"structuredQuery":{"from":[{"allDescendants":true}]}}"""
+            val rows = Json.parseToJsonElement(
+                send("POST", "$DOCUMENTS/$path:runQuery", Json.parseToJsonElement(query)).body(),
+            ) as JsonArray
+            return rows.mapNotNull {
+                it.jsonObject["document"]?.jsonObject?.get("name")?.jsonPrimitive?.content?.removePrefix("$DOCUMENTS/")
+            }
+        }
+
         fun fields(path: String): JsonObject =
             Json.parseToJsonElement(send("GET", "$DOCUMENTS/$path").body()).jsonObject["fields"]?.jsonObject ?: JsonObject(emptyMap())
 

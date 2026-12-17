@@ -7,6 +7,7 @@ import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.sync.FirebaseLink
 import app.ajimi.data.sync.NotebookDevices
 import app.ajimi.data.sync.SyncFailure
+import app.ajimi.data.sync.SyncRunner
 import app.ajimi.data.sync.toSyncFailure
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.notebook.NotebookStatus
@@ -33,6 +34,10 @@ data class DevicesUiState(
     val failure: SyncFailure? = null,
     val owner: Boolean = false,
     val members: List<MemberDevices> = emptyList(),
+    /** L'effacement du carnet en ligne a commencé, sans finir. */
+    val closing: Boolean = false,
+    /** Le carnet n'est plus en ligne : il n'y a plus rien à gérer ici. */
+    val erased: Boolean = false,
     /** Le lien à montrer : il donne accès au carnet, il n'est donc gardé nulle part. */
     val invitation: String? = null,
 )
@@ -56,6 +61,7 @@ internal fun memberDevices(online: NotebookDevices, members: List<MemberEntity>,
 @HiltViewModel
 class DevicesViewModel @Inject constructor(
     private val link: FirebaseLink,
+    private val runner: SyncRunner,
     private val memberDao: MemberDao,
     private val observeStatus: ObserveNotebookStatus,
 ) : ViewModel() {
@@ -78,6 +84,21 @@ class DevicesViewModel @Inject constructor(
         load(it)
     }
 
+    /** Efface le carnet de Firebase, ou finit de le faire. */
+    fun erase() {
+        mutable.update { it.copy(busy = true, failure = null) }
+        viewModelScope.launch {
+            val failure = runner.eraseOnline()
+            if (failure == null) {
+                mutable.value = DevicesUiState(busy = false, erased = true)
+                return@launch
+            }
+            // Commencé, l'écran propose de finir.
+            (observeStatus().first() as? NotebookStatus.Configured)?.let { runCatching { load(it) } }
+            mutable.update { it.copy(busy = false, failure = failure) }
+        }
+    }
+
     fun closeInvitation() {
         mutable.update { it.copy(invitation = null) }
         // Le téléphone invité est peut-être déjà entré.
@@ -91,8 +112,12 @@ class DevicesViewModel @Inject constructor(
 
     private suspend fun load(notebook: NotebookStatus.Configured) {
         val online = link.devices(notebook.notebookId)
-        val members = memberDevices(online, memberDao.observeActive().first(), notebook.memberId)
-        mutable.update { it.copy(owner = online.owner, members = members) }
+        val members = if (online.closing) {
+            emptyList()
+        } else {
+            memberDevices(online, memberDao.observeActive().first(), notebook.memberId)
+        }
+        mutable.update { it.copy(owner = online.owner, members = members, closing = online.closing) }
     }
 
     private fun act(block: suspend (NotebookStatus.Configured) -> Unit) {

@@ -76,6 +76,15 @@ enum class SyncFailure {
 
     /** L'invitation est pour un autre carnet, ou pour un autre membre que celui de ce téléphone. */
     OTHER_MEMBER,
+
+    /** Ce téléphone a commencé à effacer le carnet en ligne, sans finir. */
+    CLOSING,
+}
+
+/** Ce qu'une sauvegarde a fait de l'accès au carnet en ligne. */
+sealed interface OnlineRestore {
+    data object Back : OnlineRestore
+    data class Failed(val reason: SyncFailure) : OnlineRestore
 }
 
 /** @param other pour une panne sans cause connue. */
@@ -88,6 +97,7 @@ internal fun IOException.toSyncFailure(other: SyncFailure): SyncFailure = when (
     is NotebookNotAllowedException -> SyncFailure.NOT_ALLOWED
     is InvitationRefusedException -> SyncFailure.INVITATION
     is WrongKeyException -> SyncFailure.WRONG_KEY
+    is NotebookClosingException -> SyncFailure.CLOSING
     else -> other
 }
 
@@ -111,6 +121,7 @@ class SyncRunner @Inject constructor(
     fun folder(): Flow<String?> = meta.observe(MetaKey.SYNC_FOLDER)
     fun onFirebase(): Flow<Boolean> = meta.observe(MetaKey.SYNC_TRANSPORT).map { it == ConfiguredSyncTransports.FIREBASE }
     fun lastSuccess(): Flow<String?> = meta.observe(MetaKey.SYNC_LAST_SUCCESS)
+    fun onlineBytes(): Flow<Long?> = meta.observe(MetaKey.SYNC_ONLINE_BYTES).map { it?.toLongOrNull() }
 
     /** Garde l'accès au dossier choisi après redémarrage, et repart de zéro pour le curseur. */
     suspend fun setFolder(uri: Uri) {
@@ -177,6 +188,49 @@ class SyncRunner @Inject constructor(
         null
     }
 
+    /** De quoi revenir au carnet en ligne, pour une sauvegarde **chiffrée** ; `null` si ce téléphone n'y est pas relié. */
+    suspend fun firebaseAccess(): String? =
+        (observeStatus().first() as? NotebookStatus.Configured)?.let { transports.firebaseAccess(it.notebookId) }
+
+    /**
+     * Revient au carnet en ligne avec l'[access] trouvé dans la sauvegarde de [memberId]. Seulement si ce téléphone est
+     * à ce membre et n'a encore aucune synchro : une sauvegarde ne change jamais celle qui marche.
+     */
+    suspend fun recover(memberId: String?, access: String): OnlineRestore? = mutex.withLock {
+        val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return null
+        if (notebook.memberId != memberId || onFirebase().first() || folder().first() != null) return null
+        if (transports.isLinkedToFirebase(notebook.notebookId)) return null
+        try {
+            transports.recoverFirebase(notebook, access)
+        } catch (_: IllegalArgumentException) {
+            return OnlineRestore.Failed(SyncFailure.INVALID_CONFIG)
+        } catch (e: IOException) {
+            return OnlineRestore.Failed(e.toSyncFailure(SyncFailure.NETWORK))
+        }
+        switchTo(ConfiguredSyncTransports.FIREBASE)
+        OnlineRestore.Back
+    }
+
+    /**
+     * Efface le carnet de Firebase, pour tout le monde, après avoir reçu ce qui y était encore. Le carnet reste sur les
+     * téléphones. Interrompu, il suffit de recommencer.
+     * @return ce qui a empêché, ou `null`.
+     */
+    suspend fun eraseOnline(): SyncFailure? = mutex.withLock {
+        val notebook = observeStatus().first() as? NotebookStatus.Configured ?: error("Carnet pas encore configuré")
+        if (!runLocked()) {
+            val reason = (mutableStatus.value as? SyncStatus.Failed)?.reason
+            if (reason != SyncFailure.CLOSING) return reason ?: SyncFailure.NETWORK
+        }
+        try {
+            transports.eraseFirebase(notebook.notebookId)
+        } catch (e: IOException) {
+            return e.toSyncFailure(SyncFailure.NETWORK)
+        }
+        switchTo(null)
+        null
+    }
+
     /** Revient au dossier partagé, qui reçoit alors tout ce qui a été fait entre-temps. Le carnet reste sur Firebase. */
     suspend fun useFolder() = mutex.withLock { switchTo(null) }
 
@@ -186,6 +240,7 @@ class SyncRunner @Inject constructor(
             meta.set(MetaKey.SYNC_TRANSPORT, transport)
             meta.set(MetaKey.SYNC_CURSOR, null)
             meta.set(MetaKey.SYNC_LAST_SUCCESS, null)
+            meta.set(MetaKey.SYNC_ONLINE_BYTES, null)
             // Le nouveau n'a rien reçu de ce que l'ancien a déjà. Renvoyer une entrée qu'il aurait est sans effet.
             db.journalDao().markAllPending()
         }
@@ -193,7 +248,9 @@ class SyncRunner @Inject constructor(
     }
 
     /** @return faux si la synchro n'a pas pu se faire (pas de carnet, pas de transport, transport inaccessible). */
-    suspend fun run(): Boolean = mutex.withLock {
+    suspend fun run(): Boolean = mutex.withLock { runLocked() }
+
+    private suspend fun runLocked(): Boolean {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
         replayDeferred()
         // Sans attendre le dossier : une photo supprimée quitte ce téléphone même s'il n'y a pas de synchro.
@@ -201,7 +258,7 @@ class SyncRunner @Inject constructor(
         val cleanup = PhotoCleanup(photoFiles, photoIndex)
         cleanup.cleanPhone(System.currentTimeMillis())
         val onFirebase = onFirebase().first()
-        try {
+        return try {
             val transport = transports.current(notebook)
             if (transport == null) {
                 cuisines.tidy()
@@ -218,6 +275,7 @@ class SyncRunner @Inject constructor(
             // Les photos après le journal : on sait alors lesquelles les autres membres ont ajoutées.
             val photos = PhotoSync(backend, photoFiles, photoIndex, cleanup).run(System.currentTimeMillis())
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())
+            meta.set(MetaKey.SYNC_ONLINE_BYTES, transport.onlineBytes?.invoke()?.toString())
             mutableStatus.value = SyncStatus.Done(report, absent(transport), photos.refused)
             // Après le journal et les photos : la notification ne doit pas faire échouer la synchro.
             runCatching { changeNotifier.notify(report, notebook.memberId) }

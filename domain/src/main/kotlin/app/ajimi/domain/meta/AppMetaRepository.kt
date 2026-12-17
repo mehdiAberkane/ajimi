@@ -18,6 +18,9 @@ enum class MetaKey(val storageKey: String) {
 
     /** Date (ms) de la dernière synchro réussie. */
     SYNC_LAST_SUCCESS("sync_last_success"),
+
+    /** La place prise en ligne par les photos, en octets, à la dernière synchro. Absent avec le dossier. */
+    SYNC_ONLINE_BYTES("sync_online_bytes"),
 }
 
 /** Accès aux réglages de [MetaKey], implémenté par la couche données. */

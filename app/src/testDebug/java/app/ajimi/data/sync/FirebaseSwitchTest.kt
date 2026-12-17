@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import android.net.Uri
 import app.ajimi.data.NotebookSetup
 import app.ajimi.data.TestNotebook
+import app.ajimi.data.backup.BackupRestore
 import app.ajimi.di.EmulatorFirebaseHttp
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
@@ -12,6 +13,7 @@ import app.ajimi.domain.notebook.FirebaseInvitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.sync.Sha256
 import app.ajimi.sync.crypto.NotebookKey
+import app.ajimi.sync.firebase.FirebaseHttp
 import app.ajimi.sync.folder.DirectoryFileStore
 import app.ajimi.sync.folder.FolderSyncBackend
 import kotlinx.coroutines.flow.first
@@ -23,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
+import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -32,6 +35,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -57,7 +61,17 @@ class FirebaseSwitchTest {
         }
 
         /** Comme après un redémarrage de l'app : tout est relu du téléphone. */
-        fun link() = FirebaseLink(context, EmulatorFirebaseHttp("http://$host/"))
+        fun link() = FirebaseLink(
+            context,
+            EmulatorFirebaseHttp("http://$host/").let { http ->
+                FirebaseHttp { url, type, token, body ->
+                    if (requestsLeft-- <= 0) throw IOException("coupure")
+                    http.post(url, type, token, body)
+                }
+            },
+        )
+
+        var requestsLeft = Int.MAX_VALUE
 
         suspend fun firebase() = link().transport(status) { data.db.photoDao().referencedHashes() + data.db.photoDao().removedHashes() }
 
@@ -76,6 +90,9 @@ class FirebaseSwitchTest {
 
                 override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) = link().join(notebookId, invitation)
                 override suspend fun isLinkedToFirebase(notebookId: String) = link().isLinked(notebookId)
+                override suspend fun firebaseAccess(notebookId: String) = link().access(notebookId)
+                override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) = link().recover(notebook, access)
+                override suspend fun eraseFirebase(notebookId: String) = link().erase(notebookId)
             },
         )
 
@@ -240,6 +257,96 @@ class FirebaseSwitchTest {
         basile.sync()
     }
 
+    private suspend fun Phone.export(file: File) = data.exporter.export(Uri.fromFile(file), PHRASE)
+
+    private suspend fun Phone.restore(file: File) =
+        assertIs<BackupRestore.Done>(data.importer.restore(Uri.fromFile(file), PHRASE) {}).online
+
+    @Test
+    fun `every phone lost, a sealed backup is enough to get back what came after it`() = runTest {
+        fillOnFolder()
+        expectNotebook()
+        aki.useFirebase()
+        aki.sync()
+        val backup = File.createTempFile("sauvegarde", ".ajimi")
+        aki.export(backup)
+        aki.put(EntityType.RESTAURANT, "r9", "name" to "Après la sauvegarde")
+        aki.sync()
+
+        Phone(aki.data.memberId).use { found ->
+            assertEquals(OnlineRestore.Back, found.restore(backup))
+            found.sync()
+            assertEquals(setOf("Chez Aki", "Chez Basile", "Après la sauvegarde"), found.restaurants())
+
+            // Il a son propre compte : retirer le téléphone perdu ne le coupe pas, mais ferme la vieille sauvegarde.
+            val devices = found.link().devices(notebook)
+            assertTrue(devices.owner)
+            assertEquals(2, devices.devices.size)
+            found.link().remove(notebook, devices.devices.single { it.uid != devices.me }.uid)
+            found.sync()
+            Phone(aki.data.memberId).use { thief ->
+                assertEquals(OnlineRestore.Failed(SyncFailure.REMOVED), thief.restore(backup))
+            }
+            found.export(backup)
+            Phone(aki.data.memberId).use { assertEquals(OnlineRestore.Back, it.restore(backup)) }
+        }
+        backup.delete()
+    }
+
+    @Test
+    fun `the owner erases the notebook online, phones keep theirs, and it can start again`() = runTest {
+        fillOnFolder()
+        val photo = "une photo".encodeToByteArray()
+        val sha = Sha256.of(photo)
+        aki.data.photos.write(sha, photo)
+        aki.put(EntityType.VISIT, "v1", "restaurantId" to "resto-Aki")
+        aki.put(EntityType.PHOTO, "p1", "visitId" to "v1", "sha256" to sha)
+        expectNotebook()
+        aki.useFirebase()
+        aki.sync()
+        assertNull(basile.runner.join(aki.invites(basile)))
+        basile.put(EntityType.RESTAURANT, "r6", "name" to "Dernier ajout")
+        basile.sync()
+        assertEquals(SyncFailure.REMOVED, basile.runner.eraseOnline(), "pas le propriétaire")
+        assertEquals(2, aki.link().devices(notebook).devices.size)
+
+        assertNull(aki.runner.eraseOnline())
+        val all = setOf("Chez Aki", "Chez Basile", "Dernier ajout")
+        assertEquals(all, aki.restaurants(), "reçu avant d'effacer")
+        assertEquals(false, aki.runner.onFirebase().first())
+        assertEquals(false, aki.link().isLinked(notebook))
+        assertNull(aki.link().access(notebook))
+        assertEquals(false, basile.runner.run())
+        assertEquals(SyncStatus.Failed(SyncFailure.REMOVED), basile.runner.status.value)
+        assertEquals(all, basile.restaurants())
+
+        assertEquals(SyncFailure.NOT_ALLOWED, aki.useFirebase(), "l'autorisation est partie avec")
+        expectNotebook()
+        assertNull(aki.useFirebase())
+        assertEquals(0, aki.sync().report.held)
+        assertContentEquals(photo, aki.firebase().backend.getPhoto(sha), "renvoyée aussi")
+        val known = aki.data.db.backupDao().journalAfter("", "", 100).map { it.id }.toSet()
+        assertEquals(known, aki.firebase().backend.pull(null).envelopes.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `an erasure cut short stops the sync until it is finished`() = runTest {
+        fillOnFolder()
+        expectNotebook()
+        aki.useFirebase()
+        aki.sync()
+        // Fermé, puis la coupure.
+        aki.requestsLeft = 3
+        assertFailsWith<IOException> { aki.link().erase(notebook) }
+        aki.requestsLeft = Int.MAX_VALUE
+        assertTrue(aki.link().devices(notebook).closing)
+        assertEquals(false, aki.runner.run())
+        assertEquals(SyncStatus.Failed(SyncFailure.CLOSING), aki.runner.status.value)
+        assertNull(aki.link().access(notebook))
+        assertNull(aki.runner.eraseOnline())
+        assertEquals(false, aki.runner.onFirebase().first())
+    }
+
     @Test
     fun `an invitation with another key changes nothing`() = runTest {
         fillOnFolder()
@@ -269,5 +376,9 @@ class FirebaseSwitchTest {
         basile.sync()
         aki.sync()
         assertEquals(0, aki.sync().report.rejected)
+    }
+
+    private companion object {
+        const val PHRASE = "tomate cheval orage"
     }
 }

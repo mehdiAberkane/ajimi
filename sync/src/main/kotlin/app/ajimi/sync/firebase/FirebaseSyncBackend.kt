@@ -258,11 +258,12 @@ class FirebaseSyncBackend internal constructor(
 
     private fun partPath(name: String, n: Int) = "$root/photos/$name/parts/$n"
 
-    private fun partCount(size: Int) = (size + PART_BYTES - 1) / PART_BYTES
-
     companion object {
         /** Bien plus qu'une écriture ne peut durer (Firestore les arrête avant cinq minutes). */
         val OVERLAP: Duration = Duration.ofMinutes(10)
+
+        /** La place gratuite, pour toute la base. */
+        const val FREE_BYTES = 1L shl 30
 
         // Les quatre limites suivantes sont aussi dans firebase/firestore.rules : les changer ensemble.
         const val MAX_ENTRY_BYTES = 197_632
@@ -273,6 +274,8 @@ class FirebaseSyncBackend internal constructor(
         private const val MAX_BATCH = 200
         private const val MAX_BATCH_BYTES = 3 * 1024 * 1024
         internal const val PAGE = 100
+        internal fun partCount(size: Int) = (size + PART_BYTES - 1) / PART_BYTES
+
         private val NOTEBOOK = Regex("^[0-9a-f-]{36}$")
     }
 }

@@ -1,6 +1,7 @@
 package app.ajimi.ui.screens
 
 import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +68,16 @@ fun SyncSection(viewModel: SyncViewModel) {
             Text(
                 stringResource(R.string.sync_last, DateUtils.getRelativeTimeSpanString(it).toString()),
                 style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        state.onlineBytes?.let {
+            Text(
+                stringResource(
+                    if (state.almostFull) R.string.firebase_almost_full else R.string.firebase_space,
+                    Formatter.formatShortFileSize(context, it),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.almostFull) MaterialTheme.colorScheme.error else Color.Unspecified,
             )
         }
         val idle = state.status != SyncStatus.Running
@@ -142,4 +154,5 @@ internal fun SyncFailure.message(): Int = when (this) {
     SyncFailure.INVITATION -> R.string.firebase_error_invitation
     SyncFailure.WRONG_KEY -> R.string.firebase_error_key
     SyncFailure.OTHER_MEMBER -> R.string.firebase_error_other_member
+    SyncFailure.CLOSING -> R.string.firebase_error_closing
 }

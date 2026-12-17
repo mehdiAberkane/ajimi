@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
  * - `manifest.json` : de quel carnet il s'agit ([BackupManifest]) ;
  * - `journal.jsonl` : toutes les entrées du journal, une par ligne. C'est la vraie sauvegarde :
  *   la réimporter rejoue le journal, avec les mêmes contrôles que la synchro, sans doublon ;
+ * - `online.json` : de quoi revenir au carnet en ligne, clé comprise. **Seulement dans une sauvegarde chiffrée** (AJI-81) ;
  * - `photos/<sha256>.webp` : les photos, vérifiées par leur empreinte à la restauration ;
  * - `restaurants.csv`, `visites.csv`, `plats.csv` : une copie lisible dans un tableur (jamais relue).
  */
@@ -18,10 +19,12 @@ object Backup {
 
     const val MANIFEST = "manifest.json"
     const val JOURNAL = "journal.jsonl"
+    const val ONLINE = "online.json"
     const val PHOTOS_DIR = "photos/"
     const val PHOTO_EXTENSION = ".webp"
 
     const val MAX_MANIFEST_BYTES = 64L * 1024
+    const val MAX_ONLINE_BYTES = 16L * 1024
     const val MAX_JOURNAL_BYTES = 200L * 1024 * 1024
     const val MAX_LINE_CHARS = 128 * 1024
     const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
@@ -60,6 +63,8 @@ data class BackupManifest(
     val createdAt: Long,
     val entries: Int,
     val photos: Int,
+    /** Le membre qui l'a faite : un téléphone vide redevient le sien. Absent des sauvegardes d'avant AJI-81. */
+    val memberId: String? = null,
 )
 
 /**

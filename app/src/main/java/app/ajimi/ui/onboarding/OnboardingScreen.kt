@@ -30,10 +30,17 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.ui.backup.BackupViewModel
+import app.ajimi.ui.backup.RestoreOnNewPhone
 import app.ajimi.ui.screens.message
 
 @Composable
-fun OnboardingScreen(pendingInvitation: String?, onInvitationConsumed: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
+fun OnboardingScreen(
+    pendingInvitation: String?,
+    onInvitationConsumed: () -> Unit,
+    backup: BackupViewModel,
+    viewModel: OnboardingViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(pendingInvitation) {
@@ -113,6 +120,7 @@ fun OnboardingScreen(pendingInvitation: String?, onInvitationConsumed: () -> Uni
             Button(onClick = viewModel::submit, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (state.joining) R.string.onboarding_join_action else R.string.onboarding_create_action))
             }
+            RestoreOnNewPhone(backup, enabled = !state.busy)
         }
     }
 }

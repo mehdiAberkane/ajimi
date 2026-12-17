@@ -1,5 +1,6 @@
 package app.ajimi.data.sync
 
+import app.ajimi.data.NoTransports
 import app.ajimi.data.TestNotebook
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
@@ -42,12 +43,14 @@ class SyncRunnerTest {
     private val firebase = OwnEntriesOnly()
     private var failure: Exception? = null
     private var linked = false
+    private var eraseFailure: Exception? = null
+    private var erased = 0
     private val runner = phone.syncRunner(
-        object : SyncTransports {
+        object : NoTransports() {
             override suspend fun current(notebook: NotebookStatus.Configured): SyncTransport {
                 failure?.let { throw it }
                 val onFirebase = phone.meta.observe(MetaKey.SYNC_TRANSPORT).first() != null
-                return if (onFirebase) SyncTransport(firebase, true) { setOf(me) } else SyncTransport(folder, false, null)
+                return if (onFirebase) SyncTransport(firebase, true, { setOf(me) }, { 900_000_000 }) else SyncTransport(folder, false, null)
             }
 
             override suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) {
@@ -60,6 +63,16 @@ class SyncRunnerTest {
             }
 
             override suspend fun isLinkedToFirebase(notebookId: String) = linked
+
+            override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) {
+                failure?.let { throw it }
+                linked = true
+            }
+
+            override suspend fun eraseFirebase(notebookId: String) {
+                eraseFailure?.let { throw it }
+                erased++
+            }
         },
     )
 
@@ -175,6 +188,56 @@ class SyncRunnerTest {
         assertNull(runner.join(invitation(phone.notebookId, me)))
         assertEquals(phone.notebookId, phone.meta.observe(MetaKey.NOTEBOOK_ID).first())
         assertEquals(me, phone.meta.observe(MetaKey.MEMBER_ID).first())
+    }
+
+    @Test
+    fun `a backup brings back online only the same member's phone without any sync`() = runTest {
+        assertNull(runner.recover(me, "accès"), "pas de carnet")
+        phone.start()
+        assertNull(runner.recover(other, "accès"), "un autre membre")
+        assertNull(runner.recover(null, "accès"))
+        for ((error, expected) in listOf(
+            IllegalArgumentException() to SyncFailure.INVALID_CONFIG,
+            AccessRefusedException() to SyncFailure.REMOVED,
+            IOException() to SyncFailure.NETWORK,
+        )) {
+            failure = error
+            assertEquals(OnlineRestore.Failed(expected), runner.recover(me, "accès"))
+        }
+        failure = null
+        phone.meta.set(MetaKey.SYNC_FOLDER, "content://dossier")
+        assertNull(runner.recover(me, "accès"), "le dossier sert déjà")
+        phone.meta.set(MetaKey.SYNC_FOLDER, null)
+        assertFalse(runner.onFirebase().first())
+
+        assertEquals(OnlineRestore.Back, runner.recover(me, "accès"))
+        assertTrue(runner.onFirebase().first())
+        assertNull(runner.recover(me, "accès"), "déjà relié")
+        runner.useFolder()
+        assertNull(runner.recover(me, "accès"), "déjà relié, même revenu au dossier")
+    }
+
+    @Test
+    fun `erasing online first receives what is left, and leaves firebase only when done`() = runTest {
+        twoMembers()
+        runner.useFirebase("projet", "cle")
+        runner.run()
+        assertEquals(900_000_000, runner.onlineBytes().first())
+
+        failure = IOException()
+        assertEquals(SyncFailure.NETWORK, runner.eraseOnline())
+        assertEquals(0, erased, "rien d'effacé sans avoir tout reçu")
+        failure = NotebookClosingException()
+        eraseFailure = QuotaReachedException()
+        assertEquals(SyncFailure.QUOTA, runner.eraseOnline())
+        assertTrue(runner.onFirebase().first())
+
+        eraseFailure = null
+        assertNull(runner.eraseOnline())
+        assertEquals(1, erased)
+        assertFalse(runner.onFirebase().first())
+        assertNull(runner.onlineBytes().first())
+        assertEquals(setOf("Chez Lu", "Le Bol"), phone.db.backupDao().restaurants().map { it.name }.toSet())
     }
 
     @Test

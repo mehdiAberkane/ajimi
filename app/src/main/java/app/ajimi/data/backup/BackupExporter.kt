@@ -7,6 +7,7 @@ import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.data.local.BackupDao
 import app.ajimi.data.local.PhotoDao
 import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.sync.SyncRunner
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.backup.BackupManifest
 import app.ajimi.domain.notebook.NotebookStatus
@@ -29,6 +30,7 @@ class BackupExporter @Inject constructor(
     private val photoDao: PhotoDao,
     private val photoFiles: LocalPhotoFiles,
     private val observeStatus: ObserveNotebookStatus,
+    private val sync: SyncRunner,
 ) {
     /** @param passphrase pour chiffrer le fichier, ou `null` pour un zip lisible par tous. */
     suspend fun export(target: Uri, passphrase: String?, now: Long = System.currentTimeMillis()): BackupExport =
@@ -41,6 +43,8 @@ class BackupExporter @Inject constructor(
             val csv = BackupCsv(dao.members(), restaurants, visits, dao.dishes(), dao.ratings())
 
             val lock = passphrase?.let(PassphraseFile::create)
+            // L'accès au carnet en ligne, jamais dans un fichier que tout le monde peut lire.
+            val online = if (lock != null) sync.firebaseAccess() else null
             val file = context.contentResolver.openOutputStream(target, "wt") ?: error("Fichier inaccessible")
             var written = 0
             try {
@@ -54,9 +58,16 @@ class BackupExporter @Inject constructor(
                     text(
                         Backup.MANIFEST,
                         Backup.encodeManifest(
-                            BackupManifest(notebookId = status.notebookId, createdAt = now, entries = entries, photos = photos.size),
+                            BackupManifest(
+                                notebookId = status.notebookId,
+                                createdAt = now,
+                                entries = entries,
+                                photos = photos.size,
+                                memberId = status.memberId,
+                            ),
                         ),
                     )
+                    online?.let { text(Backup.ONLINE, it) }
 
                     zip.putNextEntry(ZipEntry(Backup.JOURNAL))
                     var hlc = ""
