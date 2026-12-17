@@ -151,6 +151,20 @@ Ces règles sont dans `JournalApplier` (module `domain`), par lequel passent aus
 faits sur le téléphone ; elles sont couvertes par `JournalApplierTest`, `FolderSyncBackendTest` et
 `PhotoSyncTest`.
 
+## Firebase (AJI-70)
+
+Choisi le 17/12/2026 pour remplacer le dossier partagé et le serveur auto-hébergé. **L'appli ne s'y connecte pas
+encore** : rien n'est envoyé. Qui peut faire quoi, et la mise en place : `docs/FIREBASE.md`.
+- **Accès** : tout est fermé par défaut (`firebase/firestore.rules`). `FirestoreRulesTest` joue dans la CI un inconnu,
+  le membre d'un autre carnet, un téléphone retiré, l'usurpation d'un membre, un code expiré ou déjà utilisé.
+- **Où vont les données** : la base sera à Paris, mais Firebase Authentication traite les siennes **aux États-Unis
+  seulement** (compte anonyme, adresse IP gardée quelques semaines).
+- **Ce que Google peut lire** : le contenu des entrées tant qu'il n'est pas chiffré. Le chiffrement (AJI-53) passe
+  donc avant le premier envoi (AJI-71).
+- **Ce que les règles n'empêchent pas** : le propriétaire peut inviter un téléphone au nom d'un autre membre (c'est ce
+  qui permet de revenir après une perte) ; les membres voient l'inscription dans la liste des téléphones. Un inconnu
+  qui connaîtrait le projet peut créer des comptes anonymes vides et envoyer des demandes, toutes refusées.
+
 ## Serveur de synchro (AJI-20)
 
 Le serveur auto-hébergé (`server/`, voir `docs/SERVER.md`) n'est pas encore utilisé par l'appli.

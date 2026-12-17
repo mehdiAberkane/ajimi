@@ -45,6 +45,10 @@ jobs:
       - name: Tests, lint et build
         run: ./gradlew test lint coverage assembleDebug assembleRelease --console=plain
 
+      # Émulateur local, sans compte ni projet Firebase (AJI-70).
+      - name: Règles d'accès Firebase
+        run: tools/firestore-emulator.sh ./gradlew :sync:firestoreTest --console=plain
+
       # Tableau sur la page du job ; échoue si un module passe sous son seuil (AJI-63, voir le script).
       - name: Couverture des tests
         run: python3 tools/coverage.py
