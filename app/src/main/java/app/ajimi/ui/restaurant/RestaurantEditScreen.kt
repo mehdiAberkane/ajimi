@@ -52,10 +52,12 @@ import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
+import app.ajimi.ui.cuisine.CuisineField
 
 @Composable
 fun RestaurantEditScreen(onSaved: (String) -> Unit, viewModel: RestaurantEditViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val cuisines by viewModel.cuisines.collectAsStateWithLifecycle()
     val context = LocalContext.current
     // La permission de localisation approximative est demandée au premier « Je suis ici », pas avant.
     val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -113,7 +115,7 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, viewModel: RestaurantEditVie
             LocationState.UNAVAILABLE -> Hint(R.string.location_unavailable)
         }
         TextInput(draft.district, { v -> viewModel.edit { it.copy(district = v) } }, R.string.restaurant_district, RestaurantForm.SHORT_MAX)
-        TextInput(draft.cuisine, { v -> viewModel.edit { it.copy(cuisine = v) } }, R.string.restaurant_cuisine, RestaurantForm.SHORT_MAX)
+        CuisineField(draft.cuisine, cuisines, onChange = { v -> viewModel.edit { it.copy(cuisine = v) } })
 
         Text(stringResource(R.string.restaurant_price), style = MaterialTheme.typography.labelLarge)
         val levels = listOf(null, 1, 2, 3, 4)

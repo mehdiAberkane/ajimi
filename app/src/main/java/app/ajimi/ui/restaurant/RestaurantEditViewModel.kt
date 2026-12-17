@@ -4,12 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.ajimi.data.CuisineRepository
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.ShareInbox
 import app.ajimi.data.geo.AddressResult
 import app.ajimi.data.geo.AddressSearch
 import app.ajimi.data.geo.CurrentLocation
 import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.domain.cuisine.Cuisine
+import app.ajimi.domain.cuisine.Cuisines
 import app.ajimi.domain.geo.Nominatim
 import app.ajimi.domain.geo.Place
 import app.ajimi.domain.restaurant.RestaurantDraft
@@ -20,8 +23,10 @@ import app.ajimi.domain.restaurant.Tags
 import app.ajimi.ui.navigation.RestaurantEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -71,6 +76,7 @@ internal fun SharedPlace.toDraft() =
 class RestaurantEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: RestaurantRepository,
+    private val cuisineRepository: CuisineRepository,
     shareInbox: ShareInbox,
     private val addressSearch: AddressSearch,
     private val currentLocation: CurrentLocation,
@@ -85,10 +91,18 @@ class RestaurantEditViewModel @Inject constructor(
     private val mutable = MutableStateFlow(RestaurantEditState(loaded = isNew, draft = shared?.toDraft() ?: RestaurantDraft()))
     val state: StateFlow<RestaurantEditState> = mutable.asStateFlow()
 
+    /** Les types de cuisine à proposer. */
+    val cuisines: StateFlow<List<Cuisine>> = cuisineRepository.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Le type de la fiche à l'ouverture : seul un type choisi ici peut rejoindre la liste. */
+    private var initialCuisine = ""
+
     init {
         if (id != null) {
             viewModelScope.launch {
                 val draft = repository.get(id)?.toDraft() ?: RestaurantDraft()
+                initialCuisine = draft.cuisine
                 mutable.update { it.copy(loaded = true, draft = draft) }
             }
         }
@@ -176,6 +190,8 @@ class RestaurantEditViewModel @Inject constructor(
             is RestaurantForm.Result.Valid -> {
                 mutable.update { it.copy(busy = true) }
                 viewModelScope.launch {
+                    val cuisine = result.fields.cuisine
+                    if (Cuisines.key(cuisine) != Cuisines.key(initialCuisine)) cuisineRepository.add(cuisine)
                     val savedId = repository.save(id, result.fields)
                     mutable.update { it.copy(busy = false) }
                     onSaved(savedId)

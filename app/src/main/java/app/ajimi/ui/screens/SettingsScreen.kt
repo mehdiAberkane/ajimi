@@ -47,6 +47,7 @@ import app.ajimi.update.UpdateManifest
 @Composable
 fun SettingsScreen(
     onPeople: () -> Unit,
+    onCuisines: () -> Unit,
     onImport: () -> Unit,
     onStats: () -> Unit,
     onAchievements: () -> Unit,
@@ -91,6 +92,10 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.people_explain)) },
             modifier = Modifier.clickable(onClick = onPeople),
         ) { Text(stringResource(R.string.people_title)) }
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.cuisines_explain)) },
+            modifier = Modifier.clickable(onClick = onCuisines),
+        ) { Text(stringResource(R.string.cuisines_title)) }
         ListItem(
             supportingContent = { Text(stringResource(R.string.stats_explain)) },
             modifier = Modifier.clickable(onClick = onStats),

@@ -1,5 +1,6 @@
 package app.ajimi.domain.journal
 
+import app.ajimi.domain.cuisine.Cuisines
 import app.ajimi.domain.dish.DishForm
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.notebook.MemberName
@@ -145,6 +146,7 @@ object FieldBounds {
             "note" to Text(OutingForm.MAX_NOTE),
             "reminderMinutes" to Whole(0..MAX_REMINDER_MINUTES, nullable = true),
         ),
+        EntityType.CUISINE to mapOf("name" to Text(Cuisines.MAX_LENGTH)),
     ).mapValues { (_, fields) -> common + fields }
 
     /**

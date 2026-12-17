@@ -138,6 +138,14 @@ data class OutingEntity(
     val deletedAt: Long? = null,
 )
 
+/**
+ * Un type de cuisine ajouté, renommé ou retiré de la liste ; la liste de départ est dans `Cuisines.DEFAULTS`.
+ * Son id est déduit de son nom. Les restos gardent le nom du type, pas son id.
+ */
+@Serializable
+@Entity(tableName = "cuisine")
+data class CuisineEntity(@PrimaryKey val id: String, val name: String = "", val createdAt: Long = 0, val deletedAt: Long? = null)
+
 /** Horloge du dernier changement retenu, champ par champ (dernière écriture gagnante). */
 @Entity(tableName = "field_clock", primaryKeys = ["entityType", "entityId", "field"])
 data class FieldClockEntity(val entityType: String, val entityId: String, val field: String, val hlc: String)

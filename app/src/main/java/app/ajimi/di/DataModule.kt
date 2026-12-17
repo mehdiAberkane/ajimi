@@ -7,6 +7,7 @@ import app.ajimi.data.local.AchievementDao
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.BackupDao
+import app.ajimi.data.local.CuisineDao
 import app.ajimi.data.local.DishDao
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.OutingDao
@@ -65,6 +66,9 @@ object DatabaseModule {
 
     @Provides
     fun achievementDao(db: AjimiDatabase): AchievementDao = db.achievementDao()
+
+    @Provides
+    fun cuisineDao(db: AjimiDatabase): CuisineDao = db.cuisineDao()
 
     @Provides
     @Singleton

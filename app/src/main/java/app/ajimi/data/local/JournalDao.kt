@@ -91,4 +91,9 @@ interface EntityDao {
     suspend fun outing(id: String): OutingEntity?
 
     @Upsert suspend fun upsert(entity: OutingEntity)
+
+    @Query("SELECT * FROM cuisine WHERE id = :id")
+    suspend fun cuisine(id: String): CuisineEntity?
+
+    @Upsert suspend fun upsert(entity: CuisineEntity)
 }

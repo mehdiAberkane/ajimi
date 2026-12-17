@@ -252,6 +252,7 @@ class JournalApplierTest {
             EntityType.OUTING to buildJsonObject { put("reminderMinutes", -60) },
             EntityType.OUTING to buildJsonObject { put("reminderMinutes", 10_081) },
             EntityType.OUTING to buildJsonObject { put("title", "x".repeat(101)) },
+            EntityType.CUISINE to buildJsonObject { put("name", "x".repeat(61)) },
         )
         bad.forEach { (type, fields) ->
             assertEquals(ApplyOutcome.REJECTED, applier.apply(remote("member-b", type, "e1", fields), true), "$type $fields")

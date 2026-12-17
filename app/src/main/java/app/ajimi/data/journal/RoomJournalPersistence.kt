@@ -2,6 +2,7 @@ package app.ajimi.data.journal
 
 import androidx.room.withTransaction
 import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.data.local.CuisineEntity
 import app.ajimi.data.local.DishEntity
 import app.ajimi.data.local.FieldClockEntity
 import app.ajimi.data.local.JournalEntryEntity
@@ -43,6 +44,7 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
         EntityType.VISIT_PERSON to Adapter(VisitPersonEntity.serializer(), entities::visitPerson, entities::upsert),
         EntityType.PHOTO to Adapter(PhotoEntity.serializer(), entities::photo, entities::upsert),
         EntityType.OUTING to Adapter(OutingEntity.serializer(), entities::outing, entities::upsert),
+        EntityType.CUISINE to Adapter(CuisineEntity.serializer(), entities::cuisine, entities::upsert),
     )
 
     override suspend fun <R> transaction(block: suspend () -> R): R = db.withTransaction { block() }

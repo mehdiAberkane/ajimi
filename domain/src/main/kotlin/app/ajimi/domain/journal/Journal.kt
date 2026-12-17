@@ -17,6 +17,9 @@ enum class EntityType(val wire: String) {
 
     /** Une sortie prévue (AJI-29). Une version plus ancienne de l'app la garde pour plus tard. */
     OUTING("outing"),
+
+    /** Un type de cuisine de la liste (AJI-67). Une version plus ancienne de l'app le garde pour plus tard. */
+    CUISINE("cuisine"),
     ;
 
     companion object {

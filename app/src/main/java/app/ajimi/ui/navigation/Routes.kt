@@ -46,6 +46,10 @@ data class RestaurantEditRoute(val id: String? = null, val fromShare: Boolean = 
 @Serializable
 data object PeopleRoute
 
+/** La liste des types de cuisine, à modifier. */
+@Serializable
+data object CuisinesRoute
+
 @Serializable
 data class PersonRoute(val id: String)
 
