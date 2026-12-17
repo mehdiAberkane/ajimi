@@ -55,6 +55,20 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            // Les schémas exportés : MigrationTest part de chacun d'eux.
+            it.inputs.dir("schemas")
+            it.systemProperty("ajimi.schemas", "$projectDir/schemas/app.ajimi.data.local.AjimiDatabase")
+            // Sans cela, la couverture ignore le code exécuté sous Robolectric.
+            it.extensions.configure<JacocoTaskExtension> {
+                isIncludeNoLocationClasses = true
+                excludes = listOf("jdk.internal.*")
+            }
+        }
+    }
+
     testCoverage {
         jacocoVersion = libs.versions.jacoco.get()
     }
@@ -143,6 +157,7 @@ dependencies {
     testImplementation(testFixtures(project(":domain")))
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
 }
 
 // Versions exactes des bibliothèques livrées dans l'application (AJI-38) : la CI les note dans un verrou

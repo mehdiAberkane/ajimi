@@ -14,7 +14,7 @@ MODULES = {
     "domain": ("domain/build/reports/jacoco/test/jacocoTestReport.xml", 98),
     "sync": ("sync/build/reports/jacoco/test/jacocoTestReport.xml", 95),
     "server": ("server/build/reports/jacoco/test/jacocoTestReport.xml", 85),
-    "app": ("app/build/reports/coverage/test/debug/report.xml", 11),
+    "app": ("app/build/reports/coverage/test/debug/report.xml", 17),
 }
 
 

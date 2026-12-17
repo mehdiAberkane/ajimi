@@ -17,7 +17,7 @@ Règles :
 - **La base Room est la source de vérité.** L'UI lit la base ; la synchro ne fait que transporter le journal des changements.
 - **La synchro est pensée pour le serveur (option B)**, même si la V1 passe par un dossier partagé : rien hors de `sync/` ne doit savoir qu'il y a des fichiers.
 - Identifiants UUIDv7, horloge hybride (HLC), suppressions douces, auteur = membre (pas appareil), `schemaVersion` sur chaque entrée.
-- Toute évolution du schéma Room passe par une migration et un nouveau schéma exporté dans `app/schemas/`, jamais par `fallbackToDestructiveMigration`.
+- Toute évolution du schéma Room passe par une migration et un nouveau schéma exporté dans `app/schemas/`, jamais par `fallbackToDestructiveMigration`. `MigrationTest` ouvre la base d'aujourd'hui depuis chaque ancien schéma.
 - Les cas d'usage du domaine ne portent pas d'annotations : ils sont construits dans `di/`.
 
 ## 2. Sécurité et vie privée (dépôt public)

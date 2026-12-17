@@ -25,6 +25,8 @@ ktor = "3.6.2"
 ktlint = "1.8.0"
 # Couverture des tests (AJI-63) : outil de build aussi.
 jacoco = "0.8.15"
+# Android simulé dans les tests unitaires (AJI-52), avec une vraie base SQLite.
+robolectric = "4.18.1"
 sqliteJdbc = "3.55.0.0"
 slf4j = "2.0.20"
 
@@ -61,6 +63,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
