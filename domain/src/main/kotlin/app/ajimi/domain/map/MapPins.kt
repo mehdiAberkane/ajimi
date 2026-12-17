@@ -1,5 +1,7 @@
 package app.ajimi.domain.map
 
+import kotlin.math.floor
+
 /** Ce que la carte sait d'un resto. */
 data class MapPlace(
     val id: String,
@@ -35,23 +37,54 @@ data class Pin(
     val available: Boolean = true,
 )
 
-/** Le rectangle qui contient toutes les épingles. */
+/** Un rectangle de la carte. */
 data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double) {
     val isPoint: Boolean get() = south == north && west == east
 }
 
 data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
-    val bounds: Bounds? = pins.takeIf { it.isNotEmpty() }?.let { list ->
-        Bounds(
-            south = list.minOf { it.latitude },
-            west = list.minOf { it.longitude },
-            north = list.maxOf { it.latitude },
-            east = list.maxOf { it.longitude },
-        )
-    }
+    /**
+     * La zone où il y a le plus de restos, pour ouvrir la carte sans connaître la position (AJI-65). Cadrer
+     * tout le carnet ne marche pas : avec un seul resto à La Réunion, la carte s'ouvrait sur l'Afrique.
+     */
+    val mainZone: Bounds? = mainZone(pins)
 
     companion object {
         const val LOVED_AVERAGE = 7.0
+
+        /** Une ville et ses environs, une région, un pays. */
+        private val ZONES_KM = listOf(50, 200, 800)
+        private const val CELLS_PER_DEGREE = 10
+
+        /** La plus petite zone qui réunit au moins la moitié des restos ; à défaut, la plus fournie des grandes. */
+        private fun mainZone(pins: List<Pin>): Bounds? {
+            if (pins.isEmpty()) return null
+            // Les restos voisins sont comptés ensemble : comparer chaque paire serait long sur un gros carnet.
+            val cells = pins.groupBy { floor(it.latitude * CELLS_PER_DEGREE) to floor(it.longitude * CELLS_PER_DEGREE) }
+                .values.map { TrackPoint(it.first().latitude, it.first().longitude) to it }
+            var zone = emptyList<Pin>()
+            for (km in ZONES_KM) {
+                val center = cells.maxBy { (from, _) ->
+                    cells.sumOf { (to, near) ->
+                        if (Geo.distanceKm(from, to) <=
+                            km
+                        ) {
+                            near.size
+                        } else {
+                            0
+                        }
+                    }
+                }.first
+                zone = cells.filter { (to, _) -> Geo.distanceKm(center, to) <= km }.flatMap { it.second }
+                if (zone.size * 2 >= pins.size) break
+            }
+            return Bounds(
+                south = zone.minOf { it.latitude },
+                west = zone.minOf { it.longitude },
+                north = zone.maxOf { it.latitude },
+                east = zone.maxOf { it.longitude },
+            )
+        }
 
         fun of(places: List<MapPlace>): MapPins {
             val (located, missing) = places.partition { hasPosition(it.latitude, it.longitude) }
