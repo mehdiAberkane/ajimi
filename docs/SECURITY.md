@@ -163,10 +163,10 @@ Ces règles sont dans `JournalApplier` (module `domain`), par lequel passent aus
 faits sur le téléphone ; elles sont couvertes par `JournalApplierTest`, `FolderSyncBackendTest` et
 `PhotoSyncTest`.
 
-## Firebase (AJI-70, AJI-71, AJI-72)
+## Firebase (AJI-70 à AJI-72, AJI-80)
 
 Choisi le 17/12/2026 pour remplacer le dossier partagé et le serveur auto-hébergé. **Rien n'est envoyé
-sans le choix de l'utilisateur** dans les Réglages, et seule la version de test le propose pour l'instant. Qui peut faire quoi, et la mise en place : `docs/FIREBASE.md`.
+sans le choix de l'utilisateur** dans les Réglages. Qui peut faire quoi, et la mise en place : `docs/FIREBASE.md`.
 - **Accès** : tout est fermé par défaut (`firebase/firestore.rules`). `FirestoreRulesTest` joue dans la CI un inconnu,
   le membre d'un autre carnet, un téléphone retiré, l'usurpation d'un membre, un code expiré ou déjà utilisé.
 - **Où vont les données** : la base sera à Paris, mais Firebase Authentication traite les siennes **aux États-Unis
@@ -178,6 +178,13 @@ sans le choix de l'utilisateur** dans les Réglages, et seule la version de test
 - **Ce qui est gardé sur le téléphone** : de quoi se reconnecter au compte anonyme, et la clé du carnet, dans le
   stockage privé de l'app et hors des sauvegardes. Qui le lit peut se faire passer pour
   ce téléphone et lire le carnet, comme qui lit déjà sa base ; retirer le téléphone du carnet y met fin.
+- **Invitation** : le QR code et le lien contiennent la clé du carnet et un code valable une fois, un jour au plus. Qui
+  intercepte le lien avant l'invité entre à sa place ; il apparaît dans la liste des téléphones et se retire. Le lien
+  envoyé par une messagerie y reste : préférer le QR code. Une autre appli installée peut se déclarer pour les liens
+  `ajimi://` : Android demande alors laquelle ouvrir.
+- **Lien piégé** : rien ne se fait sans confirmation. Un téléphone qui a un carnet refuse une invitation pour un autre
+  carnet ou un autre membre, et, une fois relié, une autre clé.
+- **Le propriétaire** peut écrire au nom d'un autre membre ; le compte qui a envoyé reste visible.
 - **HTTP en clair** : permis dans la version de test seulement, et vers `127.0.0.1` seulement, pour l'émulateur Firestore.
 - **Ce qui revient de Firebase** est une donnée externe : taille bornée, contenu authentifié par le chiffrement, puis
   contrôlé comme celui du dossier. Une entrée abîmée ou falsifiée est écartée et comptée.

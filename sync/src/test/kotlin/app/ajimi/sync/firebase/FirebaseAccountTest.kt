@@ -79,6 +79,23 @@ class FirebaseAccountTest {
     }
 
     @Test
+    fun `an account is only replaced when asked, and the old one kept if that fails`() = runTest {
+        val account = account()
+        assertFalse(account.exists())
+        signedUp()
+        account.create()
+        assertTrue(account.exists())
+
+        reply(503)
+        assertFailsWith<FirebaseUnavailableException> { account.create(replace = true) }
+        assertEquals("u1", account.uid())
+        reply(200, """{"idToken":"jeton9","refreshToken":"r9","expiresIn":"3600","localId":"u2"}""")
+        assertEquals("u2", account.create(replace = true))
+        assertEquals("jeton9", account.token())
+        assertEquals("u2", account().uid())
+    }
+
+    @Test
     fun `failures are told apart and say nothing secret`() = runTest {
         reply(400, """{"error":{"message":"QUOTA_EXCEEDED : Exceeded quota"}}""")
         assertFailsWith<QuotaReachedException> { account().create() }

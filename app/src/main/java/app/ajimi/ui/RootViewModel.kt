@@ -24,7 +24,7 @@ class RootViewModel @Inject constructor(observeNotebookStatus: ObserveNotebookSt
 
     private val invitation = MutableStateFlow<String?>(null)
 
-    /** Lien d'invitation reçu (QR code scanné) en attente d'être affiché par l'écran d'accueil. */
+    /** Lien d'invitation reçu (QR code scanné) en attente d'être montré. */
     val pendingInvitation: StateFlow<String?> = invitation.asStateFlow()
 
     fun onInvitationLink(link: String) {

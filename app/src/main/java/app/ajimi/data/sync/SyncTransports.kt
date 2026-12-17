@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import app.ajimi.data.local.PhotoDao
 import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.meta.MetaKey
+import app.ajimi.domain.notebook.FirebaseInvitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.sync.SyncBackend
 import app.ajimi.sync.folder.FolderSyncBackend
@@ -25,6 +26,12 @@ interface SyncTransports {
 
     /** Prépare Firebase pour ce carnet, sans encore s'en servir. Lève ce que lève [FirebaseLink.found]. */
     suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured)
+
+    /** Entre dans un carnet en ligne, sans encore s'en servir. Lève ce que lève [FirebaseLink.join]. */
+    suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation)
+
+    /** Ce téléphone est déjà entré dans ce carnet en ligne. */
+    suspend fun isLinkedToFirebase(notebookId: String): Boolean
 }
 
 class ConfiguredSyncTransports @Inject constructor(
@@ -44,6 +51,10 @@ class ConfiguredSyncTransports @Inject constructor(
 
     override suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) =
         firebase.found(projectId, apiKey, notebook)
+
+    override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) = firebase.join(notebookId, invitation)
+
+    override suspend fun isLinkedToFirebase(notebookId: String) = firebase.isLinked(notebookId)
 
     companion object {
         /** Valeur de [MetaKey.SYNC_TRANSPORT] ; absente, c'est le dossier partagé. */

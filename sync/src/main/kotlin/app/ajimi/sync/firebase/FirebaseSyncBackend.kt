@@ -138,6 +138,12 @@ class FirebaseSyncBackend internal constructor(
         return PullResult(received.sortedBy { it.hlc }, SyncCursor(Position(readAt, seen).encode()), rejected)
     }
 
+    /** Vrai si la clé ouvre le journal en ligne, ou s'il est vide. Plusieurs essais : une entrée peut être abîmée. */
+    suspend fun opensJournal(): Boolean {
+        val entries = firestore.first(root, "journal", "receivedAt", count = 5)
+        return entries.isEmpty() || entries.any { open(it) != null }
+    }
+
     private fun open(document: Document): SyncEnvelope? {
         val header = SyncEnvelope(
             id = document.id,

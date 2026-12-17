@@ -1,10 +1,13 @@
 package app.ajimi.data.sync
 
 import android.content.Context
+import app.ajimi.domain.notebook.FirebaseInvitation
+import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.sync.crypto.NotebookCipher
 import app.ajimi.sync.crypto.NotebookKey
 import app.ajimi.sync.firebase.AccountLostException
+import app.ajimi.sync.firebase.Device
 import app.ajimi.sync.firebase.FirebaseAccount
 import app.ajimi.sync.firebase.FirebaseConfig
 import app.ajimi.sync.firebase.FirebaseHttp
@@ -13,6 +16,8 @@ import app.ajimi.sync.firebase.FirebaseSyncBackend
 import app.ajimi.sync.firebase.TextStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -26,20 +31,36 @@ import javax.inject.Singleton
 /** Le carnet en ligne n'a pas pu être créé : pas autorisé dans la console, ou déjà créé par un autre téléphone. */
 class NotebookNotAllowedException : IOException("Carnet refusé par Firebase")
 
+/** L'invitation est périmée, déjà utilisée, ou faite par un téléphone retiré depuis. */
+class InvitationRefusedException : IOException("Invitation refusée par Firebase")
+
+/** La clé de l'invitation n'ouvre pas le carnet, ou n'est pas celle que ce téléphone a déjà. */
+class WrongKeyException : IOException("La clé n'est pas celle du carnet")
+
+/** @param me le compte de ce téléphone. @param owner ce téléphone est celui du propriétaire : il invite et retire qui il veut. */
+data class NotebookDevices(val me: String, val owner: Boolean, val devices: List<Device>)
+
 /**
- * Ce qui relie ce téléphone à Firebase (AJI-72) : le projet, le compte anonyme et la clé du carnet.
+ * Ce qui relie ce téléphone à Firebase (AJI-72, AJI-80) : le projet, le compte anonyme et la clé du carnet.
  *
  * Gardés dans le stockage privé de l'app, hors de toute sauvegarde, comme le carnet lui-même. Ils restent là après un
  * retour au dossier : le compte et la clé ne se recréent pas.
  */
 @Singleton
 class FirebaseLink @Inject constructor(@ApplicationContext context: Context, private val http: FirebaseHttp) {
+    /** @param owner le membre de ce téléphone est le propriétaire du carnet. */
     @Serializable
-    private data class SavedConfig(val projectId: String, val apiKey: String)
+    private data class SavedLink(val projectId: String, val apiKey: String, val notebookId: String, val owner: Boolean) {
+        fun config() = FirebaseConfig(projectId, apiKey)
+    }
 
     private val dir = File(context.noBackupFilesDir, "firebase")
-    private val savedConfig = store("config")
+    private val savedLink = store("config")
+    private val mutex = Mutex()
     private var account: Pair<FirebaseConfig, FirebaseAccount>? = null
+
+    /** Ce téléphone est déjà entré dans ce carnet en ligne : pour y revenir, il n'y a rien à saisir. */
+    suspend fun isLinked(notebookId: String): Boolean = link(notebookId) != null && key(notebookId) != null
 
     /**
      * Crée le carnet en ligne depuis ce téléphone. Peut être refait sans risque après une coupure.
@@ -51,38 +72,104 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
         val account = account(config).also { it.create() }
         // La clé d'abord : un carnet en ligne dont la clé se serait perdue ne servirait à rien.
         if (key(notebook.notebookId) == null) keyStore(notebook.notebookId).save(NotebookKey.generate().encode())
-        if (!FirebaseNotebook(config, notebook.notebookId, account, http).found(notebook.memberId)) throw NotebookNotAllowedException()
-        savedConfig.save(Json.encodeToString(SavedConfig.serializer(), SavedConfig(config.projectId, config.apiKey)))
+        val online = FirebaseNotebook(config, notebook.notebookId, account, http)
+        if (!online.found(notebook.memberId)) throw NotebookNotAllowedException()
+        save(config, notebook, online)
+    }
+
+    /**
+     * Entre dans un carnet en ligne avec une invitation. Peut être refait avec la même après une coupure.
+     * Rien n'est gardé tant que la clé reçue n'a pas ouvert une entrée du carnet.
+     *
+     * @throws IllegalArgumentException si l'invitation est mal formée.
+     * @throws InvitationRefusedException si Firebase la refuse.
+     * @throws WrongKeyException si sa clé n'est pas la bonne.
+     */
+    suspend fun join(notebookId: String, invitation: FirebaseInvitation) {
+        val config = FirebaseConfig(invitation.projectId, invitation.apiKey)
+        val key = requireNotNull(NotebookKey.parse(invitation.key)) { "Clé de carnet invalide" }
+        // Un lien piégé ne peut pas faire changer de clé un téléphone déjà entré dans le carnet.
+        if (isLinked(notebookId) && key(notebookId) != key) throw WrongKeyException()
+
+        val account = account(config)
+        val online = FirebaseNotebook(config, notebookId, account, http)
+        val known = account.exists()
+        account.create()
+        val joined = try {
+            online.join(invitation.memberId, invitation.code)
+        } catch (e: AccountLostException) {
+            if (!known) throw e
+            false
+        }
+        if (!joined) {
+            // Un téléphone retiré l'est pour de bon : il revient sous un autre compte.
+            if (known) account.create(replace = true)
+            if (!known || !online.join(invitation.memberId, invitation.code)) throw InvitationRefusedException()
+        }
+        if (!backend(config, notebookId, key, account) { emptyList() }.opensJournal()) throw WrongKeyException()
+        keyStore(notebookId).save(key.encode())
+        save(config, NotebookStatus.Configured(notebookId, invitation.memberId), online)
     }
 
     /** @param knownPhotos les empreintes de toutes les photos que le carnet connaît, retirées comprises. */
     suspend fun transport(notebook: NotebookStatus.Configured, knownPhotos: suspend () -> Collection<String>): SyncTransport {
-        val config = config() ?: throw AccountLostException()
-        val key = key(notebook.notebookId) ?: throw AccountLostException()
-        val account = account(config)
-        val cipher = NotebookCipher(key, notebook.notebookId)
+        val link = requireLink(notebook.notebookId)
+        val account = account(link.config())
         return SyncTransport(
-            backend = FirebaseSyncBackend(
-                config,
-                notebook.notebookId,
-                cipher,
-                account,
-                store("photos-${config.projectId}-${notebook.notebookId}"),
-                knownPhotos,
-                http,
-            ),
-            ownEntriesOnly = true,
-            members = FirebaseNotebook(config, notebook.notebookId, account, http)::members,
+            backend = backend(link.config(), notebook.notebookId, requireKey(notebook.notebookId), account, knownPhotos),
+            // Le propriétaire envoie tout ce qu'il connaît : un membre qui n'a plus de téléphone ne le fera pas.
+            ownEntriesOnly = !link.owner,
+            members = online(link, notebook.notebookId)::members,
         )
     }
 
-    private suspend fun config(): FirebaseConfig? = savedConfig.load()?.let { text ->
-        runCatching { Json.decodeFromString(SavedConfig.serializer(), text).let { FirebaseConfig(it.projectId, it.apiKey) } }.getOrNull()
+    suspend fun devices(notebookId: String): NotebookDevices {
+        val link = requireLink(notebookId)
+        return NotebookDevices(account(link.config()).uid(), link.owner, online(link, notebookId).devices())
     }
 
-    /** Le même objet d'une synchro à l'autre : son jeton sert une heure. */
-    private fun account(config: FirebaseConfig): FirebaseAccount = account?.takeIf { it.first == config }?.second
-        ?: FirebaseAccount(config, store("account-${config.projectId}"), http).also { account = config to it }
+    suspend fun remove(notebookId: String, uid: String) = online(requireLink(notebookId), notebookId).remove(uid)
+
+    /** Invite un téléphone au nom de [memberId]. */
+    suspend fun invite(notebookId: String, memberId: String, newMember: Boolean): Invitation {
+        val link = requireLink(notebookId)
+        val key = requireKey(notebookId)
+        val code = online(link, notebookId).invite(memberId)
+        return Invitation(notebookId, FirebaseInvitation(memberId, code, key.encode(), link.projectId, link.apiKey, newMember))
+    }
+
+    private fun backend(
+        config: FirebaseConfig,
+        notebookId: String,
+        key: NotebookKey,
+        account: FirebaseAccount,
+        knownPhotos: suspend () -> Collection<String>,
+    ): FirebaseSyncBackend {
+        val photoMemory = store("photos-${config.projectId}-$notebookId")
+        return FirebaseSyncBackend(config, notebookId, NotebookCipher(key, notebookId), account, photoMemory, knownPhotos, http)
+    }
+
+    private suspend fun online(link: SavedLink, notebookId: String) =
+        FirebaseNotebook(link.config(), notebookId, account(link.config()), http)
+
+    private suspend fun save(config: FirebaseConfig, notebook: NotebookStatus.Configured, online: FirebaseNotebook) {
+        val link = SavedLink(config.projectId, config.apiKey, notebook.notebookId, owner = online.ownerId() == notebook.memberId)
+        savedLink.save(Json.encodeToString(SavedLink.serializer(), link))
+    }
+
+    private suspend fun link(notebookId: String): SavedLink? = savedLink.load()
+        ?.let { text -> runCatching { Json.decodeFromString(SavedLink.serializer(), text).also { it.config() } }.getOrNull() }
+        ?.takeIf { it.notebookId == notebookId }
+
+    private suspend fun requireLink(notebookId: String) = link(notebookId) ?: throw AccountLostException()
+
+    private suspend fun requireKey(notebookId: String) = key(notebookId) ?: throw AccountLostException()
+
+    /** Le même objet d'une demande à l'autre : son jeton sert une heure. */
+    private suspend fun account(config: FirebaseConfig): FirebaseAccount = mutex.withLock {
+        account?.takeIf { it.first == config }?.second
+            ?: FirebaseAccount(config, store("account-${config.projectId}"), http).also { account = config to it }
+    }
 
     private suspend fun key(notebookId: String): NotebookKey? = keyStore(notebookId).load()?.let(NotebookKey::parse)
 

@@ -374,6 +374,24 @@ class FirestoreRulesTest {
         assertEquals(DENIED, guest.write(change = mapOf("authorId" to owner.memberId, "hlc" to hlc(owner.memberId))))
         assertEquals(DENIED, guest.write(change = mapOf("hlc" to hlc(owner.memberId))))
         assertEquals(DENIED, guest.write(change = mapOf("deviceId" to owner.uid)))
+        val third = owner.welcomes(Phone())
+        assertEquals(DENIED, guest.write(change = mapOf("authorId" to third.memberId, "hlc" to hlc(third.memberId))))
+    }
+
+    @Test
+    fun `the owner sends the entries of a member without a phone, but signs as the sender`() {
+        val owner = owner()
+        val absent = uuidV7()
+        val theirs = mapOf("authorId" to absent, "hlc" to hlc(absent))
+        assertEquals(OK, owner.write(change = theirs))
+
+        assertEquals(DENIED, owner.write(change = theirs + ("deviceId" to "un-autre")), "l'envoi reste signé")
+        assertEquals(DENIED, owner.write(change = mapOf("authorId" to absent)), "l'horloge est celle de l'auteur")
+        assertEquals(DENIED, owner.write(change = mapOf("authorId" to "x", "hlc" to hlc("x"))), "un vrai membre")
+        val second = Phone(memberId = owner.memberId)
+        assertEquals(OK, second.join(owner.invite(owner.memberId).second))
+        assertEquals(OK, second.revoke(owner))
+        assertEquals(DENIED, owner.write(change = theirs), "un téléphone retiré, même du propriétaire")
     }
 
     @Test

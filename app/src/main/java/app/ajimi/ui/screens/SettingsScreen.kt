@@ -1,7 +1,6 @@
 package app.ajimi.ui.screens
 
 import android.Manifest
-import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,7 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.domain.notebook.MemberName
-import app.ajimi.ui.components.QrCode
+import app.ajimi.ui.components.InviteDialog
 import app.ajimi.update.UpdateManifest
 
 @Composable
@@ -52,12 +50,15 @@ fun SettingsScreen(
     onStats: () -> Unit,
     onAchievements: () -> Unit,
     onBackup: () -> Unit,
+    onDevices: () -> Unit,
     onAppearance: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel(),
+    syncViewModel: SyncViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val update by updateViewModel.state.collectAsStateWithLifecycle()
+    val sync by syncViewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var renaming by rememberSaveable { mutableStateOf(false) }
@@ -75,7 +76,12 @@ fun SettingsScreen(
                 Text(state.otherMembers.joinToString().ifEmpty { stringResource(R.string.settings_no_other_member) })
             },
         ) { Text(stringResource(R.string.settings_members)) }
-        if (state.invitationLink != null) {
+        if (sync.onFirebase) {
+            ListItem(
+                supportingContent = { Text(stringResource(R.string.devices_explain)) },
+                modifier = Modifier.clickable(onClick = onDevices),
+            ) { Text(stringResource(R.string.devices_title)) }
+        } else if (state.invitationLink != null) {
             Row(Modifier.padding(horizontal = 16.dp)) {
                 OutlinedButton(onClick = { inviting = true }) { Text(stringResource(R.string.settings_invite)) }
             }
@@ -113,7 +119,7 @@ fun SettingsScreen(
             modifier = Modifier.clickable(onClick = onBackup),
         ) { Text(stringResource(R.string.backup_title)) }
         HorizontalDivider()
-        SyncSection()
+        SyncSection(syncViewModel)
         HorizontalDivider(Modifier.padding(top = 8.dp))
         ListItem(supportingContent = { Text(state.versionName) }) {
             Text(stringResource(R.string.settings_version))
@@ -135,7 +141,7 @@ fun SettingsScreen(
     }
     val link = state.invitationLink
     if (inviting && link != null) {
-        InviteDialog(link = link, onDismiss = { inviting = false })
+        InviteDialog(link, stringResource(R.string.settings_invite_body), onDismiss = { inviting = false })
     }
 }
 
@@ -160,29 +166,6 @@ private fun RenameDialog(initial: String, onSave: (String) -> Unit, onDismiss: (
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun InviteDialog(link: String, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_invite)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.settings_invite_body))
-                QrCode(link, Modifier.fillMaxWidth())
-                SelectionContainer { Text(link, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-                context.startActivity(Intent.createChooser(send, null))
-            }) { Text(stringResource(R.string.settings_invite_share)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }
 

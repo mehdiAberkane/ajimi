@@ -228,6 +228,16 @@ class FirebaseSyncBackendTest {
     }
 
     @Test
+    fun `a key is recognised by opening the journal, even when an entry is damaged`() = runTest {
+        val stranger = b.backend(NotebookKey.generate())
+        assertTrue(stranger.opensJournal(), "rien à ouvrir")
+        assertEquals(200, raw(a, a.entry(), byteArrayOf(1, 2, 3)))
+        a.backend.push(listOf(a.entry()))
+        assertTrue(b.backend.opensJournal())
+        assertFalse(stranger.opensJournal())
+    }
+
+    @Test
     fun `nothing readable reaches the server`() = runTest {
         val entry = a.entry("Chez Lu")
         val (sha, bytes) = photo(100)

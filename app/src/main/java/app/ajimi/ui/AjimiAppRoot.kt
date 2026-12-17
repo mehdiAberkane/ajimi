@@ -43,6 +43,7 @@ import app.ajimi.ui.navigation.AppearanceRoute
 import app.ajimi.ui.navigation.BackupRoute
 import app.ajimi.ui.navigation.CalendarRoute
 import app.ajimi.ui.navigation.CuisinesRoute
+import app.ajimi.ui.navigation.DevicesRoute
 import app.ajimi.ui.navigation.DishEditRoute
 import app.ajimi.ui.navigation.MapRoute
 import app.ajimi.ui.navigation.OutingEditRoute
@@ -58,6 +59,7 @@ import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.VisitEditRoute
+import app.ajimi.ui.notebook.DevicesScreen
 import app.ajimi.ui.outing.CalendarScreen
 import app.ajimi.ui.outing.OutingEditScreen
 import app.ajimi.ui.person.PeopleScreen
@@ -101,6 +103,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(VisitEditRoute::class) -> R.string.visit_title
         destination.has(PeopleRoute::class) -> R.string.people_title
         destination.has(CuisinesRoute::class) -> R.string.cuisines_title
+        destination.has(DevicesRoute::class) -> R.string.devices_title
         destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
         destination.has(StatsRoute::class) -> R.string.stats_title
         destination.has(AchievementsRoute::class) -> R.string.achievements_title
@@ -180,6 +183,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                     onStats = { navController.navigate(StatsRoute) },
                     onAchievements = { navController.navigate(AchievementsRoute) },
                     onBackup = { navController.navigate(BackupRoute) },
+                    onDevices = { navController.navigate(DevicesRoute) },
                     onAppearance = { navController.navigate(AppearanceRoute) },
                 )
             }
@@ -189,6 +193,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             composable<BackupRoute> { BackupScreen() }
             composable<AppearanceRoute> { AppearanceScreen() }
             composable<CuisinesRoute> { CuisinesScreen() }
+            composable<DevicesRoute> { DevicesScreen() }
             composable<PeopleRoute> { PeopleScreen(onOpen = { id -> navController.navigate(PersonRoute(id)) }) }
             composable<PersonRoute> { PersonScreen(onOpenRestaurant = open, onGone = { navController.popBackStack() }) }
             composable<RestaurantRoute> {

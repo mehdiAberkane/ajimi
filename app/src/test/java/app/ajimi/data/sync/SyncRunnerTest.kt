@@ -4,6 +4,8 @@ import app.ajimi.data.TestNotebook
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.meta.MetaKey
+import app.ajimi.domain.notebook.FirebaseInvitation
+import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.sync.InMemorySyncBackend
 import app.ajimi.sync.PullResult
@@ -39,6 +41,7 @@ class SyncRunnerTest {
     private val folder = InMemorySyncBackend()
     private val firebase = OwnEntriesOnly()
     private var failure: Exception? = null
+    private var linked = false
     private val runner = phone.syncRunner(
         object : SyncTransports {
             override suspend fun current(notebook: NotebookStatus.Configured): SyncTransport {
@@ -50,6 +53,13 @@ class SyncRunnerTest {
             override suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) {
                 failure?.let { throw it }
             }
+
+            override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) {
+                failure?.let { throw it }
+                linked = true
+            }
+
+            override suspend fun isLinkedToFirebase(notebookId: String) = linked
         },
     )
 
@@ -129,6 +139,42 @@ class SyncRunnerTest {
         assertFalse(runner.onFirebase().first())
         assertEquals(cursor, phone.meta.observe(MetaKey.SYNC_CURSOR).first())
         assertEquals(emptyList(), phone.db.journalDao().pending(10))
+    }
+
+    private fun invitation(notebook: String, member: String) =
+        Invitation(notebook, FirebaseInvitation(member, "c".repeat(22), "k".repeat(43), "demo-ajimi", "cle-de-test-0123456789", false))
+
+    @Test
+    fun `an invitation only works for this notebook and this member`() = runTest {
+        twoMembers()
+        assertEquals(SyncFailure.OTHER_MEMBER, runner.join(invitation(phone.notebookId, other)))
+        assertEquals(SyncFailure.OTHER_MEMBER, runner.join(invitation(UuidV7.generate(), me)))
+        failure = InvitationRefusedException()
+        assertEquals(SyncFailure.INVITATION, runner.join(invitation(phone.notebookId, me)))
+        failure = WrongKeyException()
+        assertEquals(SyncFailure.WRONG_KEY, runner.join(invitation(phone.notebookId, me)))
+        assertFalse(runner.onFirebase().first())
+
+        failure = null
+        assertFalse(runner.backToFirebase(), "pas encore entré")
+        assertNull(runner.join(invitation(phone.notebookId, me)))
+        assertTrue(runner.run())
+        assertEquals(2, firebase.received.size)
+
+        runner.useFolder()
+        assertTrue(runner.backToFirebase())
+        assertTrue(runner.onFirebase().first())
+    }
+
+    @Test
+    fun `an invitation gives a new phone its notebook, unless it fails`() = runTest {
+        failure = IOException()
+        assertEquals(SyncFailure.NETWORK, runner.join(invitation(phone.notebookId, me)))
+        assertNull(phone.meta.observe(MetaKey.NOTEBOOK_ID).first())
+        failure = null
+        assertNull(runner.join(invitation(phone.notebookId, me)))
+        assertEquals(phone.notebookId, phone.meta.observe(MetaKey.NOTEBOOK_ID).first())
+        assertEquals(me, phone.meta.observe(MetaKey.MEMBER_ID).first())
     }
 
     @Test

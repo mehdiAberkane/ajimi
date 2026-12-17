@@ -34,7 +34,7 @@ internal fun settingsState(status: NotebookStatus, members: List<MemberEntity>):
         notebookConfigured = configured != null,
         myName = members.firstOrNull { it.id == configured?.memberId }?.name.orEmpty(),
         otherMembers = members.filter { it.id != configured?.memberId }.map { it.name },
-        invitationLink = configured?.let { Invitation.link(it.notebookId) },
+        invitationLink = configured?.let { Invitation(it.notebookId).link() },
     )
 }
 
