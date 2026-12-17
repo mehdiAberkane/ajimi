@@ -284,14 +284,12 @@ private fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?, crite
         Field(R.string.restaurant_note, restaurant.note)
         if (restaurant.sourceUrl.isNotEmpty() && SharedLink.isSafeUrl(restaurant.sourceUrl)) {
             val context = LocalContext.current
-            Column {
-                Field(R.string.restaurant_link, restaurant.sourceUrl)
-                // Le lien n'est ouvert (et donc la page téléchargée) que sur demande.
-                TextButton(onClick = {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, restaurant.sourceUrl.toUri())) }
-                        .onFailure { Toast.makeText(context, R.string.restaurant_link_no_app, Toast.LENGTH_SHORT).show() }
-                }) { Text(stringResource(R.string.restaurant_link_open)) }
-            }
+            val label = if (SharedLink.isGoogleMaps(restaurant.sourceUrl)) R.string.restaurant_link_maps else R.string.restaurant_link_open
+            // Le lien n'est ouvert (et donc la page téléchargée) que sur demande. Son adresse se lit dans « Modifier ».
+            TextButton(onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, restaurant.sourceUrl.toUri())) }
+                    .onFailure { Toast.makeText(context, R.string.restaurant_link_no_app, Toast.LENGTH_SHORT).show() }
+            }) { Text(stringResource(label)) }
         }
     }
 }

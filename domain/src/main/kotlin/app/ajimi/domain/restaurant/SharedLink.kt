@@ -28,6 +28,7 @@ object SharedLink {
     private val queryLatLon = Regex("""[?&](?:q|ll|query)=$coordinate(?:,|%2C)\s*$coordinate""", RegexOption.IGNORE_CASE)
     private val osmMarker = Regex("""[?&]mlat=$coordinate&mlon=$coordinate""")
     private val osmMap = Regex("""#map=\d+/$coordinate/$coordinate""")
+    private val googleHost = Regex("""(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|com?\.[a-z]{2})""")
     private val geoUri = Regex("""(?i)^geo:$coordinate,$coordinate""")
 
     fun parse(text: String, subject: String? = null): SharedPlace {
@@ -77,6 +78,21 @@ object SharedLink {
         return when (uri.scheme?.lowercase()) {
             "http", "https" -> !uri.host.isNullOrEmpty()
             "geo" -> true
+            else -> false
+        }
+    }
+
+    /** Vrai pour un lien Google Maps, long ou court. L'hôte est comparé en entier : `google.exemple.com` n'en est pas un. */
+    fun isGoogleMaps(url: String): Boolean {
+        if (!isSafeUrl(url)) return false
+        val uri = URI(url)
+        val host = uri.host?.lowercase() ?: return false
+        val path = uri.path.orEmpty()
+        val mapsPath = path == "/maps" || path.startsWith("/maps/")
+        return when {
+            host == "maps.app.goo.gl" -> true
+            host == "goo.gl" -> mapsPath
+            googleHost.matches(host) -> mapsPath || host.startsWith("maps.")
             else -> false
         }
     }

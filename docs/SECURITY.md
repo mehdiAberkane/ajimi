@@ -51,7 +51,7 @@ Rien d'autre que :
    MapLibre n'envoie pas de télémétrie.
 
 Un lien partagé (AJI-10) est lu hors ligne : la page n'est ouverte que si l'utilisateur touche
-« Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.
+« Ouvrir dans Maps » ou « Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.
 
 Le lien de réservation (AJI-62) passe par le même contrôle, à la saisie et avant ouverture. « Appeler »
 ouvre le clavier du téléphone avec le numéro, sans permission d'appel ; les codes de service (`*`, `#`)
