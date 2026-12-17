@@ -1,4 +1,4 @@
-# Firebase (AJI-70 à AJI-72, AJI-80)
+# Firebase (AJI-70 à AJI-72, AJI-80, AJI-81)
 
 Firebase remplacera le dossier partagé pour échanger le carnet entre les membres. Chaque
 téléphone choisit, dans les Réglages : « Passer à Firebase » pour le propriétaire, une invitation pour les autres.
@@ -14,17 +14,17 @@ téléphone choisit, dans les Réglages : « Passer à Firebase » pour le propr
 |---|---|
 | Un inconnu | Rien lire, rien écrire, même avec la clé d'API et l'identifiant du carnet |
 | Un membre | Lire le carnet ; écrire sous son propre nom ; inviter ou retirer **ses** téléphones |
-| Le propriétaire (celui qui a créé le carnet) | En plus : inviter n'importe qui, retirer n'importe quel téléphone, envoyer les entrées d'un autre membre |
+| Le propriétaire (celui qui a créé le carnet) | En plus : inviter n'importe qui, retirer n'importe quel téléphone, envoyer les entrées d'un autre membre, effacer le carnet en ligne |
 | Un téléphone retiré | Plus rien, pour de bon ; ses invitations en attente ne valent plus rien |
 
 - **Invitation** : un code tiré au hasard, valable une fois et 24 h au plus, fait pour un membre précis.
 - **Entrées d'un autre membre** : seul le propriétaire peut les envoyer, pour qu'un membre sans téléphone ne disparaisse
   pas du carnet. Il pouvait déjà inscrire un téléphone à ce nom ; `deviceId` garde la trace du vrai expéditeur.
-- **Journal** : une entrée ne se modifie pas et ne s'efface pas. Elle est refusée si elle est datée de plus de 24 h
+- **Journal** : une entrée ne se modifie pas, et ne s'efface qu'avec tout le carnet. Elle est refusée si elle est datée de plus de 24 h
   dans le futur, si son horloge n'est pas celle de son auteur, ou si elle dépasse 193 Kio.
 - **Photos** : posées d'un bloc, 5 Mo au plus, jamais remplacées. Tout membre peut en effacer une : les règles ne
   peuvent pas lire le journal pour savoir si elle sert encore. Un téléphone qui l'a gardée la remet.
-- **Suppression du carnet** : pas encore permise (AJI-81).
+- **Effacement du carnet** : le propriétaire le ferme (`closedAt`), et seulement ensuite peut effacer ce qu'il contient.
 
 ## Chiffrement (AJI-53)
 
@@ -37,7 +37,7 @@ AES-256-GCM. La clé fait 32 octets tirés au hasard ; une sous-clé par usage (
   un autre carnet, est refusé. Un hébergeur peut encore cacher des entrées.
 - **Les règles et la clé se complètent** : un téléphone retiré garde la clé, mais n'a plus accès à la base.
 - **La clé perdue ne se retrouve pas** : si plus aucun téléphone du carnet ne l'a, le contenu de Firebase est
-  illisible. Elle devra aller dans la sauvegarde, seulement quand celle-ci est chiffrée (AJI-81).
+  illisible. Elle est aussi dans les sauvegardes chiffrées : voir « Tous les téléphones perdus ».
 - **Où elle est** : créée par le téléphone du propriétaire, dans le stockage privé de l'app, comme le carnet.
 - **Comment elle arrive aux autres** : dans l'invitation. Un téléphone ne l'accepte qu'après avoir ouvert une entrée du
   carnet avec, et n'en change plus ensuite.
@@ -92,6 +92,38 @@ Réglages → « Téléphones du carnet » : qui a accès, inviter, retirer.
 - **Téléphone retiré** : il l'est pour de bon, et garde ce qu'il a déjà. Pour revenir, il faut une nouvelle invitation.
 - **Coupure en rejoignant** : ouvrir à nouveau la même invitation sur le même téléphone.
 
+## Tous les téléphones perdus (AJI-81)
+
+Une sauvegarde **chiffrée** contient la clé du carnet et le compte du téléphone qui l'a faite. Sur un téléphone vide :
+« Restaurer une sauvegarde » dès l'accueil. Le carnet revient, au nom du membre qui a fait la sauvegarde, avec ce qui a
+été ajouté en ligne depuis.
+
+- **Le nouveau téléphone a son propre compte** : il s'invite avec l'ancien. On peut donc retirer le téléphone perdu.
+- **Retirer un téléphone ferme ses sauvegardes** : elles rendent toujours le carnet, mais plus l'accès en ligne. En faire une
+  nouvelle aussitôt.
+- **Jamais dans un zip en clair**, ni lu depuis un zip en clair : n'importe qui a pu l'écrire.
+- **Sans effet sur un téléphone déjà synchronisé**, par le dossier ou par Firebase.
+
+## Effacer le carnet en ligne (AJI-81)
+
+Réglages → « Téléphones du carnet » → « Effacer le carnet de Firebase ». Le propriétaire seulement.
+
+- **D'abord une synchro** : ce qui est en ligne est reçu avant d'être effacé. Si elle échoue, rien n'est effacé.
+- **Tout part** : journal, photos, invitations, téléphones, et le document `openings`. Recréer le carnet demande donc de
+  l'autoriser à nouveau. Seuls restent les comptes anonymes, qui ne disent rien de personne.
+- **Coupure** : la synchro de ce téléphone s'arrête et l'écran propose de finir. Un effacement compte dans le quota gratuit
+  (20 000 par jour) : un gros carnet peut demander deux jours.
+- **Les téléphones gardent leur copie**.
+
+## Place en ligne (AJI-81)
+
+Les Réglages disent la place prise par les photos, et préviennent à 80 % du gigaoctet gratuit. Le reste est une marge pour le
+journal et les index, que Firebase ne laisse pas mesurer depuis l'appli.
+
+Mesuré en décembre 2026 sur dix photographies (1600 × 900 une fois réduites, WebP 80) : de 90 à 270 Ko, **200 Ko en
+moyenne**. Une photo 4:3 a un tiers de pixels en plus : compter 270 Ko, soit environ 3 000 photos avant l'alerte et 3 900
+avant la limite. Les photos n'étaient pas des plats : à revérifier sur un vrai carnet.
+
 ## Tester
 
 ```bash
@@ -130,6 +162,7 @@ donner à tout le monde.
 ## Dépannage
 
 - **Téléphone perdu ou désinstallé** : le propriétaire retire l'ancien et invite le nouveau depuis la ligne du même membre.
-- **Le propriétaire a perdu tous ses téléphones** : dans la console, créer `notebooks/<carnet>/invites/<code>` avec
+- **Le propriétaire a perdu tous ses téléphones** : restaurer une sauvegarde chiffrée. Sans elle, l'appli n'a pas de
+  moyen de rendre la clé ; la console peut seulement rouvrir l'accès. Créer `notebooks/<carnet>/invites/<code>` avec
   `memberId` (le sien, lisible dans `devices`), `createdBy` nul, `expiresAt` (dans l'heure) et `usedBy` nul. Le code fait 22 à 64
   caractères, lettres et chiffres, tirés au hasard.

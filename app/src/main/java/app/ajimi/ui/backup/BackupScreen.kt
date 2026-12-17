@@ -39,7 +39,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.backup.BackupRestore
+import app.ajimi.data.sync.OnlineRestore
 import app.ajimi.sync.crypto.PassphraseFile
+import app.ajimi.ui.screens.message
 
 private val BACKUP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
 
@@ -95,6 +97,40 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
         }
         Status(state)
     }
+    UnlockDialog(state, viewModel)
+}
+
+/** Sur un téléphone sans carnet (AJI-81) : celui de la sauvegarde devient le sien. */
+@Composable
+fun RestoreOnNewPhone(viewModel: BackupViewModel, enabled: Boolean) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { viewModel.restore(it) }
+    TextButton(
+        onClick = { open.launch(BACKUP_TYPES) },
+        enabled = enabled && state !is BackupState.Restoring,
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(R.string.onboarding_restore)) }
+    Status(state)
+    UnlockDialog(state, viewModel)
+}
+
+/** La suite, quand le carnet restauré a pris la place de l'accueil. */
+@Composable
+fun RestoreOutcome(viewModel: BackupViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    if (state == BackupState.Idle) return
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.backup_restore_title)) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Status(state) } },
+        confirmButton = {
+            TextButton(onClick = viewModel::cancelRestore, enabled = state !is BackupState.Restoring) { Text(stringResource(R.string.ok)) }
+        },
+    )
+}
+
+@Composable
+private fun UnlockDialog(state: BackupState, viewModel: BackupViewModel) {
     (state as? BackupState.Locked)?.let { locked ->
         AskPassphrase(locked.wrong, onDismiss = viewModel::cancelRestore) { viewModel.restore(locked.source, it) }
     }
@@ -188,14 +224,25 @@ private fun Status(state: BackupState) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         is BackupState.Restored -> when (val result = state.result) {
-            is BackupRestore.Done -> Text(
-                stringResource(R.string.backup_restored, result.applied, result.duplicates, result.rejected, result.photos) +
-                    if (result.badPhotos > 0) "\n" + stringResource(R.string.backup_bad_photos, result.badPhotos) else "",
-            )
+            is BackupRestore.Done -> {
+                Text(
+                    stringResource(R.string.backup_restored, result.applied, result.duplicates, result.rejected, result.photos) +
+                        if (result.badPhotos > 0) "\n" + stringResource(R.string.backup_bad_photos, result.badPhotos) else "",
+                )
+                when (val online = result.online) {
+                    null -> Unit
+                    OnlineRestore.Back -> Text(stringResource(R.string.backup_online_back))
+                    is OnlineRestore.Failed -> Text(
+                        stringResource(R.string.backup_online_failed) + "\n" + stringResource(online.reason.message()),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             BackupRestore.NotABackup -> Text(stringResource(R.string.backup_not_a_backup), color = MaterialTheme.colorScheme.error)
             BackupRestore.Damaged -> Text(stringResource(R.string.backup_damaged), color = MaterialTheme.colorScheme.error)
             BackupRestore.NewerVersion -> Text(stringResource(R.string.backup_newer), color = MaterialTheme.colorScheme.error)
             is BackupRestore.NeedsPassphrase -> Unit
+            BackupRestore.UnknownMember -> Text(stringResource(R.string.backup_unknown_member), color = MaterialTheme.colorScheme.error)
             BackupRestore.OtherNotebook -> Text(stringResource(R.string.backup_other_notebook), color = MaterialTheme.colorScheme.error)
         }
         BackupState.Failed -> Text(stringResource(R.string.backup_failed), color = MaterialTheme.colorScheme.error)

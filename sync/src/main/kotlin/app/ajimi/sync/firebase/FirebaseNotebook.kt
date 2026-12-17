@@ -103,9 +103,58 @@ class FirebaseNotebook internal constructor(
         if (refused != null && devices().any { it.uid == uid }) throw AccessRefusedException()
     }
 
+    /** Vrai si l'effacement du carnet a commencé ([erase]). */
+    suspend fun isClosed(): Boolean = firestore.get(listOf(root), fields = listOf("closedAt")).any { it.time("closedAt") != null }
+
+    /**
+     * Ferme le carnet en ligne, avant de l'effacer : ses autres téléphones sont retirés. Sans effet si c'est déjà fait.
+     * @throws AccessRefusedException si ce téléphone n'est pas celui du propriétaire.
+     */
+    suspend fun close() {
+        if (isClosed()) return
+        if (firestore.commit(listOf(UpdateDocument(root, emptyMap(), serverTime = "closedAt"))) != null && !isClosed()) {
+            throw AccessRefusedException()
+        }
+    }
+
+    /**
+     * Efface tout ce que le carnet fermé a en ligne, et son autorisation. Peut être repris après une coupure : on efface
+     * ce qui reste. Le carnet lui-même part en dernier, avec ce téléphone, car c'est lui qui donne le droit d'effacer.
+     * @throws AccessRefusedException si le carnet n'est pas fermé, ou s'il est déjà entièrement effacé.
+     */
+    suspend fun erase() {
+        if (!isClosed()) throw AccessRefusedException()
+        val me = account.uid()
+        // Plus personne n'écrit pendant qu'on efface. Les invitations d'un téléphone retiré ne valent plus rien.
+        devices().filter { it.uid != me }.forEach { remove(it.uid) }
+        eraseAll("invites", emptyList()) { listOf(it.path) }
+        eraseAll("photos", listOf("size", "removed")) { photo ->
+            val parts = if (photo.flag("removed") == true) 0 else FirebaseSyncBackend.partCount(photo.int("size") ?: 0)
+            (0 until parts).map { "${photo.path}/parts/$it" } + photo.path
+        }
+        eraseAll("journal", emptyList()) { listOf(it.path) }
+        eraseAll("devices", emptyList()) { if (it.id == me) emptyList() else listOf(it.path) }
+        delete(listOf("$root/devices/$me", root, "openings/$notebookId"))
+    }
+
+    private suspend fun eraseAll(collection: String, fields: List<String>, paths: (Document) -> List<String>) {
+        while (true) {
+            val batch = firestore.some(root, collection, fields, FirebaseSyncBackend.PAGE).flatMap(paths)
+            if (batch.isEmpty()) return
+            // Dans l'ordre : les morceaux d'une photo partent avant elle, ou avec elle.
+            batch.chunked(MAX_DELETES).forEach { delete(it) }
+        }
+    }
+
+    private suspend fun delete(paths: List<String>) {
+        if (firestore.commit(paths.map(::DeleteDocument)) != null) throw AccessRefusedException()
+    }
+
     private companion object {
         /** 128 bits tirés au hasard, en 22 caractères. */
         const val CODE_BYTES = 16
+
+        const val MAX_DELETES = 400
 
         /** Un peu moins que le jour permis par les règles : le téléphone n'est jamais tout à fait à l'heure. */
         val INVITE_LIFE: Duration = Duration.ofMinutes(24 * 60 - 5)

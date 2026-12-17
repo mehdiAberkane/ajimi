@@ -18,8 +18,10 @@ class FirebaseNotebookTest {
 
     private inner class Phone(val uid: String = "compte-" + UUID.randomUUID()) : TokenSource {
         var loseReply = false
+        var requestsLeft = Int.MAX_VALUE
         val notebook = run {
             val http = FirebaseHttp { url, type, token, body ->
+                if (requestsLeft-- <= 0) throw IOException("coupure")
                 UrlConnectionFirebaseHttp.send(url, type, token, body).also { if (loseReply) throw IOException("coupure") }
             }
             val config = FirebaseConfig(FirestoreEmulator.PROJECT, "cle-de-test-0123456789")
@@ -120,6 +122,52 @@ class FirebaseNotebookTest {
         assertEquals(listOf(a.uid), a.notebook.devices().map { it.uid })
         assertFailsWith<AccessRefusedException> { b.notebook.devices() }
         assertFalse(b.notebook.join(member, a.notebook.invite(member)), "le même compte ne revient pas")
+    }
+
+    private fun fill(entries: Int) {
+        val photos = (0 until 120).flatMap { n ->
+            val photo = "notebooks/$id/photos/" + "%064x".format(n)
+            val size = if (n == 0) 2_500_000 else 10
+            val parts = (0 until FirebaseSyncBackend.partCount(size)).map { Write("$photo/parts/$it", mapOf("data" to byteArrayOf(1))) }
+            parts + Write(photo, mapOf("size" to size, "removed" to false, "changedAt" to ServerTime))
+        }
+        val journal = (0 until entries).map { Write("notebooks/$id/journal/${uuidV7()}", mapOf("receivedAt" to ServerTime)) }
+        assertEquals(200, emulator.console.commit(*(photos + journal).toTypedArray()))
+    }
+
+    @Test
+    fun `the owner erases everything, and an interruption is picked up`() = runTest {
+        open()
+        val a = Phone()
+        assertTrue(a.notebook.found(owner))
+        val member = uuidV7()
+        val b = Phone()
+        assertTrue(b.notebook.join(member, a.notebook.invite(member)))
+        a.notebook.invite(uuidV7())
+        fill(entries = 230)
+
+        assertFailsWith<AccessRefusedException> { a.notebook.erase() }
+        assertTrue(emulator.console.below("notebooks/$id").count { "/journal/" in it } == 230, "pas fermé : rien n'est effacé")
+        assertFailsWith<AccessRefusedException> { b.notebook.close() }
+        a.notebook.close()
+        a.notebook.close()
+
+        // Coupé après quelques demandes, autant de fois qu'il faut.
+        var cuts = 0
+        while (true) {
+            a.requestsLeft = 7
+            try {
+                a.notebook.erase()
+                break
+            } catch (_: IOException) {
+                cuts++
+            }
+        }
+        assertTrue(cuts > 1)
+        assertEquals(emptyList(), emulator.console.below("notebooks/$id"))
+        assertEquals(404, emulator.console.get("notebooks/$id"))
+        assertEquals(404, emulator.console.get("openings/$id"))
+        assertFailsWith<AccessRefusedException> { b.notebook.devices() }
     }
 
     @Test

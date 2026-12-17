@@ -5,7 +5,7 @@ rules_version = '2';
 // vérifiées par FirestoreRulesTest (tools/firestore-emulator.sh ./gradlew :sync:firestoreTest).
 //
 //   openings/{carnet}                  posé à la main dans la console : ce carnet a le droit d'être créé
-//   notebooks/{carnet}                 ownerId (membre), createdAt
+//   notebooks/{carnet}                 ownerId (membre), createdAt ; closedAt quand le propriétaire l'efface (AJI-81)
 //   notebooks/{carnet}/devices/{uid}   un compte anonyme = un téléphone ; memberId, invite, joinedAt, revokedAt
 //   notebooks/{carnet}/invites/{code}  memberId, createdBy (compte), expiresAt, usedBy (compte)
 //   notebooks/{carnet}/journal/{id}    authorId (membre), deviceId (compte), hlc, schemaVersion, body, receivedAt
@@ -21,6 +21,22 @@ service cloud.firestore {
 
     function hasExactly(data, names) {
       return data.keys().hasOnly(names) && data.keys().hasAll(names);
+    }
+
+    // Effacer le carnet se fait en deux temps : le propriétaire le ferme, puis seulement alors peut effacer ce qu'il
+    // contient. Une erreur de l'appli ne peut donc rien effacer d'un carnet qui sert.
+    function mayErase(notebookId) {
+      let device = get(/databases/$(database)/documents/notebooks/$(notebookId)/devices/$(request.auth.uid)).data;
+      let notebook = get(/databases/$(database)/documents/notebooks/$(notebookId)).data;
+      return request.auth != null
+        && device.revokedAt == null
+        && device.memberId == notebook.ownerId
+        && 'closedAt' in notebook;
+    }
+
+    match /openings/{notebookId} {
+      // Avec le carnet : sinon, un ancien membre pourrait le recréer à son nom.
+      allow delete: if mayErase(notebookId);
     }
 
     match /notebooks/{notebookId} {
@@ -59,6 +75,14 @@ service cloud.firestore {
         && isUuidV7(request.resource.data.ownerId)
         && request.resource.data.createdAt == request.time
         && getAfter(devicePath(request.auth.uid)).data.memberId == request.resource.data.ownerId;
+
+      // Fermer le carnet, pour de bon.
+      allow update: if isOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closedAt'])
+        && !('closedAt' in resource.data)
+        && request.resource.data.closedAt == request.time;
+
+      allow delete: if mayErase(notebookId);
 
       match /devices/{uid} {
         // Le premier téléphone, inscrit en même temps que le carnet est créé.
@@ -101,6 +125,8 @@ service cloud.firestore {
           && resource.data.revokedAt == null
           && request.resource.data.revokedAt == request.time
           && (resource.data.memberId == me().memberId || isOwner());
+
+        allow delete: if mayErase(notebookId);
       }
 
       match /invites/{code} {
@@ -141,7 +167,9 @@ service cloud.firestore {
 
         allow read: if isMember();
 
-        // Ni modification ni effacement : une entrée écrite reste telle quelle.
+        // Pas de modification : une entrée écrite reste telle quelle, jusqu'à l'effacement de tout le carnet.
+        allow delete: if mayErase(notebookId);
+
         allow create: if isMember()
           && isUuidV7(entryId)
           && hasExactly(request.resource.data, ['authorId', 'deviceId', 'hlc', 'schemaVersion', 'body', 'receivedAt'])
@@ -190,6 +218,8 @@ service cloud.firestore {
           && request.resource.data.size == resource.data.size
           && request.resource.data.removed != resource.data.removed;
 
+        allow delete: if mayErase(notebookId);
+
         match /parts/{part} {
           allow read: if isMember();
 
@@ -204,7 +234,7 @@ service cloud.firestore {
             && getAfter(photoPath()).data.changedAt == request.time
             && getAfter(photoPath()).data.size > int(part) * 1000000;
 
-          allow delete: if isMember() && getAfter(photoPath()).data.removed == true;
+          allow delete: if mayErase(notebookId) || (isMember() && getAfter(photoPath()).data.removed == true);
         }
       }
     }

@@ -109,6 +109,8 @@ ailleurs : un zip avec manifeste, journal complet, photos et trois CSV lisibles.
   AES-256-GCM par blocs numérotés. Un fichier modifié, coupé ou rallongé est refusé **avant** de toucher au carnet.
 - La phrase fait 12 caractères au moins. Courte ou devinable, elle reste le point faible : qui a le fichier peut en
   essayer autant qu'il veut. Oubliée, la sauvegarde est perdue.
+- Elle contient aussi l'accès au carnet sur Firebase : la clé et le compte du téléphone (AJI-81). Qui a le fichier **et** la
+  phrase peut donc lire la suite du carnet et y écrire, comme ce téléphone. Retirer ce téléphone du carnet y met fin.
 - Elle n'est jamais enregistrée. Si Android ferme l'app pendant le choix du fichier, l'export s'arrête : il n'écrit
   jamais en clair à la place.
 
@@ -116,7 +118,8 @@ Sans phrase, au choix de l'utilisateur, le zip est en clair (l'écran le dit) : 
 `=`, `+`, `-` ou `@` sont préfixées d'une apostrophe contre l'injection de formules dans un tableur.
 
 La restauration traite le fichier comme le dossier de synchro, c'est-à-dire comme non fiable :
-le manifeste doit venir en premier et désigner le carnet de ce téléphone (sinon rien n'est appliqué) ;
+le manifeste doit venir en premier et désigner le carnet de ce téléphone (sinon rien n'est appliqué ; un téléphone
+sans carnet prend celui de la sauvegarde) ; l'accès à Firebase n'est lu que d'une sauvegarde chiffrée ;
 chaque entrée du journal passe par le même applicateur que la synchro (forme, appartenance des notes,
 doublons) ; le journal est borné à 200 Mo et 128 Ko par ligne, l'archive à 100 000 entrées, chaque
 photo à 20 Mo et vérifiée par son empreinte ; les CSV et les noms inconnus sont ignorés.
@@ -176,7 +179,7 @@ sans le choix de l'utilisateur** dans les Réglages. Qui peut faire quoi, et la 
   et l'adresse IP de chaque téléphone. Les demandes ne disent rien du modèle du téléphone.
   La clé reste entre les membres. Elle protège le contenu envoyé, pas le téléphone : qui le déverrouille lit le carnet.
 - **Ce qui est gardé sur le téléphone** : de quoi se reconnecter au compte anonyme, et la clé du carnet, dans le
-  stockage privé de l'app et hors des sauvegardes. Qui le lit peut se faire passer pour
+  stockage privé de l'app. Ils n'en sortent que dans une sauvegarde chiffrée. Qui le lit peut se faire passer pour
   ce téléphone et lire le carnet, comme qui lit déjà sa base ; retirer le téléphone du carnet y met fin.
 - **Invitation** : le QR code et le lien contiennent la clé du carnet et un code valable une fois, un jour au plus. Qui
   intercepte le lien avant l'invité entre à sa place ; il apparaît dans la liste des téléphones et se retire. Le lien

@@ -21,6 +21,8 @@ import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.ui.AjimiAppRoot
 import app.ajimi.ui.RootState
 import app.ajimi.ui.RootViewModel
+import app.ajimi.ui.backup.BackupViewModel
+import app.ajimi.ui.backup.RestoreOutcome
 import app.ajimi.ui.notebook.JoinDialog
 import app.ajimi.ui.onboarding.OnboardingScreen
 import app.ajimi.ui.theme.AjimiTheme
@@ -31,6 +33,9 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     private val root: RootViewModel by viewModels()
+
+    /** Ici et pas dans l'accueil : celui-ci disparaît dès que la restauration a donné un carnet au téléphone. */
+    private val backup: BackupViewModel by viewModels()
 
     @Inject lateinit var shareInbox: ShareInbox
 
@@ -70,9 +75,10 @@ class MainActivity : ComponentActivity() {
                 val invitation by root.pendingInvitation.collectAsStateWithLifecycle()
                 when (state) {
                     RootState.LOADING -> Unit
-                    RootState.NEEDS_SETUP -> OnboardingScreen(invitation, root::consumeInvitation)
+                    RootState.NEEDS_SETUP -> OnboardingScreen(invitation, root::consumeInvitation, backup)
                     RootState.READY -> {
                         AjimiAppRoot()
+                        RestoreOutcome(backup)
                         invitation?.let { JoinDialog(it, onClose = root::consumeInvitation) }
                     }
                 }

@@ -111,6 +111,20 @@ internal class Firestore(
         read("$base/$parent:runQuery", query(collection, field, after = null, count, last = null))
             .mapNotNull { (it["document"] as? JsonObject)?.let(::document) }
 
+    /** Les [count] premiers documents de [parent]/[collection] par leur nom, avec seulement [fields] : sans index à entretenir. */
+    suspend fun some(parent: String, collection: String, fields: List<String>, count: Int): List<Document> {
+        val body = buildJsonObject {
+            putJsonObject("structuredQuery") {
+                putJsonObject("select") {
+                    putJsonArray("fields") { (fields + "__name__").forEach { addJsonObject { put("fieldPath", it) } } }
+                }
+                putJsonArray("from") { addJsonObject { put("collectionId", collection) } }
+                put("limit", count)
+            }
+        }
+        return read("$base/$parent:runQuery", body).mapNotNull { (it["document"] as? JsonObject)?.let(::document) }
+    }
+
     private fun query(collection: String, field: String, after: Instant?, limit: Int, last: Document?) = buildJsonObject {
         putJsonObject("structuredQuery") {
             putJsonArray("from") { addJsonObject { put("collectionId", collection) } }

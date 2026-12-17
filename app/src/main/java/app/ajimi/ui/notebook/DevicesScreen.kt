@@ -42,6 +42,7 @@ import java.time.format.FormatStyle
 fun DevicesScreen(viewModel: DevicesViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    var erasing by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -51,6 +52,7 @@ fun DevicesScreen(viewModel: DevicesViewModel = hiltViewModel()) {
                 OutlinedButton(onClick = viewModel::refresh) { Text(stringResource(R.string.devices_retry)) }
             }
         }
+        if (state.erased) Text(stringResource(R.string.devices_erased), Modifier.padding(16.dp))
         state.members.forEach { member ->
             MemberItem(member, enabled = !state.busy, onInvite = { viewModel.invite(member.memberId) }, onRemove = { removing = it })
             HorizontalDivider()
@@ -66,6 +68,30 @@ fun DevicesScreen(viewModel: DevicesViewModel = hiltViewModel()) {
                 }
             }
         }
+        if (state.closing || (state.owner && state.members.isNotEmpty())) {
+            HorizontalDivider()
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (state.closing) R.string.devices_closing else R.string.devices_erase_explain))
+                OutlinedButton(onClick = { if (state.closing) viewModel.erase() else erasing = true }, enabled = !state.busy) {
+                    Text(stringResource(if (state.closing) R.string.devices_erase_finish else R.string.devices_erase))
+                }
+            }
+        }
+    }
+
+    if (erasing) {
+        AlertDialog(
+            onDismissRequest = { erasing = false },
+            title = { Text(stringResource(R.string.devices_erase_title)) },
+            text = { Text(stringResource(R.string.devices_erase_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    erasing = false
+                    viewModel.erase()
+                }) { Text(stringResource(R.string.devices_erase_confirm), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { erasing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     state.invitation?.let { InviteDialog(it, stringResource(R.string.devices_invite_body), onDismiss = viewModel::closeInvitation) }

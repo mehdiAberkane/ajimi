@@ -1,13 +1,18 @@
 package app.ajimi.data.backup
 
 import android.net.Uri
+import app.ajimi.data.NoTransports
 import app.ajimi.data.TestNotebook
 import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.data.sync.OnlineRestore
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.backup.BackupManifest
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.meta.MetaKey
+import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.sync.Sha256
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -24,6 +29,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 
 /** De l'export à la restauration, avec de vraies bases et de vrais fichiers. */
 @RunWith(RobolectricTestRunner::class)
@@ -188,13 +194,60 @@ class BackupRestoreTest {
     }
 
     @Test
-    fun `a phone without a notebook neither exports nor restores`() = runTest {
+    fun `a phone without a notebook takes the one of the backup, as its member`() = runTest {
         assertFailsWith<IllegalStateException> { export() }
-        assertFailsWith<IllegalStateException> { a.restore() }
+        fill()
+        export()
+        TestNotebook("", "").use { empty ->
+            assertEquals(9, (empty.restore() as BackupRestore.Done).applied)
+            assertEquals(a.db.content(), empty.db.content())
+            assertEquals(notebook, empty.meta.observe(MetaKey.NOTEBOOK_ID).first())
+            assertEquals(memberA, empty.meta.observe(MetaKey.MEMBER_ID).first())
+            empty.put(EntityType.RESTAURANT, "r1", "name" to "Après")
+        }
+        TestNotebook("", "").use { empty ->
+            file.writeBytes(zip(manifest(notebook), Backup.JOURNAL to ""))
+            assertEquals(BackupRestore.UnknownMember, empty.restore())
+            file.writeBytes(zip(manifest(notebook, member = "moi"), Backup.JOURNAL to ""))
+            assertEquals(BackupRestore.NotABackup, empty.restore())
+            assertNull(empty.meta.observe(MetaKey.NOTEBOOK_ID).first())
+        }
     }
 
-    private fun manifest(notebookId: String) =
-        Backup.MANIFEST to Backup.encodeManifest(BackupManifest(notebookId = notebookId, createdAt = 0, entries = 0, photos = 0))
+    @Test
+    fun `the way back online is only in a sealed backup, and only read from one`() = runTest {
+        val online = object : NoTransports() {
+            val received = mutableListOf<String>()
+            override suspend fun firebaseAccess(notebookId: String) = "accès secret"
+            override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) {
+                received += access
+            }
+        }
+        fill()
+        a.syncRunner(online)
+        export()
+        val names = ZipInputStream(file.inputStream()).use { zip -> generateSequence { zip.nextEntry }.map { it.name }.toList() }
+        assertFalse(Backup.ONLINE in names)
+        assertFalse("accès secret" in file.readBytes().decodeToString())
+
+        export(phrase)
+        TestNotebook("", "").use { empty ->
+            empty.syncRunner(online)
+            assertEquals(OnlineRestore.Back, (empty.restore(phrase) as BackupRestore.Done).online)
+        }
+        assertEquals(listOf("accès secret"), online.received)
+
+        // Un zip en clair, que n'importe qui a pu écrire.
+        file.writeBytes(zip(manifest(notebook, memberA), Backup.ONLINE to "piège", Backup.JOURNAL to ""))
+        TestNotebook("", "").use { empty ->
+            empty.syncRunner(online)
+            assertNull((empty.restore() as BackupRestore.Done).online)
+        }
+        assertEquals(1, online.received.size)
+    }
+
+    private fun manifest(notebookId: String, member: String? = null) = Backup.MANIFEST to
+        Backup.encodeManifest(BackupManifest(notebookId = notebookId, createdAt = 0, entries = 0, photos = 0, memberId = member))
 
     private fun zip(vararg entries: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
         ZipOutputStream(out).use { zip ->

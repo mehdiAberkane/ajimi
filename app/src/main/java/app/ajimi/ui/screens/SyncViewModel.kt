@@ -8,6 +8,7 @@ import app.ajimi.data.sync.SyncRunner
 import app.ajimi.data.sync.SyncStatus
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.sync.firebase.FirebaseSyncBackend
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,7 +25,11 @@ data class SyncUiState(
     val notebookId: String? = null,
     val lastSuccessMillis: Long? = null,
     val status: SyncStatus = SyncStatus.Idle,
+    val onlineBytes: Long? = null,
 ) {
+    /** Le gratuit s'arrête à 1 Gio en tout : il faut garder de la place pour le reste, que Firebase ne dit pas. */
+    val almostFull: Boolean get() = (onlineBytes ?: 0) >= FirebaseSyncBackend.FREE_BYTES * 8 / 10
+
     val canUseFirebase: Boolean get() = !onFirebase && notebookId != null
     val configured: Boolean get() = onFirebase || folder != null
 }
@@ -54,7 +59,8 @@ class SyncViewModel @Inject constructor(private val runner: SyncRunner, observeS
             last?.toLongOrNull(),
             status,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
+    }.combine(runner.onlineBytes()) { state, bytes -> state.copy(onlineBytes = bytes) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
 
     private val mutableConnect = MutableStateFlow<ConnectState>(ConnectState.Closed)
     val connectState: StateFlow<ConnectState> = mutableConnect.asStateFlow()
