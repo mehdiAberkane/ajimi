@@ -1,11 +1,16 @@
 package app.ajimi.sync.firebase
 
+import app.ajimi.sync.SyncEnvelope
+import app.ajimi.sync.crypto.NotebookCipher
+import app.ajimi.sync.crypto.NotebookKey
 import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 /** Les règles de `firebase/firestore.rules`, jouées sur l'émulateur : chaque test a son propre carnet. */
 class FirestoreRulesTest {
@@ -413,6 +418,31 @@ class FirestoreRulesTest {
     }
 
     @Test
+    fun `an encrypted entry is stored unreadable and opens again, even the longest one`() {
+        val owner = owner()
+        val cipher = NotebookCipher(NotebookKey.generate(), notebook)
+        // Le plus long corps accepté par le téléphone, en caractères de 3 octets.
+        for (body in listOf("""{"name":"Chez Test"}""", "味".repeat(64 * 1024))) {
+            val envelope = SyncEnvelope(uuidV7(), notebook, owner.memberId, hlc(owner.memberId), 1, body)
+            val sealed = cipher.sealEntry(envelope)
+            assertEquals(OK, owner.write(envelope.id, mapOf("hlc" to envelope.hlc, "body" to sealed)))
+
+            val stored = owner.client.fields("$root/journal/${envelope.id}")
+            val bytes = Base64.getDecoder().decode(stored.value("body", "bytesValue"))
+            assertFalse(body.take(9) in bytes.decodeToString())
+            val header = SyncEnvelope(
+                id = envelope.id,
+                notebookId = notebook,
+                authorId = checkNotNull(stored.text("authorId")),
+                hlc = checkNotNull(stored.text("hlc")),
+                schemaVersion = checkNotNull(stored.value("schemaVersion", "integerValue")).toInt(),
+                body = "",
+            )
+            assertEquals(envelope, cipher.openEntry(header, bytes))
+        }
+    }
+
+    @Test
     fun `a batch of 500 entries passes, and one bad entry refuses it all`() {
         val owner = owner()
         val ids = List(500) { uuidV7() }
@@ -429,6 +459,6 @@ class FirestoreRulesTest {
         const val OK = 200
         const val DENIED = 403
         const val NOT_FOUND = 404
-        const val MAX_BODY = 65 * 1024
+        const val MAX_BODY = (64 * 3 + 1) * 1024
     }
 }

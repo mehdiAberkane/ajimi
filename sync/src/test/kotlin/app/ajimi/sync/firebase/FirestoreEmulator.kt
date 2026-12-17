@@ -120,4 +120,6 @@ class FirestoreEmulator {
     }
 }
 
-fun JsonObject.text(name: String): String? = this[name]?.jsonObject?.get("stringValue")?.jsonPrimitive?.content
+fun JsonObject.value(name: String, type: String): String? = this[name]?.jsonObject?.get(type)?.jsonPrimitive?.content
+
+fun JsonObject.text(name: String): String? = value(name, "stringValue")

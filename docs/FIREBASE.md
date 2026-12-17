@@ -8,8 +8,7 @@ s'y connecte pas encore** : ce dépôt ne contient pour l'instant que les règle
 - Un compte **anonyme** par téléphone : ni e-mail, ni mot de passe. Un membre peut avoir plusieurs téléphones.
 - Les règles de [`firebase/firestore.rules`](../firebase/firestore.rules) décident de tout. Ce qui n'y est pas
   permis est refusé.
-- Le contenu sera chiffré sur le téléphone avant l'envoi (AJI-53). Restent lisibles par Google : les identifiants
-  du carnet, des membres et des comptes, l'horloge, la taille et l'heure d'arrivée de chaque entrée.
+- Le contenu sera chiffré sur le téléphone avant l'envoi : voir « Chiffrement ».
 
 | Qui | Peut |
 |---|---|
@@ -20,8 +19,25 @@ s'y connecte pas encore** : ce dépôt ne contient pour l'instant que les règle
 
 - **Invitation** : un code tiré au hasard, valable une fois et 24 h au plus, fait pour un membre précis.
 - **Journal** : une entrée ne se modifie pas et ne s'efface pas. Elle est refusée si elle est datée de plus de 24 h
-  dans le futur, si son horloge n'est pas celle de son auteur, ou si elle dépasse 65 Kio.
+  dans le futur, si son horloge n'est pas celle de son auteur, ou si elle dépasse 193 Kio.
 - **Photos** et suppression du carnet : pas encore permises (AJI-71, AJI-72).
+
+## Chiffrement (AJI-53)
+
+`NotebookCipher` (module `sync`) chiffre chaque entrée du journal et chaque photo avec la clé du carnet, en
+AES-256-GCM. La clé fait 32 octets tirés au hasard ; une sous-clé par usage (journal, photos, noms des photos).
+
+- **Google ne pourra lire** ni restos, ni notes, ni commentaires, ni photos. Il verra : les identifiants du carnet,
+  des membres et des comptes, l'horloge, la taille et l'heure d'arrivée de chaque entrée, et le nombre de photos.
+- **Rien ne se falsifie ni ne se déplace** : un contenu modifié, ou présenté sous un autre auteur, une autre date ou
+  un autre carnet, est refusé. Un hébergeur peut encore cacher des entrées.
+- **Les règles et la clé se complètent** : un téléphone retiré garde la clé, mais n'a plus accès à la base.
+- **La clé perdue ne se retrouve pas** : si plus aucun téléphone du carnet ne l'a, le contenu de Firebase est
+  illisible. Elle devra aller dans la sauvegarde chiffrée (AJI-54).
+- **Pas encore fait** : créer la clé, la garder sur le téléphone et la donner dans l'invitation (AJI-72), et s'en
+  servir pour envoyer (AJI-71).
+
+Le format (version 1) est figé par un test, calculé par une autre implémentation. Le changer demande une nouvelle version.
 
 ## Tester les règles
 
