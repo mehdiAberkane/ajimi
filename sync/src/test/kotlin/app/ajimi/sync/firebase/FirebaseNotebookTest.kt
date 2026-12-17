@@ -2,6 +2,7 @@ package app.ajimi.sync.firebase
 
 import kotlinx.coroutines.test.runTest
 import java.io.IOException
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,6 +72,54 @@ class FirebaseNotebookTest {
         assertFalse(stranger.notebook.found(uuidV7()))
         assertFalse(stranger.notebook.found(owner))
         assertFailsWith<AccessRefusedException> { stranger.notebook.members() }
+    }
+
+    @Test
+    fun `an invitation lets one phone in, as that member only`() = runTest {
+        open()
+        val a = Phone()
+        assertTrue(a.notebook.found(owner))
+        val member = uuidV7()
+        val code = a.notebook.invite(member)
+        val b = Phone()
+        assertFalse(b.notebook.join(uuidV7(), code), "pour un autre membre")
+        b.loseReply = true
+        assertFailsWith<IOException> { b.notebook.join(member, code) }
+        b.loseReply = false
+        assertTrue(b.notebook.join(member, code), "reprise après une réponse perdue")
+        assertFalse(Phone().notebook.join(member, code), "déjà utilisée")
+
+        assertEquals(owner, b.notebook.ownerId())
+        assertEquals(listOf(a.uid to owner, b.uid to member), b.notebook.devices().map { it.uid to it.memberId })
+        assertFailsWith<AccessRefusedException> { b.notebook.invite(uuidV7()) }
+        assertTrue(Phone().notebook.join(member, b.notebook.invite(member)), "un deuxième téléphone à soi")
+    }
+
+    @Test
+    fun `a phone whose clock is ahead can still invite`() = runTest {
+        open()
+        val a = Phone()
+        assertTrue(a.notebook.found(owner))
+        val member = uuidV7()
+        val code = a.notebook.invite(member, now = Instant.now().plusSeconds(3 * 86_400))
+        assertTrue(Phone().notebook.join(member, code))
+    }
+
+    @Test
+    fun `a removed phone is out, and only those allowed remove it`() = runTest {
+        open()
+        val a = Phone()
+        assertTrue(a.notebook.found(owner))
+        val member = uuidV7()
+        val b = Phone()
+        assertTrue(b.notebook.join(member, a.notebook.invite(member)))
+
+        assertFailsWith<AccessRefusedException> { b.notebook.remove(a.uid) }
+        a.notebook.remove(b.uid)
+        a.notebook.remove(b.uid)
+        assertEquals(listOf(a.uid), a.notebook.devices().map { it.uid })
+        assertFailsWith<AccessRefusedException> { b.notebook.devices() }
+        assertFalse(b.notebook.join(member, a.notebook.invite(member)), "le même compte ne revient pas")
     }
 
     @Test

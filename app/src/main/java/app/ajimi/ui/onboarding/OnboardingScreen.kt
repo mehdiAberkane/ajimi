@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.ui.screens.message
 
 @Composable
 fun OnboardingScreen(pendingInvitation: String?, onInvitationConsumed: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
@@ -66,19 +68,23 @@ fun OnboardingScreen(pendingInvitation: String?, onInvitationConsumed: () -> Uni
                 ) { Text(stringResource(R.string.onboarding_join)) }
             }
 
-            OutlinedTextField(
-                value = state.name,
-                onValueChange = viewModel::onName,
-                label = { Text(stringResource(R.string.onboarding_name)) },
-                supportingText = { Text(stringResource(R.string.onboarding_name_help)) },
-                isError = state.nameError,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    imeAction = if (state.joining) ImeAction.Next else ImeAction.Done,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (state.nameKnown) {
+                Text(stringResource(R.string.onboarding_name_known))
+            } else {
+                OutlinedTextField(
+                    value = state.name,
+                    onValueChange = viewModel::onName,
+                    label = { Text(stringResource(R.string.onboarding_name)) },
+                    supportingText = { Text(stringResource(R.string.onboarding_name_help)) },
+                    isError = state.nameError,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = if (state.joining) ImeAction.Next else ImeAction.Done,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             if (state.joining) {
                 OutlinedTextField(
@@ -102,6 +108,8 @@ fun OnboardingScreen(pendingInvitation: String?, onInvitationConsumed: () -> Uni
                 )
             }
 
+            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.failure?.let { Text(stringResource(it.message()), color = MaterialTheme.colorScheme.error) }
             Button(onClick = viewModel::submit, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (state.joining) R.string.onboarding_join_action else R.string.onboarding_create_action))
             }

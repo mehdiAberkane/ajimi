@@ -40,9 +40,14 @@ class FirebaseAccount(
     private val mutex = Mutex()
     private var session: Session? = null
 
-    /** Crée le compte s'il n'existe pas encore. @return son identifiant. */
-    suspend fun create(): String = mutex.withLock {
-        saved()?.let { return it.uid }
+    suspend fun exists(): Boolean = mutex.withLock { saved() != null }
+
+    /**
+     * Crée le compte s'il n'existe pas encore. @return son identifiant.
+     * @param replace en crée un autre à sa place : l'ancien, retiré du carnet, ne peut pas y revenir.
+     */
+    suspend fun create(replace: Boolean = false): String = mutex.withLock {
+        if (!replace) saved()?.let { return it.uid }
         val start = nanos()
         val reply = http.post("$SIGN_UP?key=${config.apiKey}", JSON_TYPE, null, """{"returnSecureToken":true}""")
         if (reply.status != 200) throw failure(reply)

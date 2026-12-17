@@ -2,13 +2,16 @@ package app.ajimi.data.sync
 
 import android.content.ContextWrapper
 import android.net.Uri
+import app.ajimi.data.NotebookSetup
 import app.ajimi.data.TestNotebook
 import app.ajimi.di.EmulatorFirebaseHttp
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.meta.MetaKey
+import app.ajimi.domain.notebook.FirebaseInvitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.sync.Sha256
+import app.ajimi.sync.crypto.NotebookKey
 import app.ajimi.sync.folder.DirectoryFileStore
 import app.ajimi.sync.folder.FolderSyncBackend
 import kotlinx.coroutines.flow.first
@@ -45,8 +48,8 @@ class FirebaseSwitchTest {
     private val aki = Phone()
     private val basile = Phone()
 
-    private inner class Phone : AutoCloseable {
-        val data = TestNotebook(notebook, UuidV7.generate())
+    private inner class Phone(memberId: String = UuidV7.generate()) : AutoCloseable {
+        val data = TestNotebook(notebook, memberId)
         val status = NotebookStatus.Configured(notebook, data.memberId)
         private val private = Files.createTempDirectory("ajimi-prive").toFile()
         private val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
@@ -70,8 +73,15 @@ class FirebaseSwitchTest {
 
                 override suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) =
                     link().found(projectId, apiKey, notebook)
+
+                override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) = link().join(notebookId, invitation)
+                override suspend fun isLinkedToFirebase(notebookId: String) = link().isLinked(notebookId)
             },
         )
+
+        val setup = NotebookSetup(data.meta, data.session, runner)
+
+        suspend fun invites(phone: Phone) = link().invite(notebook, phone.data.memberId, newMember = false)
 
         suspend fun put(type: EntityType, id: String, vararg fields: Pair<String, String>) =
             data.session.patch(type, id, fields.associate { it.first to JsonPrimitive(it.second) })
@@ -129,10 +139,10 @@ class FirebaseSwitchTest {
         assertEquals(listOf("Basile"), done.absent)
         assertEquals(0, done.report.held)
 
-        // Relu en entier depuis Firebase : tout ce qu'Aki a écrit, et rien que cela.
+        // Relu en entier depuis Firebase : tout ce qu'Aki connaît, entrées de Basile comprises.
         val online = aki.firebase().backend
-        val mine = aki.data.db.backupDao().journalAfter("", "", 100).filter { it.authorId == aki.data.memberId }.map { it.id }.toSet()
-        assertEquals(mine, online.pull(null).envelopes.map { it.id }.toSet())
+        val known = aki.data.db.backupDao().journalAfter("", "", 100).map { it.id }.toSet()
+        assertEquals(known, online.pull(null).envelopes.map { it.id }.toSet())
         assertContentEquals(photo, online.getPhoto(sha))
 
         // Chacun continue de son côté, puis Aki revient.
@@ -149,27 +159,115 @@ class FirebaseSwitchTest {
         assertEquals(all, basile.restaurants())
 
         // Et repart : le carnet en ligne est déjà le sien.
-        assertNull(aki.useFirebase())
+        assertTrue(aki.runner.backToFirebase())
         aki.sync()
     }
 
     @Test
-    fun `after a restore, the other member's entries do not block the sync`() = runTest {
+    fun `after a restore, the other members' entries do not block the sync`() = runTest {
         fillOnFolder()
         val backup = File.createTempFile("sauvegarde", ".zip")
         aki.data.exporter.export(Uri.fromFile(backup), null)
         expectNotebook()
-        val fresh = Phone()
-        fresh.data.meta.set(MetaKey.NOTEBOOK_ID, notebook)
-        fresh.data.meta.set(MetaKey.MEMBER_ID, aki.data.memberId)
-        fresh.use {
-            it.data.importer.restore(Uri.fromFile(backup), null) {}
-            assertNull(it.useFirebase())
-            assertEquals(2, it.data.db.journalDao().pending(10).count { e -> e.authorId == basile.data.memberId })
-            val report = it.sync().report
-            assertEquals(2, report.pushed)
-            assertEquals(0, report.held)
-        }
+        assertNull(aki.useFirebase())
+        aki.sync()
+        // Basile entre après avoir restauré : les entrées d'Aki sont « à envoyer » chez lui, mais il n'en a pas le droit.
+        basile.data.importer.restore(Uri.fromFile(backup), null) {}
+        assertNull(basile.runner.join(aki.invites(basile)))
+        val report = basile.sync().report
+        assertEquals(0, report.held)
+        assertEquals(2, report.pushed)
         backup.delete()
+    }
+
+    @Test
+    fun `two members move from the folder to firebase, nothing is lost`() = runTest {
+        fillOnFolder()
+        basile.put(EntityType.RESTAURANT, "r5", "name" to "Pas encore synchronisé")
+        expectNotebook()
+        assertNull(aki.useFirebase())
+        // Aki envoie aussi ce qu'il connaît de Basile, au cas où celui-ci n'aurait plus de téléphone.
+        assertEquals(4, aki.sync().report.pushed)
+
+        assertNull(basile.runner.join(aki.invites(basile)))
+        assertEquals(emptyList(), basile.sync().absent)
+        basile.put(EntityType.RESTAURANT, "resto-Aki", "note" to "Très bon")
+        basile.sync()
+        assertEquals(emptyList(), aki.sync().absent)
+        val all = setOf("Chez Aki", "Chez Basile", "Pas encore synchronisé")
+        assertEquals(all, aki.restaurants())
+        assertEquals(all, basile.restaurants())
+        assertEquals("Très bon", aki.data.db.entityDao().restaurant("resto-Aki")?.note)
+    }
+
+    @Test
+    fun `a new person, then a member's new phone, get the whole notebook by scanning`() = runTest {
+        fillOnFolder()
+        expectNotebook()
+        aki.useFirebase()
+        aki.sync()
+
+        val chloeId = UuidV7.generate()
+        Phone(chloeId).use { chloe ->
+            assertNull(chloe.setup.join(aki.link().invite(notebook, chloeId, newMember = true), " Chloé "))
+            assertEquals(setOf("Chez Aki", "Chez Basile"), chloe.restaurants())
+        }
+        // Basile a réinstallé l'appli : même membre, et son nom n'est pas redemandé.
+        Phone(basile.data.memberId).use { again ->
+            assertNull(again.setup.join(aki.invites(basile), ""))
+            assertEquals(setOf("Chez Aki", "Chez Basile"), again.restaurants())
+            val names = again.data.db.memberDao().observeActive().first().associate { it.id to it.name }
+            assertEquals(mapOf(aki.data.memberId to "Aki", basile.data.memberId to "Basile", chloeId to "Chloé"), names)
+        }
+    }
+
+    @Test
+    fun `a removed phone is told so, and comes back with a new invitation`() = runTest {
+        fillOnFolder()
+        expectNotebook()
+        aki.useFirebase()
+        aki.sync()
+        assertNull(basile.runner.join(aki.invites(basile)))
+        basile.sync()
+        val devices = basile.link().devices(notebook)
+        assertEquals(false, devices.owner)
+        assertEquals(true, aki.link().devices(notebook).owner)
+
+        aki.link().remove(notebook, devices.me)
+        assertEquals(false, basile.runner.run())
+        assertEquals(SyncStatus.Failed(SyncFailure.REMOVED), basile.runner.status.value)
+        assertNull(basile.runner.join(aki.invites(basile)))
+        basile.sync()
+    }
+
+    @Test
+    fun `an invitation with another key changes nothing`() = runTest {
+        fillOnFolder()
+        expectNotebook()
+        aki.useFirebase()
+        aki.sync()
+        val good = aki.invites(basile)
+        val forged = good.copy(firebase = good.firebase!!.copy(key = NotebookKey.generate().encode()))
+        assertEquals(SyncFailure.WRONG_KEY, basile.runner.join(forged))
+        assertEquals(false, basile.runner.onFirebase().first())
+        assertEquals(false, basile.link().isLinked(notebook))
+
+        assertNull(basile.runner.join(good), "la bonne clé marche encore sur ce téléphone")
+        basile.sync()
+    }
+
+    @Test
+    fun `a trapped link cannot change the key of a linked phone`() = runTest {
+        fillOnFolder()
+        expectNotebook()
+        aki.useFirebase()
+        // Journal encore vide : comme un carnet piégé, il ne contredit aucune clé.
+        val good = aki.invites(basile)
+        assertNull(basile.runner.join(good))
+        val trapped = good.copy(firebase = good.firebase!!.copy(key = NotebookKey.generate().encode()))
+        assertEquals(SyncFailure.WRONG_KEY, basile.runner.join(trapped))
+        basile.sync()
+        aki.sync()
+        assertEquals(0, aki.sync().report.rejected)
     }
 }

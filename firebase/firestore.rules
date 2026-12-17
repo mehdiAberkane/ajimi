@@ -145,7 +145,10 @@ service cloud.firestore {
         allow create: if isMember()
           && isUuidV7(entryId)
           && hasExactly(request.resource.data, ['authorId', 'deviceId', 'hlc', 'schemaVersion', 'body', 'receivedAt'])
-          && request.resource.data.authorId == me().memberId
+          // Le propriétaire envoie aussi les entrées d'un membre qui n'a plus de téléphone (AJI-80). Il pouvait déjà en
+          // inscrire un à ce nom ; deviceId dit qui a vraiment envoyé.
+          && isUuidV7(request.resource.data.authorId)
+          && (request.resource.data.authorId == me().memberId || isOwner())
           && request.resource.data.deviceId == request.auth.uid
           && isClockOf(request.resource.data.hlc, request.resource.data.authorId)
           && request.resource.data.schemaVersion is int

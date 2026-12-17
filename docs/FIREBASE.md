@@ -1,8 +1,7 @@
-# Firebase (AJI-70, AJI-71, AJI-72)
+# Firebase (AJI-70 à AJI-72, AJI-80)
 
-Firebase remplacera le dossier partagé pour échanger le carnet entre les membres. **La version publiée ne le
-propose pas encore** : dans la version de test seulement, les Réglages ont un bouton « Passer à Firebase ». Il sera
-montré à tous quand un autre membre pourra rejoindre le carnet (AJI-80).
+Firebase remplacera le dossier partagé pour échanger le carnet entre les membres. Chaque
+téléphone choisit, dans les Réglages : « Passer à Firebase » pour le propriétaire, une invitation pour les autres.
 
 ## Principe
 
@@ -15,10 +14,12 @@ montré à tous quand un autre membre pourra rejoindre le carnet (AJI-80).
 |---|---|
 | Un inconnu | Rien lire, rien écrire, même avec la clé d'API et l'identifiant du carnet |
 | Un membre | Lire le carnet ; écrire sous son propre nom ; inviter ou retirer **ses** téléphones |
-| Le propriétaire (celui qui a créé le carnet) | En plus : inviter n'importe qui, retirer n'importe quel téléphone |
+| Le propriétaire (celui qui a créé le carnet) | En plus : inviter n'importe qui, retirer n'importe quel téléphone, envoyer les entrées d'un autre membre |
 | Un téléphone retiré | Plus rien, pour de bon ; ses invitations en attente ne valent plus rien |
 
 - **Invitation** : un code tiré au hasard, valable une fois et 24 h au plus, fait pour un membre précis.
+- **Entrées d'un autre membre** : seul le propriétaire peut les envoyer, pour qu'un membre sans téléphone ne disparaisse
+  pas du carnet. Il pouvait déjà inscrire un téléphone à ce nom ; `deviceId` garde la trace du vrai expéditeur.
 - **Journal** : une entrée ne se modifie pas et ne s'efface pas. Elle est refusée si elle est datée de plus de 24 h
   dans le futur, si son horloge n'est pas celle de son auteur, ou si elle dépasse 193 Kio.
 - **Photos** : posées d'un bloc, 5 Mo au plus, jamais remplacées. Tout membre peut en effacer une : les règles ne
@@ -38,7 +39,8 @@ AES-256-GCM. La clé fait 32 octets tirés au hasard ; une sous-clé par usage (
 - **La clé perdue ne se retrouve pas** : si plus aucun téléphone du carnet ne l'a, le contenu de Firebase est
   illisible. Elle devra aller dans la sauvegarde, seulement quand celle-ci est chiffrée (AJI-81).
 - **Où elle est** : créée par le téléphone du propriétaire, dans le stockage privé de l'app, comme le carnet.
-- **Pas encore fait** : la donner dans l'invitation (AJI-80).
+- **Comment elle arrive aux autres** : dans l'invitation. Un téléphone ne l'accepte qu'après avoir ouvert une entrée du
+  carnet avec, et n'en change plus ensuite.
 
 Le format (version 1) est figé par un test, calculé par une autre implémentation. Le changer demande une nouvelle version.
 
@@ -73,10 +75,22 @@ quota, et la création du compte anonyme.
 ## Passer du dossier à Firebase (AJI-72)
 
 - **Le choix est par téléphone**, et rien ne part avant. Si la connexion échoue, la synchro reste sur le dossier.
-- **Chacun envoie ses propres entrées** : les règles interdisent d'écrire au nom d'un autre. Celles d'un autre membre,
-  remises par une restauration, ne sont donc pas envoyées (AJI-42). Un membre pas encore relié est nommé à l'écran.
+- **Le propriétaire envoie tout ce qu'il connaît**, les autres leurs propres entrées : celles d'un autre membre, remises
+  par une restauration, ne partent pas de chez eux (AJI-42). Un membre sans téléphone relié est nommé à l'écran.
 - **Retour au dossier** : tout le journal y est renvoyé, avec ce qui est venu de Firebase entre-temps. Un lot déjà là
   n'est jamais remplacé par un autre. Le carnet en ligne, le compte et la clé restent en place.
+
+## Inviter (AJI-80)
+
+Réglages → « Téléphones du carnet » : qui a accès, inviter, retirer.
+
+- **Le QR code contient** le carnet, le membre, un code à usage unique, la clé du carnet et le projet. Il **donne accès à
+  tout le carnet** : ne le montrer qu'à la personne invitée.
+- **Membre déjà dans le carnet** : l'inviter depuis sa ligne, jamais comme « nouvelle personne », sinon ses notes seraient
+  coupées en deux. Sur un téléphone qui a déjà le carnet, l'appli refuse l'invitation d'un autre membre.
+- **Téléphone neuf ou appli réinstallée** : même invitation, depuis la ligne du membre. Tout le carnet revient.
+- **Téléphone retiré** : il l'est pour de bon, et garde ce qu'il a déjà. Pour revenir, il faut une nouvelle invitation.
+- **Coupure en rejoignant** : ouvrir à nouveau la même invitation sur le même téléphone.
 
 ## Tester
 
@@ -110,12 +124,12 @@ machine, sans compte ni projet. La CI lance les mêmes tests sur chaque PR.
    de carnet (les Réglages affichent cet identifiant) : un inconnu ne peut donc pas remplir la base ni épuiser le quota gratuit avec le sien.
 
 L'identifiant et la clé d'API du projet **ne sont pas dans le dépôt ni dans l'APK** : le propriétaire les
-saisit dans les Réglages, et l'invitation les transmettra aux autres (AJI-80). Ce ne sont pas des secrets, mais inutile de les
+saisit dans les Réglages, et l'invitation les transmet aux autres. Ce ne sont pas des secrets, mais inutile de les
 donner à tout le monde.
 
 ## Dépannage
 
-- **Téléphone perdu ou désinstallé** : le propriétaire retire l'ancien et invite le nouveau pour le même membre.
+- **Téléphone perdu ou désinstallé** : le propriétaire retire l'ancien et invite le nouveau depuis la ligne du même membre.
 - **Le propriétaire a perdu tous ses téléphones** : dans la console, créer `notebooks/<carnet>/invites/<code>` avec
   `memberId` (le sien, lisible dans `devices`), `createdBy` nul, `expiresAt` (dans l'heure) et `usedBy` nul. Le code fait 22 à 64
   caractères, lettres et chiffres, tirés au hasard.

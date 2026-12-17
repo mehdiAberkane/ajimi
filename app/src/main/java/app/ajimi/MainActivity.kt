@@ -3,7 +3,6 @@ package app.ajimi
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -22,6 +21,7 @@ import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.ui.AjimiAppRoot
 import app.ajimi.ui.RootState
 import app.ajimi.ui.RootViewModel
+import app.ajimi.ui.notebook.JoinDialog
 import app.ajimi.ui.onboarding.OnboardingScreen
 import app.ajimi.ui.theme.AjimiTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -71,7 +71,10 @@ class MainActivity : ComponentActivity() {
                 when (state) {
                     RootState.LOADING -> Unit
                     RootState.NEEDS_SETUP -> OnboardingScreen(invitation, root::consumeInvitation)
-                    RootState.READY -> AjimiAppRoot()
+                    RootState.READY -> {
+                        AjimiAppRoot()
+                        invitation?.let { JoinDialog(it, onClose = root::consumeInvitation) }
+                    }
                 }
             }
         }
@@ -115,10 +118,6 @@ class MainActivity : ComponentActivity() {
     /** Lien `ajimi://join?notebook=…` : ouvert depuis le QR code d'invitation. */
     private fun handleInvitation(intent: Intent?) {
         val link = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString ?: return
-        if (root.state.value == RootState.READY) {
-            Toast.makeText(this, R.string.onboarding_already_member, Toast.LENGTH_LONG).show()
-        } else {
-            root.onInvitationLink(link)
-        }
+        root.onInvitationLink(link)
     }
 }

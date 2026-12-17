@@ -18,6 +18,7 @@ import app.ajimi.data.photo.PhotoSync
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.meta.MetaKey
+import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.sync.SyncCursor
@@ -66,6 +67,28 @@ enum class SyncFailure {
     /** Firebase n'attend pas ce carnet, ou un autre téléphone l'a déjà créé. */
     NOT_ALLOWED,
     INVALID_CONFIG,
+
+    /** Invitation périmée, déjà utilisée, ou annulée. */
+    INVITATION,
+
+    /** La clé reçue n'ouvre pas le carnet. */
+    WRONG_KEY,
+
+    /** L'invitation est pour un autre carnet, ou pour un autre membre que celui de ce téléphone. */
+    OTHER_MEMBER,
+}
+
+/** @param other pour une panne sans cause connue. */
+internal fun IOException.toSyncFailure(other: SyncFailure): SyncFailure = when (this) {
+    is QuotaReachedException -> SyncFailure.QUOTA
+    is AccessRefusedException -> SyncFailure.REMOVED
+    is AccountLostException -> SyncFailure.ACCOUNT_LOST
+    is SetupRefusedException -> SyncFailure.SETUP
+    is NewerCipherFormatException -> SyncFailure.UPDATE_NEEDED
+    is NotebookNotAllowedException -> SyncFailure.NOT_ALLOWED
+    is InvitationRefusedException -> SyncFailure.INVITATION
+    is WrongKeyException -> SyncFailure.WRONG_KEY
+    else -> other
 }
 
 /** Lance une passe de synchro avec le transport configuré, et passe de l'un à l'autre. */
@@ -114,9 +137,43 @@ class SyncRunner @Inject constructor(
         } catch (_: IllegalArgumentException) {
             return SyncFailure.INVALID_CONFIG
         } catch (e: IOException) {
-            return failure(e, SyncFailure.NETWORK)
+            return e.toSyncFailure(SyncFailure.NETWORK)
         }
         switchTo(ConfiguredSyncTransports.FIREBASE)
+        null
+    }
+
+    /** Reprend Firebase après un retour au dossier. @return faux si ce téléphone n'est pas encore entré dans le carnet en ligne. */
+    suspend fun backToFirebase(): Boolean = mutex.withLock {
+        val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
+        if (!transports.isLinkedToFirebase(notebook.notebookId)) return false
+        switchTo(ConfiguredSyncTransports.FIREBASE)
+        true
+    }
+
+    /**
+     * Entre dans le carnet en ligne avec une [invitation], et s'en sert désormais. Sur un téléphone neuf, il devient le
+     * carnet du téléphone. Sinon, l'invitation doit être pour ce carnet et ce membre. Rien ne change si cela échoue.
+     * @return ce qui a empêché, ou `null`.
+     */
+    suspend fun join(invitation: Invitation): SyncFailure? = mutex.withLock {
+        val firebase = requireNotNull(invitation.firebase) { "Invitation par dossier" }
+        val notebook = observeStatus().first() as? NotebookStatus.Configured
+        if (notebook != null && notebook != NotebookStatus.Configured(invitation.notebookId, firebase.memberId)) {
+            return SyncFailure.OTHER_MEMBER
+        }
+        try {
+            transports.joinFirebase(invitation.notebookId, firebase)
+        } catch (_: IllegalArgumentException) {
+            return SyncFailure.INVALID_CONFIG
+        } catch (e: IOException) {
+            return e.toSyncFailure(SyncFailure.NETWORK)
+        }
+        db.withTransaction {
+            switchTo(ConfiguredSyncTransports.FIREBASE)
+            meta.set(MetaKey.NOTEBOOK_ID, invitation.notebookId)
+            meta.set(MetaKey.MEMBER_ID, firebase.memberId)
+        }
         null
     }
 
@@ -166,7 +223,7 @@ class SyncRunner @Inject constructor(
             runCatching { changeNotifier.notify(report, notebook.memberId) }
             true
         } catch (e: IOException) {
-            mutableStatus.value = SyncStatus.Failed(failure(e, if (onFirebase) SyncFailure.NETWORK else SyncFailure.FOLDER))
+            mutableStatus.value = SyncStatus.Failed(e.toSyncFailure(if (onFirebase) SyncFailure.NETWORK else SyncFailure.FOLDER))
             false
         } catch (_: SecurityException) {
             // L'accès au dossier a été retiré (dossier supprimé, permission révoquée).
@@ -179,16 +236,6 @@ class SyncRunner @Inject constructor(
     private suspend fun absent(transport: SyncTransport): List<String> {
         val present = transport.members?.invoke() ?: return emptyList()
         return db.memberDao().observeActive().first().filter { it.id !in present }.map { it.name }
-    }
-
-    private fun failure(error: IOException, other: SyncFailure): SyncFailure = when (error) {
-        is QuotaReachedException -> SyncFailure.QUOTA
-        is AccessRefusedException -> SyncFailure.REMOVED
-        is AccountLostException -> SyncFailure.ACCOUNT_LOST
-        is SetupRefusedException -> SyncFailure.SETUP
-        is NewerCipherFormatException -> SyncFailure.UPDATE_NEEDED
-        is NotebookNotAllowedException -> SyncFailure.NOT_ALLOWED
-        else -> other
     }
 
     /**

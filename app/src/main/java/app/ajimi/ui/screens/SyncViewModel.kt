@@ -3,7 +3,6 @@ package app.ajimi.ui.screens
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.ajimi.BuildConfig
 import app.ajimi.data.sync.SyncFailure
 import app.ajimi.data.sync.SyncRunner
 import app.ajimi.data.sync.SyncStatus
@@ -26,8 +25,7 @@ data class SyncUiState(
     val lastSuccessMillis: Long? = null,
     val status: SyncStatus = SyncStatus.Idle,
 ) {
-    /** Pas encore dans la version publiée : un autre membre ne pourrait pas rejoindre le carnet (AJI-80). */
-    val canUseFirebase: Boolean get() = BuildConfig.DEBUG && !onFirebase && notebookId != null
+    val canUseFirebase: Boolean get() = !onFirebase && notebookId != null
     val configured: Boolean get() = onFirebase || folder != null
 }
 
@@ -59,7 +57,7 @@ class SyncViewModel @Inject constructor(private val runner: SyncRunner, observeS
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
 
     private val mutableConnect = MutableStateFlow<ConnectState>(ConnectState.Closed)
-    val connect: StateFlow<ConnectState> = mutableConnect.asStateFlow()
+    val connectState: StateFlow<ConnectState> = mutableConnect.asStateFlow()
 
     fun onFolderChosen(uri: Uri) {
         viewModelScope.launch {
@@ -72,8 +70,11 @@ class SyncViewModel @Inject constructor(private val runner: SyncRunner, observeS
         viewModelScope.launch { runner.run() }
     }
 
-    fun openConnect() {
-        mutableConnect.value = ConnectState.Editing
+    /** Déjà entré dans le carnet en ligne : on y revient. Sinon, la fenêtre demande à quel projet se connecter. */
+    fun connect() {
+        viewModelScope.launch {
+            if (runner.backToFirebase()) runner.run() else mutableConnect.value = ConnectState.Editing
+        }
     }
 
     fun closeConnect() {

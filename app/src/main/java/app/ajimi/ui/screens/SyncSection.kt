@@ -26,16 +26,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.sync.SyncFailure
 import app.ajimi.data.sync.SyncStatus
 
 @Composable
-fun SyncSection(viewModel: SyncViewModel = hiltViewModel()) {
+fun SyncSection(viewModel: SyncViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val connect by viewModel.connect.collectAsStateWithLifecycle()
+    val connect by viewModel.connectState.collectAsStateWithLifecycle()
     var leaving by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -80,7 +79,7 @@ fun SyncSection(viewModel: SyncViewModel = hiltViewModel()) {
                 OutlinedButton(onClick = viewModel::syncNow, enabled = idle) { Text(stringResource(R.string.sync_now)) }
             }
             if (state.canUseFirebase) {
-                OutlinedButton(onClick = viewModel::openConnect, enabled = idle) { Text(stringResource(R.string.firebase_use)) }
+                OutlinedButton(onClick = viewModel::connect, enabled = idle) { Text(stringResource(R.string.firebase_use)) }
             }
             if (state.onFirebase) {
                 OutlinedButton(onClick = { leaving = true }, enabled = idle) { Text(stringResource(R.string.firebase_leave)) }
@@ -115,10 +114,7 @@ private fun SyncStatusMessages(status: SyncStatus) {
         is SyncStatus.Failed -> Text(stringResource(status.reason.message()), color = MaterialTheme.colorScheme.error)
         is SyncStatus.Done -> {
             if (status.absent.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.sync_absent, status.absent.joinToString()),
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Text(stringResource(R.string.sync_absent, status.absent.joinToString()))
             }
             CountMessage(R.plurals.sync_rejected, status.report.rejected)
             CountMessage(R.plurals.sync_held, status.report.held)
@@ -143,4 +139,7 @@ internal fun SyncFailure.message(): Int = when (this) {
     SyncFailure.UPDATE_NEEDED -> R.string.firebase_error_update
     SyncFailure.NOT_ALLOWED -> R.string.firebase_error_not_allowed
     SyncFailure.INVALID_CONFIG -> R.string.firebase_error_config
+    SyncFailure.INVITATION -> R.string.firebase_error_invitation
+    SyncFailure.WRONG_KEY -> R.string.firebase_error_key
+    SyncFailure.OTHER_MEMBER -> R.string.firebase_error_other_member
 }

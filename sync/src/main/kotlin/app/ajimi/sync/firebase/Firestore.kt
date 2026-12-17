@@ -5,10 +5,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -39,8 +39,11 @@ internal sealed interface DocumentWrite {
     val path: String
 }
 
-/** Remplace le document par [fields] (texte, entier, booléen, octets ou `null`), plus l'heure du serveur dans [serverTime]. */
+/** Remplace le document par [fields] (texte, entier, booléen, octets, heure ou `null`), plus l'heure du serveur dans [serverTime]. */
 internal class SetDocument(override val path: String, val fields: Map<String, Any?>, val serverTime: String? = null) : DocumentWrite
+
+/** Change seulement [fields] et [serverTime] d'un document qui existe ; le reste ne bouge pas. */
+internal class UpdateDocument(override val path: String, val fields: Map<String, Any?>, val serverTime: String? = null) : DocumentWrite
 
 internal class DeleteDocument(override val path: String) : DocumentWrite
 
@@ -102,6 +105,11 @@ internal class Firestore(
         } while (page.size == pageSize)
         return readAt ?: throw FirebaseUnavailableException("réponse incomplète")
     }
+
+    /** Les [count] plus anciens documents de [parent]/[collection], selon l'heure [field]. */
+    suspend fun first(parent: String, collection: String, field: String, count: Int): List<Document> =
+        read("$base/$parent:runQuery", query(collection, field, after = null, count, last = null))
+            .mapNotNull { (it["document"] as? JsonObject)?.let(::document) }
 
     private fun query(collection: String, field: String, after: Instant?, limit: Int, last: Document?) = buildJsonObject {
         putJsonObject("structuredQuery") {
@@ -171,22 +179,25 @@ internal class Firestore(
     private fun encode(write: DocumentWrite): JsonObject = buildJsonObject {
         when (write) {
             is DeleteDocument -> put("delete", "$root/${write.path}")
-            is SetDocument -> {
-                putJsonObject("update") {
-                    put("name", "$root/${write.path}")
-                    put("fields", JsonObject(write.fields.mapValues { encodeValue(it.value) }))
-                }
-                write.serverTime?.let { field ->
-                    put(
-                        "updateTransforms",
-                        buildJsonArray {
-                            addJsonObject {
-                                put("fieldPath", field)
-                                put("setToServerValue", "REQUEST_TIME")
-                            }
-                        },
-                    )
-                }
+            is SetDocument -> putFields(write.path, write.fields, write.serverTime)
+            is UpdateDocument -> {
+                putFields(write.path, write.fields, write.serverTime)
+                putJsonObject("updateMask") { putJsonArray("fieldPaths") { write.fields.keys.forEach { add(it) } } }
+                putJsonObject("currentDocument") { put("exists", true) }
+            }
+        }
+    }
+
+    private fun JsonObjectBuilder.putFields(path: String, fields: Map<String, Any?>, serverTime: String?) {
+        putJsonObject("update") {
+            put("name", "$root/$path")
+            put("fields", JsonObject(fields.mapValues { encodeValue(it.value) }))
+        }
+        if (serverTime == null) return
+        putJsonArray("updateTransforms") {
+            addJsonObject {
+                put("fieldPath", serverTime)
+                put("setToServerValue", "REQUEST_TIME")
             }
         }
     }
@@ -197,6 +208,7 @@ internal class Firestore(
             is String -> put("stringValue", value)
             is Int -> put("integerValue", value.toString())
             is Boolean -> put("booleanValue", value)
+            is Instant -> put("timestampValue", value.toString())
             is ByteArray -> put("bytesValue", Base64.getEncoder().encodeToString(value))
             else -> error("Type non prévu")
         }
