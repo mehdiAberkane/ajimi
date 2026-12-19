@@ -56,8 +56,10 @@ tools/firestore-emulator.sh ./gradlew :sync:firestoreTest :app:testDebugUnitTest
 ./gradlew coverage && python3 tools/coverage.py       # seuils de couverture par module
 ```
 
-La CI fait la même chose, et cherche en plus les secrets dans l'historique, les vulnérabilités connues des dépendances
-et les failles des workflows ; CodeQL analyse le code Kotlin.
+La CI fait la même chose, et cherche en plus les secrets dans l'historique, les vulnérabilités connues des dépendances,
+les défauts de sécurité propres à Android (`tools/mobsfscan.sh`) et les failles des workflows ; CodeQL analyse le code
+Kotlin. Lint bloque les défauts de sécurité Android (TLS, fichiers partagés, composants ouverts…), et l'APK de release ne
+peut être ni débogable ni autorisé au HTTP en clair.
 
 L'APK de debug est dans `app/build/outputs/apk/debug/`. Il s'installe à côté de la version publiée (identifiant
 `app.ajimi.debug`).
