@@ -55,6 +55,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: UpdateViewModel = hiltViewModel(),
     syncViewModel: SyncViewModel = hiltViewModel(),
+    placesViewModel: PlacesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val update by updateViewModel.state.collectAsStateWithLifecycle()
@@ -118,6 +119,7 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.backup_explain)) },
             modifier = Modifier.clickable(onClick = onBackup),
         ) { Text(stringResource(R.string.backup_title)) }
+        PlacesSection(placesViewModel)
         HorizontalDivider()
         SyncSection(syncViewModel)
         HorizontalDivider(Modifier.padding(top = 8.dp))

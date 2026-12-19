@@ -721,4 +721,20 @@
     <string name="restaurant_closed_now">Fermé maintenant</string>
     <string name="restaurant_closed_day">fermé</string>
     <string name="tonight_open_now">Ouvert maintenant</string>
+    <string name="places_title">Clé Google Places</string>
+    <string name="places_key_set">Réglée sur ce téléphone</string>
+    <string name="places_key_none">Pour retrouver les infos Google de tes restos. Aucune clé réglée.</string>
+    <string name="places_explain">La clé de ton projet Google Cloud. Elle reste sur ce téléphone, chiffrée : elle n\'est ni synchronisée, ni mise dans les sauvegardes. La marche à suivre est dans docs/GOOGLE_PLACES.md.</string>
+    <string name="places_app_identity">Pour restreindre la clé à cette appli, donne à Google ce nom de paquet et cette empreinte SHA-1 :</string>
+    <string name="places_key_field">Clé d\'API</string>
+    <string name="places_key_replace">Nouvelle clé d\'API</string>
+    <string name="places_key_check">Essayer et enregistrer</string>
+    <string name="places_key_clear">Effacer la clé de ce téléphone</string>
+    <string name="places_key_not_a_key">Ce n\'est pas une clé Google : elle commence par « AIza » et fait 39 caractères.</string>
+    <string name="places_key_invalid">Google ne connaît pas cette clé. Vérifie qu\'elle est copiée en entier.</string>
+    <string name="places_key_blocked">Google refuse cette clé pour Ajimi : vérifie ses restrictions (nom de paquet, empreinte SHA-1, API autorisées).</string>
+    <string name="places_key_maps_tools_disabled">Active « Maps Tools API » dans le projet Google Cloud, avec la facturation, puis réessaie.</string>
+    <string name="places_key_places_disabled">Active « Places API (New) » dans le projet Google Cloud, avec la facturation, puis réessaie.</string>
+    <string name="places_key_quota">Le plafond de la clé est atteint. Réessaie plus tard, ou relève-le dans la console.</string>
+    <string name="places_key_network">Google ne répond pas. Vérifie la connexion, puis réessaie.</string>
 </resources>

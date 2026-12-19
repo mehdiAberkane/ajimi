@@ -25,7 +25,8 @@ Règles :
 - **Aucune donnée personnelle ni secret dans le dépôt** : pas de vrai carnet, pas de keystore (`*.jks`, `*.keystore`, `keystore.properties` sont ignorés), pas de jeton.
 - **Permissions** : aucune par défaut. Chaque permission arrive avec le ticket qui en a besoin, demandée au moment de l'usage.
 - Le carnet est exclu de la sauvegarde Google et du transfert d'appareil (`data_extraction_rules.xml`).
-- Rien ne sort du téléphone en dehors du transport de synchro et de la recherche d'adresse (texte cherché uniquement).
+- Rien ne sort du téléphone en dehors du transport de synchro, de la recherche d'adresse (texte cherché uniquement) et de Google Places quand une clé est réglée (liens Maps et Place ID uniquement, voir `docs/GOOGLE_PLACES.md`).
+- Google Places : seul le Place ID est enregistré ; le reste n'est qu'affiché, jamais en base ni synchronisé, ni sur la carte. La clé reste chiffrée sur le téléphone, hors des sauvegardes, des journaux et des adresses.
 - Tout ce qui est lu depuis le dossier de synchro est une donnée externe : valider taille, schéma et version avant de l'appliquer.
 - Firebase : toute règle ajoutée ou assouplie dans `firebase/firestore.rules` a un test de refus. Ne jamais publier les règles ni toucher au projet en ligne sans l'accord de l'utilisateur. Pour essayer l'appli, l'émulateur local suffit (voir `docs/FIREBASE.md`).
 - GitHub Actions : épingler les actions par SHA de commit.
