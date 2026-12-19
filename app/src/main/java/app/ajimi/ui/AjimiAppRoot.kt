@@ -46,6 +46,7 @@ import app.ajimi.ui.navigation.CuisinesRoute
 import app.ajimi.ui.navigation.DevicesRoute
 import app.ajimi.ui.navigation.DishEditRoute
 import app.ajimi.ui.navigation.MapRoute
+import app.ajimi.ui.navigation.NearbyRoute
 import app.ajimi.ui.navigation.OutingEditRoute
 import app.ajimi.ui.navigation.PeopleRoute
 import app.ajimi.ui.navigation.PersonRoute
@@ -59,6 +60,7 @@ import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.VisitEditRoute
+import app.ajimi.ui.nearby.NearbyScreen
 import app.ajimi.ui.notebook.DevicesScreen
 import app.ajimi.ui.outing.CalendarScreen
 import app.ajimi.ui.outing.OutingEditScreen
@@ -106,6 +108,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(DevicesRoute::class) -> R.string.devices_title
         destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
         destination.has(StatsRoute::class) -> R.string.stats_title
+        destination.has(NearbyRoute::class) -> R.string.nearby_title
         destination.has(AchievementsRoute::class) -> R.string.achievements_title
         destination.has(BackupRoute::class) -> R.string.backup_title
         destination.has(AppearanceRoute::class) -> R.string.appearance_title
@@ -164,7 +167,10 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             val open = { id: String -> navController.navigate(RestaurantRoute(id)) }
-            composable<ToTryRoute> { RestaurantListScreen(tried = false, onOpen = open) }
+            composable<ToTryRoute> {
+                RestaurantListScreen(tried = false, onOpen = open, onNearby = { navController.navigate(NearbyRoute) })
+            }
+            composable<NearbyRoute> { NearbyScreen(onOpen = open) }
             composable<TriedRoute> { RestaurantListScreen(tried = true, onOpen = open) }
             composable<TonightRoute> { TonightScreen(onOpen = open) }
             composable<MapRoute> { MapScreen(onOpen = open) }
