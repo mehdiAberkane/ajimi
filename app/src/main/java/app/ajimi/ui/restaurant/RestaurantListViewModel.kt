@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.data.CuisineRepository
+import app.ajimi.data.ListSortStore
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
@@ -33,28 +34,35 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** Un onglet : ses restos triés et filtrés, et de quoi filtrer. */
+data class TabView(
+    val items: List<RestaurantSummary>,
+    /** Les restos de l'onglet avant les filtres (AJI-68), mais après le filtre « avec qui ». */
+    val total: Int,
+    /** Les valeurs présentes dans l'onglet, par champ : seules celles-là sont proposées. */
+    val options: Map<FilterField, List<FilterValue>>,
+    val sort: RestaurantSort,
+)
+
 data class RestaurantListState(
-    val lists: RestaurantLists,
+    val toTry: TabView,
+    val tried: TabView,
     /** Les personnes avec qui on a déjà fait au moins une visite : les choix du filtre. */
     val people: List<PersonSummary>,
     val withPerson: PersonSummary?,
     /** Au moins un resto dans le carnet, testé ou non : il y a de quoi chercher. */
     val hasRestaurants: Boolean,
-    /** Seulement les restos sans type de cuisine, pour les remplir petit à petit (AJI-69). */
-    val withoutCuisine: Boolean = false,
-)
-
-/** Garde seulement les restos sans type de cuisine. */
-internal fun filterWithoutCuisine(lists: RestaurantLists, on: Boolean): RestaurantLists = if (!on) {
-    lists
-} else {
-    RestaurantLists(
-        lists.toTry.filter {
-            it.restaurant.cuisine.isEmpty()
-        },
-        lists.tried.filter { it.restaurant.cuisine.isEmpty() },
-    )
+    val filter: RestaurantFilter = RestaurantFilter(),
+) {
+    fun tab(tried: Boolean): TabView = if (tried) this.tried else toTry
 }
+
+internal fun tabView(items: List<RestaurantSummary>, filter: RestaurantFilter, sort: RestaurantSort) = TabView(
+    items = sortRestaurants(items.filter { filter.matches(it.restaurant) }, sort),
+    total = items.size,
+    options = FilterField.entries.associateWith { RestaurantFilter.options(items, it) }.filterValues { it.isNotEmpty() },
+    sort = sort,
+)
 
 /** La sélection de plusieurs restos, pour leur donner un type de cuisine d'un coup (AJI-69). */
 data class Selection(val ids: Set<String> = emptySet(), val busy: Boolean = false) {
@@ -99,10 +107,11 @@ class RestaurantListViewModel @Inject constructor(
     repository: RestaurantRepository,
     persons: PersonRepository,
     private val cuisineRepository: CuisineRepository,
+    private val sortStore: ListSortStore,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val withPersonId = MutableStateFlow<String?>(null)
-    private val withoutCuisine = MutableStateFlow(false)
+    private val filter = MutableStateFlow(RestaurantFilter())
     private val mutableSelection = MutableStateFlow(Selection())
 
     val selection: StateFlow<Selection> = mutableSelection
@@ -129,21 +138,23 @@ class RestaurantListViewModel @Inject constructor(
 
     /** `null` tant que la base n'a pas répondu, pour ne pas afficher « vide » une fraction de seconde. */
     val state: StateFlow<RestaurantListState?> = combine(
-        repository.observeLists(),
+        combine(repository.observeLists(), filterIds, ::Pair),
         persons.observeAll(),
         withPersonId,
-        filterIds,
-        withoutCuisine,
-    ) { lists, people, personId, ids, noCuisine ->
+        filter,
+        sortStore.sorts,
+    ) { (lists, ids), people, personId, chosen, sorts ->
         val withPeople = people.filter { it.visitCount > 0 }
+        val shown = filterTried(lists, ids?.toSet())
         RestaurantListState(
-            lists = filterWithoutCuisine(filterTried(lists, ids?.toSet()), noCuisine),
+            toTry = tabView(shown.toTry, chosen, sorts.getValue(false)),
+            tried = tabView(shown.tried, chosen, sorts.getValue(true)),
             people = withPeople,
             withPerson = people.firstOrNull { it.id == personId },
             hasRestaurants = lists.toTry.isNotEmpty() || lists.tried.isNotEmpty(),
-            withoutCuisine = noCuisine,
+            filter = chosen,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val query: StateFlow<String> = saved.getStateFlow(QUERY, "")
 
@@ -158,8 +169,10 @@ class RestaurantListViewModel @Inject constructor(
             val summaries = lists.toTry + lists.tried
             summaries.associateBy { it.restaurant.id } to searchIndex(summaries.map { it.restaurant }, texts)
         }
-        combine(query, notebook) { text, (summaries, index) ->
-            SearchResults(text, index.find(text).mapNotNull { hit -> summaries[hit.restaurantId]?.let { SearchResult(it, hit.excerpt) } })
+        // Les filtres valent aussi pour la recherche, qui reste faite dans tout le carnet (AJI-68).
+        combine(query, notebook, filter) { text, (summaries, index), chosen ->
+            val found = index.find(text).mapNotNull { hit -> summaries[hit.restaurantId]?.let { SearchResult(it, hit.excerpt) } }
+            SearchResults(text, found.filter { chosen.matches(it.summary.restaurant) })
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -171,9 +184,15 @@ class RestaurantListViewModel @Inject constructor(
         withPersonId.value = personId
     }
 
-    fun filterWithoutCuisine(on: Boolean) {
-        withoutCuisine.value = on
+    fun toggleFilter(field: FilterField, key: String) = filter.update { it.toggle(field, key) }
+
+    fun clearFilter(field: FilterField) = filter.update { it.clear(field) }
+
+    fun clearFilters() {
+        filter.value = RestaurantFilter()
     }
+
+    fun sort(tried: Boolean, sort: RestaurantSort) = sortStore.set(tried, sort)
 
     /** Coche ou décoche un resto ; le premier lance la sélection. */
     fun toggle(id: String) = mutableSelection.update { if (it.busy) it else it.copy(ids = if (id in it.ids) it.ids - id else it.ids + id) }
