@@ -1,0 +1,112 @@
+package app.ajimi.ui.journey
+
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
+import app.ajimi.AjimiApplication
+import app.ajimi.MainActivity
+import org.junit.Rule
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.Test
+
+/**
+ * Les parcours clés, dans l'appli entière (AJI-77) : vraie activité, vraie injection, vraie base.
+ * Données inventées uniquement.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = AjimiApplication::class)
+class KeyJourneysTest {
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    /** Les tâches de fond (synchro, rappels) que l'activité planifie à son démarrage : en mémoire, sans attente. */
+    private val workManager = TestRule { base, _ ->
+        object : Statement() {
+            override fun evaluate() {
+                WorkManagerTestInitHelper.initializeTestWorkManager(
+                    ApplicationProvider.getApplicationContext(),
+                    Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
+                )
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(workManager).around(compose)
+
+    @Test
+    fun createNotebookAddRestaurantAndVisitThenFindItInTried() {
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+
+            waitUntilShown("À tester")
+            onNodeWithContentDescription("Ajouter un resto").performClick()
+            waitUntilShown("Nom")
+            onNodeWithText("Nom").performTextInput("Le Bistrot Inventé")
+            onNodeWithText("Enregistrer").performScrollTo().performClick()
+
+            waitUntilShown("Ajouter une visite")
+            onNodeWithText("Ajouter une visite").performScrollTo().performClick()
+            waitUntilShown("Ta note")
+            onAllNodesWithText("8").onFirst().performScrollTo().performClick()
+            onNodeWithText("Enregistrer").performScrollTo().performClick()
+
+            waitUntilShown("Le Bistrot Inventé")
+            activity.onBackPressedDispatcher.onBackPressed()
+            waitUntilShown("Testés")
+            // Avec une visite, le resto a quitté « À tester »…
+            waitUntilGone("Le Bistrot Inventé")
+            onNodeWithText("Testés").performClick()
+            // … pour « Testés ».
+            waitUntilShown("Le Bistrot Inventé")
+        }
+    }
+
+    @Test
+    fun aRestaurantNeedsAName() {
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+
+            waitUntilShown("À tester")
+            onNodeWithContentDescription("Ajouter un resto").performClick()
+            waitUntilShown("Nom")
+            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            waitUntilShown(NAME_REQUIRED)
+            // Toujours sur le formulaire : rien n'a été ajouté.
+            onNodeWithText("Nom").performTextInput("Chez Personne")
+            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            waitUntilShown("Ajouter une visite")
+        }
+    }
+
+    private fun waitUntilShown(text: String) {
+        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun waitUntilGone(text: String) {
+        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 10_000L
+        const val NAME_REQUIRED = "Le nom est obligatoire."
+    }
+}
