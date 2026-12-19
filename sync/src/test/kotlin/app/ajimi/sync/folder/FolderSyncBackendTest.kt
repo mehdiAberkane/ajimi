@@ -1,6 +1,7 @@
 package app.ajimi.sync.folder
 
 import app.ajimi.sync.Sha256
+import app.ajimi.sync.SyncCursor
 import app.ajimi.sync.SyncEnvelope
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -38,6 +39,24 @@ class FolderSyncBackendTest {
         assertEquals(1, authorDir("member-a").list()!!.size)
         assertEquals(1, authorDir("member-b").list()!!.size)
         assertEquals(listOf("a1", "a2", "b1"), phoneB.pull(null).envelopes.map { it.id })
+    }
+
+    @Test
+    fun `a pull cut into pages never splits a file and resumes with the next one`() = runTest {
+        repeat(5) { file -> phoneA.push(List(3) { envelope("a$file-$it", "member-a", file * 10L + it) }) }
+        phoneB.push(listOf(envelope("b1", "member-b", 100)))
+
+        val pages = mutableListOf<List<String>>()
+        var cursor: SyncCursor? = null
+        do {
+            val page = phoneB.pull(cursor, max = 4)
+            pages += page.envelopes.map { it.id }
+            cursor = page.cursor
+        } while (page.more)
+
+        assertEquals(listOf(6, 6, 4), pages.map { it.size })
+        assertEquals(16, pages.flatten().toSet().size, "rien de perdu ni de rendu deux fois")
+        assertEquals(emptyList(), phoneB.pull(cursor).envelopes)
     }
 
     @Test

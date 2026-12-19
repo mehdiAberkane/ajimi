@@ -36,7 +36,7 @@ class SyncEngineTest {
     private val notebook = "0190f1a2-0000-7000-8000-000000000001"
 
     /** Un téléphone simulé : son carnet, son horloge, son moteur de synchro. */
-    private class Phone(member: String, notebook: String, backend: SyncBackend, wall: () -> Long) {
+    private class Phone(member: String, notebook: String, backend: SyncBackend, pageSize: Int = SyncEngine.PAGE_SIZE, wall: () -> Long) {
         val store = InMemoryJournalPersistence()
         val clock = HlcClock(member, wall)
         private val applier = JournalApplier(store, notebook)
@@ -56,6 +56,7 @@ class SyncEngineTest {
                     this@Phone.cursor = cursor
                 }
             },
+            pageSize,
         )
 
         fun restaurant(id: String) = store.states[EntityType.RESTAURANT to id]
@@ -65,6 +66,38 @@ class SyncEngineTest {
         val memory = InMemorySyncBackend()
         val dir = Files.createTempDirectory("ajimi-engine").toFile()
         return listOf({ memory }, { FolderSyncBackend(DirectoryFileStore(dir), notebook) })
+    }
+
+    /** Laisse passer [pages] lectures, puis coupe le réseau. */
+    private class Flaky(private val inner: SyncBackend, var pages: Int) : SyncBackend by inner {
+        override suspend fun pull(since: SyncCursor?, max: Int): PullResult {
+            if (pages-- <= 0) throw java.io.IOException("coupure")
+            return inner.pull(since, max)
+        }
+    }
+
+    @Test
+    fun `an interrupted pull resumes where it stopped, without applying anything twice`() = runTest {
+        backends().forEach { backend ->
+            val a = Phone("member-a", notebook, backend()) { 1_000L }
+            // Cinq envois : le dossier range chaque envoi dans un seul fichier, qu'une page ne coupe pas.
+            repeat(5) { round ->
+                repeat(5) { a.writer.write(EntityType.RESTAURANT, "r$round-$it", buildJsonObject { put("name", "Resto $round-$it") }) }
+                a.engine.run()
+            }
+
+            val flaky = Flaky(backend(), pages = 1)
+            val b = Phone("member-b", notebook, flaky, pageSize = 10) { 1_000L }
+            assertTrue(runCatching { b.engine.run() }.exceptionOrNull() is java.io.IOException)
+            val kept = b.store.entries.size
+            assertTrue(kept in 10 until 25, "la première page est gardée : $kept")
+
+            flaky.pages = Int.MAX_VALUE
+            val report = b.engine.run()
+            assertEquals(25 - kept, report.applied, "seules les entrées pas encore reçues sont appliquées")
+            assertEquals(25, b.store.entries.size)
+            assertTrue(b.store.transactions < 25, "par lots, pas une transaction par entrée")
+        }
     }
 
     @Test
@@ -374,7 +407,7 @@ class SyncEngineTest {
     @Test
     fun `what the transport discarded counts as rejected`() = runTest {
         val damaged = object : SyncBackend by InMemorySyncBackend() {
-            override suspend fun pull(since: SyncCursor?) = PullResult(emptyList(), SyncCursor("1"), rejected = 2, newer = 3)
+            override suspend fun pull(since: SyncCursor?, max: Int) = PullResult(emptyList(), SyncCursor("1"), rejected = 2, newer = 3)
         }
         val report = Phone("member-a", notebook, damaged) { 1_000L }.engine.run()
         assertEquals(2 to 2, report.received to report.rejected)

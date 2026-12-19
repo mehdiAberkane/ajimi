@@ -60,20 +60,28 @@ class FolderSyncBackend(private val store: FileStore, private val notebookId: St
         if (!same) store.write(dir + "$firstHlc-${Sha256.of(bytes).take(16)}$EXTENSION", bytes)
     }
 
-    override suspend fun pull(since: SyncCursor?): PullResult {
+    override suspend fun pull(since: SyncCursor?): PullResult = pull(since, Int.MAX_VALUE)
+
+    override suspend fun pull(since: SyncCursor?, max: Int): PullResult {
         val seen = since?.value?.split('\n')?.filter(String::isNotEmpty)?.toMutableSet() ?: mutableSetOf()
         val received = mutableListOf<SyncEnvelope>()
-        for (author in store.list(journalDir).filter(FileStore::isSafe)) {
+        var more = false
+        authors@ for (author in store.list(journalDir).filter(FileStore::isSafe).sorted()) {
             val files = store.list(journalDir + author).filter { FileStore.isSafe(it) && it.endsWith(EXTENSION) }
             for (file in files.sorted()) {
                 val key = "$author/$file"
                 if (key in seen) continue
+                // Page pleine : ce lot sera lu au prochain appel, la position sauvée entre les deux (AJI-48).
+                if (received.size >= max) {
+                    more = true
+                    break@authors
+                }
                 val envelopes = readBatch(journalDir + author + file) ?: continue
                 received += envelopes.filter { it.notebookId == notebookId }
                 seen += key
             }
         }
-        return PullResult(received.sortedBy { it.hlc }, SyncCursor(seen.sorted().joinToString("\n")))
+        return PullResult(received.sortedBy { it.hlc }, SyncCursor(seen.sorted().joinToString("\n")), more = more)
     }
 
     /** Un lot illisible (en cours de copie, abîmé) n'est pas marqué comme lu : il sera relu plus tard. */

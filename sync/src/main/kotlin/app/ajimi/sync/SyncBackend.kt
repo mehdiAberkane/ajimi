@@ -30,8 +30,15 @@ value class SyncCursor(val value: String)
  * @param rejected combien d'entrées reçues étaient abîmées ou falsifiées, et ont été écartées par le transport.
  * @param newer combien d'entrées viennent d'une version plus récente d'Ajimi : mises de côté, elles seront relues
  *   après une mise à jour de l'app, sans retenir les autres (AJI-84).
+ * @param more vrai si d'autres entrées attendent après [cursor] : la page a été coupée (AJI-48).
  */
-data class PullResult(val envelopes: List<SyncEnvelope>, val cursor: SyncCursor, val rejected: Int = 0, val newer: Int = 0)
+data class PullResult(
+    val envelopes: List<SyncEnvelope>,
+    val cursor: SyncCursor,
+    val rejected: Int = 0,
+    val newer: Int = 0,
+    val more: Boolean = false,
+)
 
 /** Le transport ne prendra jamais cette photo (trop grosse) : inutile de réessayer, les autres peuvent partir. */
 class PhotoRefusedException : Exception("Photo refusée par le transport")
@@ -53,6 +60,13 @@ interface SyncBackend {
 
     /** Entrées arrivées depuis [since] ; `null` pour tout reprendre depuis le début. */
     suspend fun pull(since: SyncCursor?): PullResult
+
+    /**
+     * Comme [pull], mais s'arrête vers [max] entrées et dit s'il en reste ([PullResult.more]) : le journal reçu n'est
+     * pas tout gardé en mémoire, et la position est sauvée page par page (AJI-48). Une page peut dépasser un peu [max]
+     * (un lot du dossier ne se coupe pas). Par défaut, tout d'un coup.
+     */
+    suspend fun pull(since: SyncCursor?, max: Int): PullResult = pull(since)
 
     /**
      * @throws IllegalArgumentException si [sha256] ne correspond pas à [bytes].

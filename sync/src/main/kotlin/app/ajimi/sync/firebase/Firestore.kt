@@ -93,18 +93,43 @@ internal class Firestore(
         after: Instant?,
         pageSize: Int,
         onEach: (Document) -> Unit,
-    ): Instant {
+    ): Instant = changes(parent, collection, field, after, pageSize, max = Int.MAX_VALUE, resume = null, onEach).readAt
+
+    /**
+     * Comme l'autre [changes], mais s'arrête à la fin de la page où [max] documents ont été rendus (AJI-48), et peut
+     * reprendre juste après [resume] (le dernier document d'un appel précédent) au lieu de partir de [after].
+     */
+    suspend fun changes(
+        parent: String,
+        collection: String,
+        field: String,
+        after: Instant?,
+        pageSize: Int,
+        max: Int,
+        resume: Resume?,
+        onEach: (Document) -> Unit,
+    ): Changes {
         var readAt: Instant? = null
-        var last: Document? = null
+        var last = resume
+        var count = 0
+        var full: Boolean
         do {
             val rows = read("$base/$parent:runQuery", query(collection, field, after, pageSize, last))
             readAt = readAt ?: rows.firstNotNullOfOrNull { row -> (row["readTime"] as? JsonPrimitive)?.let { Instant.parse(it.content) } }
             val page = rows.mapNotNull { (it["document"] as? JsonObject)?.let(::document) }
             page.forEach(onEach)
-            last = page.lastOrNull()
-        } while (page.size == pageSize)
-        return readAt ?: throw FirebaseUnavailableException("réponse incomplète")
+            count += page.size
+            page.lastOrNull()?.let { document -> last = document.time(field)?.let { Resume(it, document.path) } ?: last }
+            full = page.size == pageSize
+        } while (full && count < max)
+        return Changes(readAt ?: throw FirebaseUnavailableException("réponse incomplète"), more = full, last = last)
     }
+
+    /** Un document dans l'ordre de [changes] : son heure, puis son chemin. */
+    data class Resume(val time: Instant, val path: String)
+
+    /** @param more vrai si la lecture a été coupée à [max] : la suite reprend après [last]. */
+    data class Changes(val readAt: Instant, val more: Boolean, val last: Resume?)
 
     /** Les [count] plus anciens documents de [parent]/[collection], selon l'heure [field]. */
     suspend fun first(parent: String, collection: String, field: String, count: Int): List<Document> =
@@ -125,7 +150,7 @@ internal class Firestore(
         return read("$base/$parent:runQuery", body).mapNotNull { (it["document"] as? JsonObject)?.let(::document) }
     }
 
-    private fun query(collection: String, field: String, after: Instant?, limit: Int, last: Document?) = buildJsonObject {
+    private fun query(collection: String, field: String, after: Instant?, limit: Int, last: Resume?) = buildJsonObject {
         putJsonObject("structuredQuery") {
             putJsonArray("from") { addJsonObject { put("collectionId", collection) } }
             if (after != null) {
@@ -148,7 +173,7 @@ internal class Firestore(
             if (last != null) {
                 putJsonObject("startAt") {
                     putJsonArray("values") {
-                        addJsonObject { put("timestampValue", last.time(field).toString()) }
+                        addJsonObject { put("timestampValue", last.time.toString()) }
                         addJsonObject { put("referenceValue", "$root/${last.path}") }
                     }
                     put("before", false)

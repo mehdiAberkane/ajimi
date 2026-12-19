@@ -123,8 +123,15 @@ class FirebaseSyncBackend internal constructor(
         return serverNow != null && wall > serverNow + MAX_AHEAD.toMillis()
     }
 
-    override suspend fun pull(since: SyncCursor?): PullResult {
+    override suspend fun pull(since: SyncCursor?): PullResult = pull(since, Int.MAX_VALUE)
+
+    /**
+     * Une lecture coupée à [max] garde, dans la position, l'heure de lecture du début de la série et le dernier
+     * document lu : la suite reprend juste après lui, sans relire ni recompter les lectures déjà faites (AJI-48).
+     */
+    override suspend fun pull(since: SyncCursor?, max: Int): PullResult {
         val previous = since?.let { Position.parse(it.value) }
+        val resume = previous?.resume
         val recent = mutableListOf<Pair<String, Instant>>()
         val received = mutableListOf<SyncEnvelope>()
         var rejected = 0
@@ -149,13 +156,24 @@ class FirebaseSyncBackend internal constructor(
                 newer += previous.later.size
             }
         }
-        val readAt = firestore.changes(root, "journal", "receivedAt", previous?.let { it.readAt - OVERLAP }, PAGE) { document ->
+        val after = if (resume == null) previous?.let { it.readAt - OVERLAP } else null
+        val read = firestore.changes(root, "journal", "receivedAt", after, PAGE, max, resume) { document ->
             document.time("receivedAt")?.let { recent += document.id to it }
             if ((previous == null || document.id !in previous.seen) && document.id !in later) take(document)
         }
-        val seen = recent.filter { (_, at) -> at > readAt - OVERLAP }.map { it.first }.toSet()
-        val position = Position(readAt, seen, later, NotebookCipher.FORMAT_VERSION)
-        return PullResult(received.distinctBy { it.id }.sortedBy { it.hlc }, SyncCursor(position.encode()), rejected, newer)
+        // En cours de série, tout ce qui était écrit à son début sera rendu : c'est cette heure qui compte.
+        val series = previous?.takeIf { resume != null }
+        val readAt = series?.readAt ?: read.readAt
+        val carried = series?.seen.orEmpty()
+        val seen = carried + recent.filter { (_, at) -> at > readAt - OVERLAP }.map { it.first }
+        val position = Position(readAt, seen, later, NotebookCipher.FORMAT_VERSION, read.last.takeIf { read.more })
+        return PullResult(
+            received.distinctBy { it.id }.sortedBy { it.hlc },
+            SyncCursor(position.encode()),
+            rejected,
+            newer,
+            more = read.more,
+        )
     }
 
     /**
@@ -189,22 +207,39 @@ class FirebaseSyncBackend internal constructor(
      * Jusqu'où le journal a été lu, et les entrées rendues dans l'intervalle qui sera relu. [later] : les entrées
      * d'une version plus récente, mises de côté par une app qui lisait jusqu'à la version [laterFormat].
      */
-    internal class Position(val readAt: Instant, val seen: Set<String>, val later: Set<String> = emptySet(), val laterFormat: Int = 0) {
-        fun encode(): String = (listOf(readAt.toString()) + seen + later.map { "$LATER$laterFormat $it" }).joinToString("\n")
+    internal class Position(
+        val readAt: Instant,
+        val seen: Set<String>,
+        val later: Set<String> = emptySet(),
+        val laterFormat: Int = 0,
+        /** Le dernier document d'une lecture coupée : la suite reprend après lui. */
+        val resume: Firestore.Resume? = null,
+    ) {
+        fun encode(): String = (
+            listOf(readAt.toString()) + seen + later.map { "$LATER$laterFormat $it" } +
+                listOfNotNull(resume?.let { "$RESUME${it.time} ${it.path}" })
+            ).joinToString("\n")
 
         companion object {
             private const val LATER = "!"
+            private const val RESUME = ">"
 
             /** `null` pour le curseur d'un autre transport : on relit tout, les doublons sont ignorés plus loin. */
             fun parse(text: String): Position? {
                 val lines = text.split('\n')
                 val readAt = runCatching { Instant.parse(lines.first()) }.getOrNull() ?: return null
-                val (marked, seen) = lines.drop(1).partition { it.startsWith(LATER) }
+                val (resumes, rest) = lines.drop(1).partition { it.startsWith(RESUME) }
+                val (marked, seen) = rest.partition { it.startsWith(LATER) }
                 val later = marked.mapNotNull { line ->
                     val (format, id) = line.removePrefix(LATER).split(' ', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
                     format.toIntOrNull()?.let { it to id }
                 }
-                return Position(readAt, seen.toSet(), later.map { it.second }.toSet(), later.minOfOrNull { it.first } ?: 0)
+                val resume = resumes.firstOrNull()?.removePrefix(RESUME)?.split(' ', limit = 2)?.takeIf {
+                    it.size == 2
+                }?.let { (time, path) ->
+                    runCatching { Firestore.Resume(Instant.parse(time), path) }.getOrNull()
+                }
+                return Position(readAt, seen.toSet(), later.map { it.second }.toSet(), later.minOfOrNull { it.first } ?: 0, resume)
             }
         }
     }

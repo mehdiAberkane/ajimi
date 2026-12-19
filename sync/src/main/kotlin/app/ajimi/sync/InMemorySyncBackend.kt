@@ -18,9 +18,12 @@ class InMemorySyncBackend : SyncBackend {
         emptySet()
     }
 
-    override suspend fun pull(since: SyncCursor?): PullResult = mutex.withLock {
+    override suspend fun pull(since: SyncCursor?): PullResult = pull(since, Int.MAX_VALUE)
+
+    override suspend fun pull(since: SyncCursor?, max: Int): PullResult = mutex.withLock {
         val from = since?.value?.toIntOrNull()?.coerceIn(0, log.size) ?: 0
-        PullResult(envelopes = log.subList(from, log.size).toList(), cursor = SyncCursor(log.size.toString()))
+        val to = (from.toLong() + max.coerceAtLeast(1)).coerceAtMost(log.size.toLong()).toInt()
+        PullResult(envelopes = log.subList(from, to).toList(), cursor = SyncCursor(to.toString()), more = to < log.size)
     }
 
     override suspend fun putPhoto(sha256: String, bytes: ByteArray) {

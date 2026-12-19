@@ -70,6 +70,10 @@ Quota gratuit par jour : 20 000 écritures et 50 000 lectures ; 1 Gio en tout.
 En fond, la synchro passe toutes les deux heures, avec du réseau et une batterie qui n'est pas faible (AJI-49) ; elle part
 aussi à l'ouverture et après chaque modification. Une coupure de réseau donne jusqu'à cinq nouveaux essais espacés.
 
+Le journal reçu est lu par pages de 2 000 entrées, appliqué par lots de 500 dans une transaction, et la position est
+sauvée après chaque page (AJI-48). Une première synchro coupée reprend après le dernier document lu, sans relire ni
+recompter les lectures déjà faites.
+
 Les règles ajoutent quelques lectures par demande. `firestore.indexes.json` retire les index inutiles, qui prendraient
 de la place.
 

@@ -1,6 +1,7 @@
 package app.ajimi.sync.firebase
 
 import app.ajimi.sync.PhotoRefusedException
+import app.ajimi.sync.PullResult
 import app.ajimi.sync.Sha256
 import app.ajimi.sync.SyncCursor
 import app.ajimi.sync.SyncEnvelope
@@ -125,6 +126,31 @@ class FirebaseSyncBackendTest {
         assertEquals(emptyList(), a.backend.pull(next.cursor).envelopes)
         assertEquals(3, a.backend.pull(null).envelopes.size)
         assertEquals(3, a.backend.pull(SyncCursor("member-a/000.json")).envelopes.size, "curseur d'un autre transport")
+    }
+
+    @Test
+    fun `a pull cut into pages resumes after the last document, reading each one once`() = runTest {
+        val sent = List(250) { a.entry("Resto $it") }
+        assertEquals(emptySet(), a.backend.push(sent))
+        b.requests.clear()
+
+        val pages = mutableListOf<PullResult>()
+        var cursor: SyncCursor? = null
+        do {
+            // Un nouveau transport à chaque page : comme une synchro coupée puis reprise avec la position sauvée.
+            val page = b.backend(key).pull(cursor, max = 100)
+            pages += page
+            cursor = page.cursor
+        } while (page.more)
+
+        assertEquals(listOf(100, 100, 50), pages.map { it.envelopes.size })
+        assertEquals(sent.toSet(), pages.flatMap { it.envelopes }.toSet())
+        assertEquals(3, b.requests.count { it == "runQuery" }, "chaque document lu une seule fois")
+        assertEquals(emptyList(), b.backend.pull(cursor).envelopes, "rien de rendu deux fois après la série")
+
+        val next = a.entry("Après")
+        a.backend.push(listOf(next))
+        assertEquals(listOf(next), b.backend.pull(cursor).envelopes)
     }
 
     @Test

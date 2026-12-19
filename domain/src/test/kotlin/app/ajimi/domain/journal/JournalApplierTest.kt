@@ -51,6 +51,47 @@ class JournalApplierTest {
         assertEquals(JsonPrimitive("Laotien"), r1["cuisine"])
     }
 
+    private suspend fun restaurants(vararg names: String): List<JournalEntry> {
+        val writer = phone("member-a", InMemoryJournalPersistence()) { 1_000L }
+        return names.map { writer.write(EntityType.RESTAURANT, "r-$it", buildJsonObject { put("name", it) }) }
+    }
+
+    @Test
+    fun `a batch is applied in a single transaction`() = runTest {
+        val entries = restaurants(*Array(10) { "Resto $it" })
+        val store = InMemoryJournalPersistence()
+
+        val outcomes = JournalApplier(store, "nb").applyAll(entries, fromRemote = true)
+
+        assertEquals(List(10) { ApplyOutcome.APPLIED }, outcomes)
+        assertEquals(1, store.transactions)
+        assertEquals(ApplyOutcome.DUPLICATE, JournalApplier(store, "nb").applyAll(entries.take(1), fromRemote = true).single())
+    }
+
+    @Test
+    fun `an entry that makes the code throw is rejected alone, and the rest of its batch is kept`() = runTest {
+        val entries = restaurants("Avant", "Boum", "Après")
+        val store = InMemoryJournalPersistence()
+        store.rejectState = { state -> require(state["name"] != JsonPrimitive("Boum")) { "valeur imprévue" }.let { false } }
+
+        val outcomes = JournalApplier(store, "nb").applyAll(entries, fromRemote = true)
+
+        assertEquals(listOf(ApplyOutcome.APPLIED, ApplyOutcome.REJECTED, ApplyOutcome.APPLIED), outcomes)
+        assertEquals(setOf("r-Avant", "r-Après"), store.states.keys.map { it.second }.toSet())
+        assertEquals(setOf(entries[0].id, entries[2].id), store.entries.keys)
+    }
+
+    @Test
+    fun `a database error stops the batch and keeps none of it`() = runTest {
+        val entries = restaurants("Avant", "Disque plein")
+        val store = InMemoryJournalPersistence()
+        store.rejectState =
+            { state -> if (state["name"] == JsonPrimitive("Disque plein")) throw UnsupportedOperationException("disque") else false }
+
+        assertFailsWith<UnsupportedOperationException> { JournalApplier(store, "nb").applyAll(entries, fromRemote = true) }
+        assertTrue(store.states.isEmpty() && store.entries.isEmpty())
+    }
+
     @Test
     fun `local entries wait to be pushed, remote ones do not`() = runTest {
         val store = InMemoryJournalPersistence()
