@@ -73,6 +73,9 @@ class NotebookSession @Inject constructor(
     private suspend fun write(type: EntityType, id: String, fields: Map<String, JsonElement>): JournalEntry =
         parts().writer.write(type, id, JsonObject(fields)).also { if (quiet.get() == 0) syncTrigger.requestSoon() }
 
+    /** Beaucoup d'écritures qui vont ensemble : toutes ou aucune, en une transaction, et une seule demande de synchro. */
+    suspend fun <R> together(block: suspend () -> R): R = quietly { persistence.transaction { block() } }
+
     /** Beaucoup d'écritures d'affilée (un import) : une seule demande de synchro, à la fin. */
     suspend fun <R> quietly(block: suspend () -> R): R {
         quiet.incrementAndGet()

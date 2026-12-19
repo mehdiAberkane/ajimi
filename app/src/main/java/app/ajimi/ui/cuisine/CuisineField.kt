@@ -76,9 +76,9 @@ fun CuisineField(value: String, cuisines: List<Cuisine>, onChange: (String) -> U
     }
 }
 
-/** La liste, avec recherche, et « Ajouter X » quand le nom cherché n'y est pas. */
+/** La liste, avec recherche, et « Ajouter X » quand le nom cherché n'y est pas. Rien n'est coché si [selected] est nul. */
 @Composable
-private fun CuisineDialog(selected: String, cuisines: List<Cuisine>, onChoose: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun CuisineDialog(selected: String?, cuisines: List<Cuisine>, onChoose: (String) -> Unit, onDismiss: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val found = Cuisines.search(cuisines, query)
     val new = Cuisines.clean(query)?.takeIf { name -> cuisines.none { Cuisines.key(it.name) == Cuisines.key(name) } }
@@ -119,16 +119,16 @@ private fun CuisineDialog(selected: String, cuisines: List<Cuisine>, onChoose: (
     )
 }
 
-/** Les types à choisir, celui de [selected] coché, et « Aucun type » en tête si [withNone]. */
+/** Les types à choisir, celui de [selected] coché (aucun s'il est nul), et « Aucun type » en tête si [withNone]. */
 internal fun androidx.compose.foundation.lazy.LazyListScope.cuisineChoices(
     cuisines: List<Cuisine>,
-    selected: String,
+    selected: String?,
     withNone: Boolean,
     onChoose: (String) -> Unit,
 ) {
-    if (withNone) item(key = "none") { Choice(stringResource(R.string.cuisine_none), selected.isEmpty()) { onChoose("") } }
+    if (withNone) item(key = "none") { Choice(stringResource(R.string.cuisine_none), selected?.isEmpty() == true) { onChoose("") } }
     items(cuisines, key = { "c:" + Cuisines.key(it.name) }) { cuisine ->
-        Choice(cuisine.name, Cuisines.key(cuisine.name) == Cuisines.key(selected)) { onChoose(cuisine.name) }
+        Choice(cuisine.name, selected != null && Cuisines.key(cuisine.name) == Cuisines.key(selected)) { onChoose(cuisine.name) }
     }
 }
 

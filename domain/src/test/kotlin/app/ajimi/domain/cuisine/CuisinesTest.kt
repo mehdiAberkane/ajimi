@@ -128,6 +128,36 @@ class CuisinesTest {
     }
 
     @Test
+    fun `several restaurants take a type at once, in the spelling of the list`() {
+        val current = mapOf("r1" to "", "r2" to "japonais", "r3" to "Japonais", "r4" to "Thaï")
+        val change = Cuisines.assign(emptyList(), current, " JAPONAIS ", keepExisting = false)!!
+        assertEquals(mapOf("r1" to "Japonais", "r2" to "Japonais", "r4" to "Japonais"), change.restaurants)
+        assertTrue(change.added.isEmpty())
+        assertTrue(change.removed.isEmpty())
+        assertEquals(1, Cuisines.replaced(current, "japonais"))
+        assertEquals(0, Cuisines.replaced(mapOf("r1" to "", "r2" to "JAPONAIS"), "Japonais"))
+    }
+
+    @Test
+    fun `a type already filled is kept when asked, never replaced silently`() {
+        val current = mapOf("r1" to "", "r2" to "Thaï", "r3" to "")
+        val change = Cuisines.assign(emptyList(), current, "Japonais", keepExisting = true)!!
+        assertEquals(mapOf("r1" to "Japonais", "r3" to "Japonais"), change.restaurants)
+        assertTrue(Cuisines.assign(emptyList(), mapOf("r2" to "Thaï"), "Japonais", keepExisting = true)!!.isEmpty)
+    }
+
+    @Test
+    fun `a new type is added to the list once, and an empty name clears the type`() {
+        val change = Cuisines.assign(emptyList(), mapOf("r1" to "", "r2" to ""), "Péruvien", keepExisting = false)!!
+        assertEquals(listOf(CuisineRow(Cuisines.idFor("Péruvien"), "Péruvien", deleted = false)), change.added)
+        assertEquals(2, change.restaurants.size)
+        val cleared = Cuisines.assign(emptyList(), mapOf("r1" to "Thaï", "r2" to ""), "  ", keepExisting = false)!!
+        assertEquals(mapOf("r1" to ""), cleared.restaurants)
+        assertTrue(cleared.added.isEmpty())
+        assertNull(Cuisines.assign(emptyList(), mapOf("r1" to ""), "x".repeat(Cuisines.MAX_LENGTH + 1), keepExisting = false))
+    }
+
+    @Test
     fun `searching ignores accents and case`() {
         val list = Notebook().list
         assertEquals(listOf("Coréen"), Cuisines.search(list, "COREE").map { it.name })
