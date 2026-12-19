@@ -27,7 +27,8 @@ interface SyncCursorStore {
 /**
  * [changes] : les entrées reçues et appliquées à cette passe ; [firstPull] : première lecture du dossier
  * (arrivée dans un carnet, nouveau dossier), où tout le carnet arrive d'un coup ;
- * [held] : les entrées d'ici que le transport refuse pour l'instant, gardées pour la prochaine fois.
+ * [held] : les entrées d'ici que le transport refuse pour l'instant, gardées pour la prochaine fois ;
+ * [newer] : les entrées d'une version plus récente d'Ajimi, mises de côté jusqu'à une mise à jour (AJI-84).
  */
 data class SyncReport(
     val pushed: Int,
@@ -37,6 +38,7 @@ data class SyncReport(
     val changes: List<JournalEntry> = emptyList(),
     val firstPull: Boolean = false,
     val held: Int = 0,
+    val newer: Int = 0,
 )
 
 /**
@@ -100,6 +102,7 @@ class SyncEngine(
             changes = changes,
             firstPull = cursor == null,
             held = held.size,
+            newer = result.newer,
         )
     }
 

@@ -131,6 +131,7 @@ private fun SyncStatusMessages(status: SyncStatus) {
             CountMessage(R.plurals.sync_rejected, status.report.rejected)
             CountMessage(R.plurals.sync_held, status.report.held)
             CountMessage(R.plurals.sync_photos_refused, status.photosRefused)
+            CountMessage(R.plurals.sync_newer, status.newer)
         }
         SyncStatus.Idle, SyncStatus.NoTransport -> Unit
     }

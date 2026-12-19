@@ -4,6 +4,7 @@ import app.ajimi.sync.InMemorySyncBackend
 import app.ajimi.sync.PhotoRefusedException
 import app.ajimi.sync.Sha256
 import app.ajimi.sync.SyncBackend
+import app.ajimi.sync.crypto.NewerCipherFormatException
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import kotlin.test.Test
@@ -70,5 +71,19 @@ class PhotoSyncTest {
         val shas = listOf(big, small).map { bytes -> Sha256.of(bytes).also { files.write(it, bytes) } }
         assertEquals(PhotoSyncReport(1, 0, 0, refused = 1), sync(picky, files, Index(shas)).run(0))
         assertEquals(setOf(shas[1]), shared.photos())
+    }
+
+    @Test
+    fun `a photo from a newer version does not stop the others`() = runTest {
+        val (newer, fine) = listOf("plus récente", "lisible").map { it.toByteArray() }
+        val shared = InMemorySyncBackend()
+        val shas = listOf(newer, fine).map { bytes -> Sha256.of(bytes).also { shared.putPhoto(it, bytes) } }
+        val mixed = object : SyncBackend by shared {
+            override suspend fun getPhoto(sha256: String) =
+                if (sha256 == shas[0]) throw NewerCipherFormatException() else shared.getPhoto(sha256)
+        }
+        val files = files()
+        assertEquals(PhotoSyncReport(0, 1, 1, newer = 1), sync(mixed, files, Index(shas)).run(0))
+        assertContentEquals(fine, files.read(shas[1]))
     }
 }

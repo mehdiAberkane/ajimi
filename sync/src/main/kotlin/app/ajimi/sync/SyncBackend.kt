@@ -26,8 +26,12 @@ data class SyncEnvelope(
 @JvmInline
 value class SyncCursor(val value: String)
 
-/** @param rejected combien d'entrées reçues étaient abîmées ou falsifiées, et ont été écartées par le transport. */
-data class PullResult(val envelopes: List<SyncEnvelope>, val cursor: SyncCursor, val rejected: Int = 0)
+/**
+ * @param rejected combien d'entrées reçues étaient abîmées ou falsifiées, et ont été écartées par le transport.
+ * @param newer combien d'entrées viennent d'une version plus récente d'Ajimi : mises de côté, elles seront relues
+ *   après une mise à jour de l'app, sans retenir les autres (AJI-84).
+ */
+data class PullResult(val envelopes: List<SyncEnvelope>, val cursor: SyncCursor, val rejected: Int = 0, val newer: Int = 0)
 
 /** Le transport ne prendra jamais cette photo (trop grosse) : inutile de réessayer, les autres peuvent partir. */
 class PhotoRefusedException : Exception("Photo refusée par le transport")
