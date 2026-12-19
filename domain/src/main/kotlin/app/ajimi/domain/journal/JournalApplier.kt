@@ -52,6 +52,9 @@ class JournalApplier(
     private val knownType: (String) -> EntityType? = EntityType::fromWire,
 ) {
 
+    /** Plusieurs [apply] dans une seule transaction : tout est gardé, ou rien. */
+    suspend fun <R> inTransaction(block: suspend () -> R): R = persistence.transaction(block)
+
     suspend fun apply(entry: JournalEntry, fromRemote: Boolean): ApplyOutcome = persistence.transaction {
         val type = knownType(entry.entityType)
         when {
@@ -156,14 +159,34 @@ class JournalApplier(
  */
 suspend fun JournalApplier.applyReceived(entry: JournalEntry, fromRemote: Boolean): ApplyOutcome = try {
     apply(entry, fromRemote)
-} catch (_: IllegalArgumentException) {
-    ApplyOutcome.REJECTED
-} catch (_: IllegalStateException) {
-    ApplyOutcome.REJECTED
-} catch (_: ArithmeticException) {
-    ApplyOutcome.REJECTED
-} catch (_: DateTimeException) {
-    ApplyOutcome.REJECTED
+} catch (e: RuntimeException) {
+    if (isEntryFault(e)) ApplyOutcome.REJECTED else throw e
+}
+
+/** Ce qu'une valeur imprévue dans une entrée peut faire lever ; le reste (la base) n'est pas attrapé. */
+private fun isEntryFault(e: RuntimeException) =
+    e is IllegalArgumentException || e is IllegalStateException || e is ArithmeticException || e is DateTimeException
+
+private class BatchAborted : RuntimeException()
+
+/**
+ * Applique [entries] dans une seule transaction (AJI-48) : une restauration ou une première synchro de dizaines de
+ * milliers d'entrées n'en ouvre plus une par entrée. Si une entrée fait lever le code, le lot est annulé puis rejoué
+ * entrée par entrée, pour ne refuser qu'elle sans rien garder à moitié écrit.
+ * @return le résultat de chaque entrée, dans l'ordre.
+ */
+suspend fun JournalApplier.applyAll(entries: List<JournalEntry>, fromRemote: Boolean): List<ApplyOutcome> = try {
+    inTransaction {
+        entries.map { entry ->
+            try {
+                apply(entry, fromRemote)
+            } catch (e: RuntimeException) {
+                if (isEntryFault(e)) throw BatchAborted() else throw e
+            }
+        }
+    }
+} catch (_: BatchAborted) {
+    entries.map { applyReceived(it, fromRemote) }
 }
 
 /** Écrit les changements de ce téléphone : une entrée datée par l'horloge, signée par le membre. */

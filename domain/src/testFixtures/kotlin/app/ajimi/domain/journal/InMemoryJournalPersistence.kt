@@ -9,7 +9,31 @@ class InMemoryJournalPersistence : JournalPersistence {
     val entries = linkedMapOf<String, Triple<JournalEntry, Boolean, Boolean>>()
     var rejectState: (JsonObject) -> Boolean = { false }
 
-    override suspend fun <R> transaction(block: suspend () -> R): R = block()
+    var transactions = 0
+        private set
+    private var depth = 0
+
+    /** Comme une transaction SQLite : une exception défait tout ce qui a été écrit depuis la plus externe. */
+    override suspend fun <R> transaction(block: suspend () -> R): R {
+        if (depth == 0) transactions++
+        val saved = if (depth == 0) Triple(states.toMap(), clocks.toMap(), LinkedHashMap(entries)) else null
+        depth++
+        try {
+            return block()
+        } catch (e: Throwable) {
+            saved?.let { (s, c, e2) ->
+                states.clear()
+                states.putAll(s)
+                clocks.clear()
+                clocks.putAll(c)
+                entries.clear()
+                entries.putAll(e2)
+            }
+            throw e
+        } finally {
+            depth--
+        }
+    }
     override suspend fun hasEntry(id: String) = id in entries
     override suspend fun loadState(type: EntityType, id: String) = states[type to id]
     override suspend fun loadClocks(type: EntityType, id: String) = clocks[type to id].orEmpty()

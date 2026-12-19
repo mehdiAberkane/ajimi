@@ -10,8 +10,9 @@ import app.ajimi.data.takeout.TakeoutFiles.Companion.readAtMost
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.journal.ApplyOutcome
 import app.ajimi.domain.journal.Hlc
+import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
-import app.ajimi.domain.journal.applyReceived
+import app.ajimi.domain.journal.applyAll
 import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.NotebookStatus
@@ -130,22 +131,29 @@ class BackupImporter @Inject constructor(
             if (++seen > Backup.MAX_ZIP_ENTRIES) break
             if (entry.isDirectory) continue
             when {
-                entry.name == Backup.JOURNAL -> lines(zip) { line ->
-                    val journalEntry = line?.let(Backup::decodeEntry)
-                    val outcome = if (journalEntry == null) {
-                        ApplyOutcome.REJECTED
-                    } else {
-                        // L'horloge n'avance qu'après une entrée acceptée (AJI-40).
-                        parts.applier.applyReceived(journalEntry, fromRemote = false).also { outcome ->
-                            if (outcome != ApplyOutcome.REJECTED) Hlc.parse(journalEntry.hlc)?.let(parts.clock::receive)
+                entry.name == Backup.JOURNAL -> {
+                    // Par lots, une transaction chacun (AJI-48). Une restauration coupée garde les lots finis :
+                    // la relancer saute les entrées déjà là, comptées en double.
+                    val batch = mutableListOf<JournalEntry>()
+                    suspend fun flush() {
+                        parts.applier.applyAll(batch, fromRemote = false).forEachIndexed { i, outcome ->
+                            // L'horloge n'avance qu'après une entrée acceptée (AJI-40).
+                            if (outcome != ApplyOutcome.REJECTED) Hlc.parse(batch[i].hlc)?.let(parts.clock::receive)
+                            when (outcome) {
+                                ApplyOutcome.APPLIED, ApplyOutcome.DEFERRED -> applied++
+                                ApplyOutcome.DUPLICATE -> duplicates++
+                                ApplyOutcome.REJECTED -> rejected++
+                            }
                         }
+                        batch.clear()
+                        onProgress(applied + duplicates + rejected)
                     }
-                    when (outcome) {
-                        ApplyOutcome.APPLIED, ApplyOutcome.DEFERRED -> applied++
-                        ApplyOutcome.DUPLICATE -> duplicates++
-                        ApplyOutcome.REJECTED -> rejected++
+                    lines(zip) { line ->
+                        val journalEntry = line?.let(Backup::decodeEntry)
+                        if (journalEntry == null) rejected++ else batch += journalEntry
+                        if (batch.size >= BATCH_SIZE) flush()
                     }
-                    onProgress(applied + duplicates + rejected)
+                    flush()
                 }
                 // En clair, n'importe qui a pu l'écrire : elle relierait ce téléphone au projet d'un autre.
                 entry.name == Backup.ONLINE -> if (sealed) access = zip.readAtMost(Backup.MAX_ONLINE_BYTES)?.toString(Charsets.UTF_8)
@@ -205,5 +213,8 @@ class BackupImporter @Inject constructor(
 
         /** Un caractère fait au plus 4 octets en UTF-8 ; [Backup.decodeEntry] vérifie ensuite en caractères. */
         const val MAX_LINE_BYTES = Backup.MAX_LINE_CHARS * 4
+
+        /** Entrées appliquées dans une même transaction. */
+        const val BATCH_SIZE = 500
     }
 }

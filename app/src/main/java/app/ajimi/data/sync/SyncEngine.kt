@@ -5,7 +5,7 @@ import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.HlcClock
 import app.ajimi.domain.journal.JournalApplier
 import app.ajimi.domain.journal.JournalEntry
-import app.ajimi.domain.journal.applyReceived
+import app.ajimi.domain.journal.applyAll
 import app.ajimi.sync.SyncBackend
 import app.ajimi.sync.SyncCursor
 import app.ajimi.sync.SyncEnvelope
@@ -51,6 +51,7 @@ class SyncEngine(
     private val clock: HlcClock,
     private val outbox: SyncOutbox,
     private val cursors: SyncCursorStore,
+    private val pageSize: Int = PAGE_SIZE,
 ) {
     suspend fun run(): SyncReport {
         var pushed = 0
@@ -67,47 +68,61 @@ class SyncEngine(
             if (batch.size < BATCH_SIZE) break
         }
 
-        val cursor = cursors.load()
-        val result = backend.pull(cursor)
+        // Page par page, la position sauvée après chacune : une synchro coupée reprend où elle en était (AJI-48).
+        val first = cursors.load()
+        var cursor = first
         val changes = mutableListOf<JournalEntry>()
+        var received = 0
         var applied = 0
-        var rejected = result.rejected
-        for (envelope in result.envelopes) {
-            val entry = EnvelopeCodec.decode(envelope)
-            val hlc = entry?.let { Hlc.parse(it.hlc) }
-            if (entry == null || hlc == null) {
-                rejected++
-                continue
+        var rejected = 0
+        var newer = 0
+        do {
+            val page = backend.pull(cursor, pageSize)
+            received += page.envelopes.size + page.rejected
+            rejected += page.rejected
+            newer = page.newer
+            val entries = page.envelopes.mapNotNull { envelope ->
+                EnvelopeCodec.decode(envelope)?.takeIf { Hlc.parse(it.hlc) != null }.also { if (it == null) rejected++ }
             }
-            val outcome = applier.applyReceived(entry, fromRemote = true)
-            // Seulement une fois l'entrée acceptée : une entrée refusée ne touche pas notre horloge (AJI-40).
-            // Un téléphone très en avance ne la fait pas avancer non plus, mais son changement est gardé.
-            if (outcome != ApplyOutcome.REJECTED) clock.receive(hlc)
-            when (outcome) {
-                ApplyOutcome.APPLIED -> {
-                    applied++
-                    changes += entry
+            for (batch in entries.chunked(BATCH_SIZE)) {
+                applier.applyAll(batch, fromRemote = true).forEachIndexed { i, outcome ->
+                    val entry = batch[i]
+                    // Seulement une fois l'entrée acceptée : une entrée refusée ne touche pas notre horloge (AJI-40).
+                    // Un téléphone très en avance ne la fait pas avancer non plus, mais son changement est gardé.
+                    if (outcome != ApplyOutcome.REJECTED) Hlc.parse(entry.hlc)?.let(clock::receive)
+                    when (outcome) {
+                        ApplyOutcome.APPLIED -> {
+                            applied++
+                            changes += entry
+                        }
+                        ApplyOutcome.DEFERRED -> applied++
+                        ApplyOutcome.REJECTED -> rejected++
+                        ApplyOutcome.DUPLICATE -> Unit
+                    }
                 }
-                ApplyOutcome.DEFERRED -> applied++
-                ApplyOutcome.REJECTED -> rejected++
-                ApplyOutcome.DUPLICATE -> Unit
             }
-        }
-        cursors.save(result.cursor)
+            // Une page vide qui en annonce d'autres sans avancer bouclerait : on s'arrête.
+            val stuck = page.envelopes.isEmpty() && page.rejected == 0 && page.cursor == cursor
+            cursors.save(page.cursor)
+            cursor = page.cursor
+        } while (page.more && !stuck)
         return SyncReport(
             pushed = pushed,
-            received = result.envelopes.size + result.rejected,
+            received = received,
             applied = applied,
             rejected = rejected,
             changes = changes,
-            firstPull = cursor == null,
+            firstPull = first == null,
             held = held.size,
-            newer = result.newer,
+            newer = newer,
         )
     }
 
     companion object {
         const val BATCH_SIZE = 500
+
+        /** Entrées reçues gardées en mémoire à la fois, et appliquées avant de sauver la position. */
+        const val PAGE_SIZE = 2_000
     }
 }
 
