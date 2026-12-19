@@ -82,7 +82,9 @@ class InstallResultReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                 if (confirm != null) {
-                    context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    // Récepteur non exporté : seul l'installateur d'Android, par notre PendingIntent, y écrit cet intent.
+                    confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(confirm) // mobsf-ignore: android_kotlin_intent_redirection
                     InstallEvents.emit(InstallStatus.WaitingForUser)
                 } else {
                     InstallEvents.emit(InstallStatus.Failed(null))

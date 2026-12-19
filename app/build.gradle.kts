@@ -85,6 +85,38 @@ android {
         checkDependencies = true
         // Choix assumé : l'app vise les téléphones (ARM), pas les Chromebooks x86 (voir abiFilters).
         disable += "ChromeOsAbiSupport"
+        // Défauts de sécurité Android : des erreurs qui bloquent la CI, plus de simples avertissements (AJI-76).
+        error += listOf(
+            // TLS : certificats ou noms d'hôte acceptés sans vérification.
+            "TrustAllX509TrustManager",
+            "CustomX509TrustManager",
+            "BadHostnameVerifier",
+            "AllowAllHostnameVerifier",
+            "SSLCertificateSocketFactoryCreateSocket",
+            "SSLCertificateSocketFactoryGetInsecure",
+            "InsecureBaseConfiguration",
+            // Fichiers lisibles ou modifiables par les autres applis.
+            "WorldReadableFiles",
+            "WorldWriteableFiles",
+            // Composants ouverts aux autres applis sans permission, intents relancés sans contrôle.
+            "ExportedReceiver",
+            "ExportedService",
+            "ExportedContentProvider",
+            "ExportedPreferenceActivity",
+            "UnsafeIntentLaunch",
+            "UnsafeProtectedBroadcastReceiver",
+            "MutableImplicitPendingIntent",
+            // WebView et JavaScript.
+            "SetJavaScriptEnabled",
+            "AddJavascriptInterface",
+            // Cryptographie et aléa faibles.
+            "GetInstance",
+            "SecureRandom",
+            "TrulyRandom",
+            "PackageManagerGetSignatures",
+            // Mode debug forcé dans le manifeste.
+            "HardcodedDebugMode",
+        )
     }
 }
 
@@ -107,6 +139,25 @@ abstract class VerifyNoTelemetry : DefaultTask() {
     }
 }
 
+// L'APK publié ne doit être ni débogable ni autorisé au HTTP en clair (AJI-76) : Lint ne voit pas le second,
+// et une bibliothèque peut les ramener dans le manifeste final.
+abstract class VerifyReleaseManifest : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val manifest: RegularFileProperty
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val found = manifest.get().asFile.readLines()
+            .filter { line -> listOf("android:debuggable=\"true\"", "android:usesCleartextTraffic=\"true\"").any { it in line } }
+        check(found.isEmpty()) { "Manifeste de release non sûr :\n" + found.joinToString("\n") { it.trim() } }
+        report.get().asFile.writeText("ok")
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar(Char::uppercase)
@@ -115,6 +166,13 @@ androidComponents {
             report.set(layout.buildDirectory.file("reports/no-telemetry/${variant.name}.txt"))
         }
         tasks.matching { it.name == "assemble$name" }.configureEach { dependsOn(verify) }
+        if (variant.buildType == "release") {
+            val safe = tasks.register<VerifyReleaseManifest>("verifyReleaseManifest$name") {
+                manifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+                report.set(layout.buildDirectory.file("reports/release-manifest/${variant.name}.txt"))
+            }
+            tasks.matching { it.name == "assemble$name" }.configureEach { dependsOn(safe) }
+        }
     }
 }
 
