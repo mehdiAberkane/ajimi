@@ -138,6 +138,15 @@ class FirebaseSyncBackend internal constructor(
         return PullResult(received.sortedBy { it.hlc }, SyncCursor(Position(readAt, seen).encode()), rejected)
     }
 
+    /**
+     * La clé ouvre au moins une des premières entrées en ligne, et c'est une entrée que [isKnown] connaît déjà, à
+     * l'identique. Sans cela, un carnet en ligne peut avoir été monté de toutes pièces avec une clé choisie par un autre.
+     */
+    suspend fun proves(isKnown: suspend (SyncEnvelope) -> Boolean): Boolean =
+        firestore.first(root, "journal", "receivedAt", count = PROOF_ENTRIES).any { document ->
+            open(document)?.let { isKnown(it) } == true
+        }
+
     /** Vrai si la clé ouvre le journal en ligne, ou s'il est vide. Plusieurs essais : une entrée peut être abîmée. */
     suspend fun opensJournal(): Boolean {
         val entries = firestore.first(root, "journal", "receivedAt", count = 5)
@@ -261,6 +270,9 @@ class FirebaseSyncBackend internal constructor(
     companion object {
         /** Bien plus qu'une écriture ne peut durer (Firestore les arrête avant cinq minutes). */
         val OVERLAP: Duration = Duration.ofMinutes(10)
+
+        /** Les premières entrées, dans l'ordre d'arrivée : celles du fondateur, donc l'histoire commune. */
+        const val PROOF_ENTRIES = 20
 
         /** La place gratuite, pour toute la base. */
         const val FREE_BYTES = 1L shl 30

@@ -154,5 +154,7 @@ internal fun SyncFailure.message(): Int = when (this) {
     SyncFailure.INVITATION -> R.string.firebase_error_invitation
     SyncFailure.WRONG_KEY -> R.string.firebase_error_key
     SyncFailure.OTHER_MEMBER -> R.string.firebase_error_other_member
+    SyncFailure.OTHER_PROJECT -> R.string.firebase_error_other_project
+    SyncFailure.UNPROVEN -> R.string.firebase_error_unproven
     SyncFailure.CLOSING -> R.string.firebase_error_closing
 }

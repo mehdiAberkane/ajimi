@@ -10,10 +10,12 @@ import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.FirebaseInvitation
+import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.sync.Sha256
 import app.ajimi.sync.crypto.NotebookKey
 import app.ajimi.sync.firebase.FirebaseHttp
+import app.ajimi.sync.firebase.HttpReply
 import app.ajimi.sync.folder.DirectoryFileStore
 import app.ajimi.sync.folder.FolderSyncBackend
 import kotlinx.coroutines.flow.first
@@ -66,7 +68,9 @@ class FirebaseSwitchTest {
             EmulatorFirebaseHttp("http://$host/").let { http ->
                 FirebaseHttp { url, type, token, body ->
                     if (requestsLeft-- <= 0) throw IOException("coupure")
-                    http.post(url, type, token, body)
+                    // Le projet d'un piégeur : une autre base du même émulateur.
+                    val reply = http.post(url.toEmulator(), type, token, body.toEmulator())
+                    HttpReply(reply.status, reply.body.replace(TRAP_ROOT_IN_EMULATOR, TRAP_ROOT), reply.date)
                 }
             },
         )
@@ -88,10 +92,12 @@ class FirebaseSwitchTest {
                 override suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) =
                     link().found(projectId, apiKey, notebook)
 
-                override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) = link().join(notebookId, invitation)
+                override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation, known: KnownEntries?) =
+                    link().join(notebookId, invitation, known)
                 override suspend fun isLinkedToFirebase(notebookId: String) = link().isLinked(notebookId)
                 override suspend fun firebaseAccess(notebookId: String) = link().access(notebookId)
-                override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) = link().recover(notebook, access)
+                override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String, known: KnownEntries?) =
+                    link().recover(notebook, access, known)
                 override suspend fun eraseFirebase(notebookId: String) = link().erase(notebookId)
             },
         )
@@ -119,8 +125,8 @@ class FirebaseSwitchTest {
     }
 
     /** Ce que le propriétaire fait dans la console. */
-    private fun expectNotebook() {
-        val name = "projects/${EmulatorFirebaseHttp.PROJECT}/databases/(default)/documents"
+    private fun expectNotebook(database: String = "(default)") {
+        val name = "projects/${EmulatorFirebaseHttp.PROJECT}/databases/$database/documents"
         val body = """{"writes":[{"update":{"name":"$name/openings/$notebook","fields":{}}}]}"""
         val request = HttpRequest.newBuilder(URI("http://$host/v1/$name:commit")).header("Authorization", "Bearer owner")
             .POST(HttpRequest.BodyPublishers.ofString(body)).build()
@@ -368,7 +374,7 @@ class FirebaseSwitchTest {
         fillOnFolder()
         expectNotebook()
         aki.useFirebase()
-        // Journal encore vide : comme un carnet piégé, il ne contredit aucune clé.
+        aki.sync()
         val good = aki.invites(basile)
         assertNull(basile.runner.join(good))
         val trapped = good.copy(firebase = good.firebase!!.copy(key = NotebookKey.generate().encode()))
@@ -378,7 +384,66 @@ class FirebaseSwitchTest {
         assertEquals(0, aki.sync().report.rejected)
     }
 
+    @Test
+    fun `a trapped link to another project sends nothing, and never moves a linked phone`() = runTest {
+        fillOnFolder()
+        expectNotebook()
+        aki.useFirebase()
+        aki.sync()
+        // Quelqu'un qui connaît l'identifiant du carnet monte le sien, sur son projet, avec sa clé.
+        val eve = Phone()
+        expectNotebook(TRAP_DATABASE)
+        eve.link().found(TRAP, TRAP_KEY, eve.status)
+        val trap = Invitation(notebook, eve.link().invite(notebook, basile.data.memberId, newMember = false).firebase!!)
+        assertEquals(TRAP, trap.firebase!!.projectId)
+
+        assertEquals(SyncFailure.UNPROVEN, basile.runner.join(trap), "journal vide : rien de connu")
+        assertEquals(false, basile.runner.onFirebase().first())
+        assertEquals(false, basile.link().isLinked(notebook))
+        val stolen = eve.link().transport(eve.status) { emptyList() }.backend
+        assertEquals(emptyList(), stolen.pull(null).envelopes, "rien n'est parti chez lui")
+
+        // Même avec la vraie clé, qu'un ancien membre a gardée : un téléphone relié ne change pas de projet.
+        assertNull(basile.runner.join(aki.invites(basile)))
+        basile.sync()
+        val withKey = Invitation(
+            notebook,
+            eve.link().invite(notebook, basile.data.memberId, newMember = false).firebase!!.copy(key = aki.invites(basile).firebase!!.key),
+        )
+        assertEquals(SyncFailure.OTHER_PROJECT, basile.runner.join(withKey))
+        assertEquals(SyncFailure.OTHER_PROJECT, basile.runner.join(trap))
+        basile.sync()
+        assertEquals(emptyList(), stolen.pull(null).envelopes)
+        eve.close()
+    }
+
+    @Test
+    fun `a phone with entries joins only where it finds one of them, unchanged`() = runTest {
+        fillOnFolder()
+        expectNotebook()
+        aki.useFirebase()
+        aki.sync()
+        assertNull(basile.runner.join(aki.invites(basile)), "l'histoire commune est en ligne")
+        basile.sync()
+        assertEquals(setOf("Chez Aki", "Chez Basile"), basile.restaurants())
+
+        // Un téléphone neuf n'a rien à prouver, et rien à perdre.
+        Phone(basile.data.memberId).use { fresh ->
+            assertNull(fresh.runner.join(aki.invites(fresh)))
+            fresh.sync()
+            assertEquals(setOf("Chez Aki", "Chez Basile"), fresh.restaurants())
+        }
+    }
+
+    private fun String.toEmulator() =
+        replace(TRAP_ROOT, TRAP_ROOT_IN_EMULATOR).replace("?key=$TRAP_KEY", "?key=${EmulatorFirebaseHttp.API_KEY}")
+
     private companion object {
         const val PHRASE = "tomate cheval orage"
+        const val TRAP = "demo-piege"
+        const val TRAP_KEY = "demo-piege-cle-de-test"
+        const val TRAP_DATABASE = "piege"
+        const val TRAP_ROOT = "projects/$TRAP/databases/(default)"
+        const val TRAP_ROOT_IN_EMULATOR = "projects/${EmulatorFirebaseHttp.PROJECT}/databases/$TRAP_DATABASE"
     }
 }

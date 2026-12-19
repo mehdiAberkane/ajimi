@@ -192,6 +192,7 @@
     <string name="onboarding_name_known">Cette invitation est pour un membre déjà dans le carnet : son nom et tout le carnet arriveront tout seuls.</string>
     <string name="join_title">Rejoindre par Firebase</string>
     <string name="join_body">Ce téléphone échangera le carnet par Firebase, et plus par le dossier partagé. Ce qui est déjà ici est gardé et envoyé. N\'accepte que si cette invitation vient d\'un membre de ton carnet.</string>
+    <string name="join_project">Projet Firebase de cette invitation. Vérifie que c\'est bien celui de ton carnet :</string>
     <string name="devices_title">Téléphones du carnet</string>
     <string name="devices_explain">Qui a accès au carnet en ligne. Inviter, retirer un téléphone.</string>
     <string name="devices_retry">Réessayer</string>
@@ -216,6 +217,8 @@
     <string name="devices_erased">Le carnet n\'est plus sur Firebase. Ta copie est toujours sur ce téléphone.</string>
     <string name="firebase_error_invitation">Cette invitation ne marche plus : elle a déjà servi, elle a plus de 24 heures, ou elle a été annulée. Demandes-en une nouvelle.</string>
     <string name="firebase_error_key">La clé de cette invitation n\'est pas celle du carnet. Demande une nouvelle invitation.</string>
+    <string name="firebase_error_other_project">Ce téléphone utilise déjà un autre projet Firebase. Une invitation ne peut pas le changer : si elle ne vient pas de toi, ignore-la.</string>
+    <string name="firebase_error_unproven">Le carnet en ligne ne contient rien de ce que ce téléphone connaît : rien n\'a été envoyé. Si l\'invitation vient bien d\'un membre, synchronisez d\'abord vos téléphones par le dossier, puis réessaie.</string>
     <string name="firebase_error_other_member">Cette invitation est pour un autre carnet ou pour une autre personne. Demande-en une à ton nom.</string>
 
     <string name="firebase_title">Synchro par Firebase</string>

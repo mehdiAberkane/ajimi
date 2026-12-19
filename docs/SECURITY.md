@@ -185,8 +185,15 @@ sans le choix de l'utilisateur** dans les Réglages. Qui peut faire quoi, et la 
   intercepte le lien avant l'invité entre à sa place ; il apparaît dans la liste des téléphones et se retire. Le lien
   envoyé par une messagerie y reste : préférer le QR code. Une autre appli installée peut se déclarer pour les liens
   `ajimi://` : Android demande alors laquelle ouvrir.
-- **Lien piégé** : rien ne se fait sans confirmation. Un téléphone qui a un carnet refuse une invitation pour un autre
-  carnet ou un autre membre, et, une fois relié, une autre clé.
+- **Lien piégé** (AJI-82) : n'importe qui connaissant l'identifiant du carnet peut monter le même carnet sur son propre
+  projet Firebase, et envoyer une invitation vers lui. Défenses :
+  - rien ne se fait sans confirmation, et la confirmation affiche le projet ;
+  - un téléphone qui a un carnet refuse une invitation pour un autre carnet ou un autre membre ;
+  - un téléphone relié refuse tout autre projet, et la clé d'un carnet ne change jamais ;
+  - un téléphone qui a des entrées n'entre que dans un carnet en ligne où il en retrouve une, ouverte par la clé reçue et
+    identique à la sienne. Rien n'est envoyé avant. Il en va de même pour une sauvegarde chiffrée.
+  Limite : un ancien membre a la clé et le contenu. Il peut monter une copie crédible, et piéger un téléphone **jamais
+  relié** à Firebase. Seul le projet affiché le trahit.
 - **Le propriétaire** peut écrire au nom d'un autre membre ; le compte qui a envoyé reste visible.
 - **HTTP en clair** : permis dans la version de test seulement, et vers `127.0.0.1` seulement, pour l'émulateur Firestore.
 - **Ce qui revient de Firebase** est une donnée externe : taille bornée, contenu authentifié par le chiffrement, puis

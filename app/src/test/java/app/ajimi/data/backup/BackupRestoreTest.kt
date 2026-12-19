@@ -4,6 +4,7 @@ import android.net.Uri
 import app.ajimi.data.NoTransports
 import app.ajimi.data.TestNotebook
 import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.data.sync.KnownEntries
 import app.ajimi.data.sync.OnlineRestore
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.backup.BackupManifest
@@ -219,7 +220,7 @@ class BackupRestoreTest {
         val online = object : NoTransports() {
             val received = mutableListOf<String>()
             override suspend fun firebaseAccess(notebookId: String) = "accès secret"
-            override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) {
+            override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String, known: KnownEntries?) {
                 received += access
             }
         }

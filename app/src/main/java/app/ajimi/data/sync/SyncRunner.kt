@@ -77,6 +77,12 @@ enum class SyncFailure {
     /** L'invitation est pour un autre carnet, ou pour un autre membre que celui de ce téléphone. */
     OTHER_MEMBER,
 
+    /** Ce téléphone est relié à un autre projet Firebase que celui de l'invitation. */
+    OTHER_PROJECT,
+
+    /** Le carnet en ligne n'a aucune des entrées de ce téléphone : peut-être un piège. */
+    UNPROVEN,
+
     /** Ce téléphone a commencé à effacer le carnet en ligne, sans finir. */
     CLOSING,
 }
@@ -97,6 +103,8 @@ internal fun IOException.toSyncFailure(other: SyncFailure): SyncFailure = when (
     is NotebookNotAllowedException -> SyncFailure.NOT_ALLOWED
     is InvitationRefusedException -> SyncFailure.INVITATION
     is WrongKeyException -> SyncFailure.WRONG_KEY
+    is OtherProjectException -> SyncFailure.OTHER_PROJECT
+    is UnprovenNotebookException -> SyncFailure.UNPROVEN
     is NotebookClosingException -> SyncFailure.CLOSING
     else -> other
 }
@@ -174,7 +182,7 @@ class SyncRunner @Inject constructor(
             return SyncFailure.OTHER_MEMBER
         }
         try {
-            transports.joinFirebase(invitation.notebookId, firebase)
+            transports.joinFirebase(invitation.notebookId, firebase, known())
         } catch (_: IllegalArgumentException) {
             return SyncFailure.INVALID_CONFIG
         } catch (e: IOException) {
@@ -186,6 +194,15 @@ class SyncRunner @Inject constructor(
             meta.set(MetaKey.MEMBER_ID, firebase.memberId)
         }
         null
+    }
+
+    /** Les entrées de ce téléphone, pour reconnaître son carnet en ligne ; `null` s'il n'en a aucune. */
+    private suspend fun known(): KnownEntries? {
+        if (!db.journalDao().any()) return null
+        return KnownEntries { envelope ->
+            val local = db.journalDao().entry(envelope.id)?.toEntry()
+            local != null && EnvelopeCodec.decode(envelope) == local
+        }
     }
 
     /** De quoi revenir au carnet en ligne, pour une sauvegarde **chiffrée** ; `null` si ce téléphone n'y est pas relié. */
@@ -201,7 +218,7 @@ class SyncRunner @Inject constructor(
         if (notebook.memberId != memberId || onFirebase().first() || folder().first() != null) return null
         if (transports.isLinkedToFirebase(notebook.notebookId)) return null
         try {
-            transports.recoverFirebase(notebook, access)
+            transports.recoverFirebase(notebook, access, known())
         } catch (_: IllegalArgumentException) {
             return OnlineRestore.Failed(SyncFailure.INVALID_CONFIG)
         } catch (e: IOException) {

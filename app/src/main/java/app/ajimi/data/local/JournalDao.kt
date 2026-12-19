@@ -11,6 +11,12 @@ interface JournalDao {
     @Query("SELECT EXISTS(SELECT 1 FROM journal WHERE id = :id)")
     suspend fun exists(id: String): Boolean
 
+    @Query("SELECT * FROM journal WHERE id = :id")
+    suspend fun entry(id: String): JournalEntryEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM journal)")
+    suspend fun any(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entry: JournalEntryEntity)
 

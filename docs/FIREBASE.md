@@ -91,6 +91,10 @@ Réglages → « Téléphones du carnet » : qui a accès, inviter, retirer.
 - **Téléphone neuf ou appli réinstallée** : même invitation, depuis la ligne du membre. Tout le carnet revient.
 - **Téléphone retiré** : il l'est pour de bon, et garde ce qu'il a déjà. Pour revenir, il faut une nouvelle invitation.
 - **Coupure en rejoignant** : ouvrir à nouveau la même invitation sur le même téléphone.
+- **Projet affiché** : la confirmation montre le projet de l'invitation. Ce doit être celui du carnet.
+- **« Le carnet en ligne ne contient rien de ce que ce téléphone connaît »** : le téléphone a des entrées, et aucune
+  n'est parmi les 20 premières en ligne (AJI-82). Soit le lien est un piège, soit le carnet en ligne a été fondé par un
+  téléphone qui n'avait pas l'histoire commune : synchroniser d'abord par le dossier.
 
 ## Tous les téléphones perdus (AJI-81)
 

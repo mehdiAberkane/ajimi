@@ -4,6 +4,7 @@ import android.content.Context
 import app.ajimi.domain.notebook.FirebaseInvitation
 import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
+import app.ajimi.sync.SyncEnvelope
 import app.ajimi.sync.crypto.NotebookCipher
 import app.ajimi.sync.crypto.NotebookKey
 import app.ajimi.sync.firebase.AccessRefusedException
@@ -37,6 +38,17 @@ class InvitationRefusedException : IOException("Invitation refusée par Firebase
 
 /** La clé de l'invitation n'ouvre pas le carnet, ou n'est pas celle que ce téléphone a déjà. */
 class WrongKeyException : IOException("La clé n'est pas celle du carnet")
+
+/** Ce téléphone est relié à un projet Firebase, et l'invitation en désigne un autre. */
+class OtherProjectException : IOException("Autre projet Firebase")
+
+/** Le carnet en ligne n'a aucune des entrées que ce téléphone connaît : rien ne prouve que c'est le sien. */
+class UnprovenNotebookException : IOException("Carnet en ligne sans entrée connue")
+
+/** Ce que ce téléphone sait déjà du carnet : une entrée reçue en ligne y est, à l'identique. */
+fun interface KnownEntries {
+    suspend fun has(envelope: SyncEnvelope): Boolean
+}
 
 /** L'effacement du carnet en ligne a commencé : il n'y a plus rien à y lire ni à y envoyer. */
 class NotebookClosingException : IOException("Carnet en ligne en cours d'effacement")
@@ -104,32 +116,46 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
      * Entre dans un carnet en ligne avec une invitation. Peut être refait avec la même après une coupure.
      * Rien n'est gardé tant que la clé reçue n'a pas ouvert une entrée du carnet.
      *
+     * Un lien peut venir de n'importe qui, qui aurait monté son propre projet avec ce carnet (AJI-82). Il ne peut donc
+     * pas changer le projet d'un téléphone relié, ni sa clé ; et un téléphone qui a déjà des entrées ([known]) n'entre
+     * que dans un carnet en ligne où il en retrouve une, ouverte par la clé reçue.
+     *
+     * @param known ce que ce téléphone a déjà, ou `null` s'il n'a encore rien.
      * @throws IllegalArgumentException si l'invitation est mal formée.
      * @throws InvitationRefusedException si Firebase la refuse.
      * @throws WrongKeyException si sa clé n'est pas la bonne.
+     * @throws OtherProjectException si ce téléphone est relié à un autre projet.
+     * @throws UnprovenNotebookException si [known] ne retrouve rien en ligne, alors que la clé ouvre le journal (ou qu'il est vide).
      */
-    suspend fun join(notebookId: String, invitation: FirebaseInvitation) {
+    suspend fun join(notebookId: String, invitation: FirebaseInvitation, known: KnownEntries? = null) {
         val config = FirebaseConfig(invitation.projectId, invitation.apiKey)
         val key = requireNotNull(NotebookKey.parse(invitation.key)) { "Clé de carnet invalide" }
-        // Un lien piégé ne peut pas faire changer de clé un téléphone déjà entré dans le carnet.
-        if (isLinked(notebookId) && key(notebookId) != key) throw WrongKeyException()
+        link(notebookId)?.let { if (it.projectId != config.projectId) throw OtherProjectException() }
+        // La clé d'un carnet ne change jamais : elle reste ici même revenu au dossier.
+        key(notebookId)?.let { if (it != key) throw WrongKeyException() }
 
         val account = account(config)
         val online = FirebaseNotebook(config, notebookId, account, http)
-        val known = account.exists()
+        val hadAccount = account.exists()
         account.create()
         val joined = try {
             online.join(invitation.memberId, invitation.code)
         } catch (e: AccountLostException) {
-            if (!known) throw e
+            if (!hadAccount) throw e
             false
         }
         if (!joined) {
             // Un téléphone retiré l'est pour de bon : il revient sous un autre compte.
-            if (known) account.create(replace = true)
-            if (!known || !online.join(invitation.memberId, invitation.code)) throw InvitationRefusedException()
+            if (hadAccount) account.create(replace = true)
+            if (!hadAccount || !online.join(invitation.memberId, invitation.code)) throw InvitationRefusedException()
         }
-        if (!backend(config, notebookId, key, account) { emptyList() }.opensJournal()) throw WrongKeyException()
+        val backend = backend(config, notebookId, key, account) { emptyList() }
+        if (known != null) {
+            // Rien d'ouvert du tout : la clé n'est pas la bonne. Ouvert mais inconnu, ou vide : un autre carnet.
+            if (!backend.proves { known.has(it) }) throw if (backend.opensJournal()) UnprovenNotebookException() else WrongKeyException()
+        } else if (!backend.opensJournal()) {
+            throw WrongKeyException()
+        }
         keyStore(notebookId).save(key.encode())
         save(config, NotebookStatus.Configured(notebookId, invitation.memberId), online)
     }
@@ -152,14 +178,15 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
      *
      * @throws IllegalArgumentException si [access] est illisible.
      * @throws app.ajimi.sync.firebase.AccessRefusedException si l'ancien téléphone a été retiré du carnet.
+     * Lève aussi ce que lève [join] : une sauvegarde peut être forgée.
      */
-    suspend fun recover(notebook: NotebookStatus.Configured, access: String) {
+    suspend fun recover(notebook: NotebookStatus.Configured, access: String, known: KnownEntries?) {
         val saved = Json.decodeFromString(OnlineAccess.serializer(), access)
         val config = FirebaseConfig(saved.projectId, saved.apiKey)
         val old = FirebaseAccount(config, MemoryTextStore(saved.account), http)
         val code = FirebaseNotebook(config, notebook.notebookId, old, http).invite(notebook.memberId)
         val invitation = FirebaseInvitation(notebook.memberId, code, saved.key, saved.projectId, saved.apiKey, newMember = false)
-        join(notebook.notebookId, invitation)
+        join(notebook.notebookId, invitation, known)
     }
 
     /**
