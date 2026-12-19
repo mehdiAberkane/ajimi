@@ -100,6 +100,24 @@ object Cuisines {
         )
     }
 
+    /**
+     * Donne le type [rawName] à plusieurs restos d'un coup (AJI-69), ou leur retire leur type si le nom est vide.
+     * [current] donne le type actuel de chaque resto choisi ; avec [keepExisting], ceux qui en ont déjà un le gardent.
+     * Le type prend l'écriture de la liste, et y est ajouté s'il est nouveau.
+     * @return `null` si le nom est invalide.
+     */
+    fun assign(rows: List<CuisineRow>, current: Map<String, String>, rawName: String, keepExisting: Boolean): CuisineChange? {
+        val name = if (rawName.isBlank()) "" else (clean(rawName) ?: return null)
+        val spelled = if (name.isEmpty()) "" else listed(rows)[key(name)] ?: name
+        val restaurants = current.filter { (_, cuisine) -> (!keepExisting || cuisine.isEmpty()) && cuisine != spelled }
+            .mapValues { spelled }
+        if (restaurants.isEmpty()) return CuisineChange()
+        return CuisineChange(added = if (name.isEmpty()) emptyList() else add(rows, name).added, restaurants = restaurants)
+    }
+
+    /** Les restos de [current] qui perdraient un autre type en prenant [name]. */
+    fun replaced(current: Map<String, String>, name: String): Int = current.values.count { it.isNotEmpty() && key(it) != key(name) }
+
     /** Réécrit les types saisis à la main comme dans la liste : « japonais » et « JAPONAIS » deviennent « Japonais ». */
     fun tidy(rows: List<CuisineRow>, uses: List<CuisineUse>): CuisineChange {
         val names = list(rows, uses).associate { key(it.name) to it.name }

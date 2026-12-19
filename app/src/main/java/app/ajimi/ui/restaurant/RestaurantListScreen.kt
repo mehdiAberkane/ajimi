@@ -1,12 +1,16 @@
 package app.ajimi.ui.restaurant
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -20,23 +24,31 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -52,8 +64,12 @@ import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.search.SearchExcerpt
 import app.ajimi.domain.search.SearchField
 import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.cuisine.CuisineDialog
 
-/** La liste « À tester » ([tried] faux) ou « Testés » ([tried] vrai). */
+/**
+ * La liste « À tester » ([tried] faux) ou « Testés » ([tried] vrai).
+ * Un appui long coche un resto : on peut alors en cocher d'autres et leur donner un type de cuisine d'un coup (AJI-69).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RestaurantListScreen(tried: Boolean, onOpen: (String) -> Unit, viewModel: RestaurantListViewModel = hiltViewModel()) {
@@ -67,20 +83,135 @@ fun RestaurantListScreen(tried: Boolean, onOpen: (String) -> Unit, viewModel: Re
     // Retour ferme le clavier, puis la recherche, puis l'appli.
     BackHandler(enabled = query.isNotEmpty() && !WindowInsets.isImeVisible) { viewModel.search("") }
 
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+    val cuisines by viewModel.cuisines.collectAsStateWithLifecycle()
+    // Déclaré après celui de la recherche : retour quitte d'abord la sélection.
+    BackHandler(enabled = selection.active) { viewModel.clearSelection() }
+    AssignedToast(viewModel)
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var replacing by rememberSaveable { mutableStateOf<Pair<String, Int>?>(null) }
+    val rows = RowActions(
+        selection = selection.ids.takeIf { selection.active },
+        onOpen = onOpen,
+        onToggle = viewModel::toggle,
+    )
+    val shown = if (query.isNotBlank()) results?.items.orEmpty().map { it.summary.restaurant.id } else items.map { it.restaurant.id }
+
     Column {
-        if (current.hasRestaurants || query.isNotEmpty()) SearchField(query, viewModel::search)
+        if (selection.active) {
+            SelectionBar(selection, onAll = {
+                viewModel.selectAll(shown)
+            }, onCuisine = { choosing = true }, onCancel = viewModel::clearSelection)
+        } else if (current.hasRestaurants || query.isNotEmpty()) {
+            SearchField(query, viewModel::search)
+        }
         if (query.isNotBlank()) {
-            results?.let { SearchResultList(it, onOpen) }
+            results?.let { SearchResultList(it, rows) }
             return@Column
         }
-        if (tried && current.people.isNotEmpty()) {
-            PersonFilter(current.people, current.withPerson, viewModel::filterWith)
+        if (current.hasRestaurants) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (tried && current.people.isNotEmpty()) PersonFilter(current.people, current.withPerson, viewModel::filterWith)
+                FilterChip(
+                    selected = current.withoutCuisine,
+                    onClick = { viewModel.filterWithoutCuisine(!current.withoutCuisine) },
+                    label = { Text(stringResource(R.string.filter_without_cuisine)) },
+                )
+            }
         }
         when {
-            items.isNotEmpty() -> RestaurantList(items, tried, onOpen)
+            items.isNotEmpty() -> RestaurantList(items, tried, rows)
+            current.withoutCuisine -> EmptyState(stringResource(R.string.filter_without_cuisine_empty), "")
             filtering -> EmptyState(stringResource(R.string.filter_empty), "")
             else -> EmptyLists(tried)
         }
+    }
+
+    if (choosing) {
+        // Plusieurs restos, plusieurs types : rien n'est coché d'avance.
+        CuisineDialog(
+            selected = null,
+            cuisines = cuisines,
+            onChoose = { name ->
+                choosing = false
+                val count = viewModel.replaced(name)
+                if (count == 0) viewModel.assign(name, keepExisting = false) else replacing = name to count
+            },
+            onDismiss = { choosing = false },
+        )
+    }
+    replacing?.let { (name, count) ->
+        ReplaceDialog(
+            name = name,
+            count = count,
+            onReplace = {
+                replacing = null
+                viewModel.assign(name, keepExisting = false)
+            },
+            onKeep = {
+                replacing = null
+                viewModel.assign(name, keepExisting = true)
+            },
+            onDismiss = { replacing = null },
+        )
+    }
+}
+
+/** Ce qu'un appui sur un resto fait : l'ouvrir, ou le cocher pendant une sélection ([selection] non nul). */
+private class RowActions(val selection: Set<String>?, val onOpen: (String) -> Unit, val onToggle: (String) -> Unit)
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.restaurantClicks(id: String, actions: RowActions): Modifier = combinedClickable(
+    onClick = { if (actions.selection != null) actions.onToggle(id) else actions.onOpen(id) },
+    onLongClick = { actions.onToggle(id) },
+)
+
+@Composable
+private fun SelectionBar(selection: Selection, onAll: () -> Unit, onCuisine: () -> Unit, onCancel: () -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onCancel, enabled = !selection.busy) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.selection_cancel))
+            }
+            Text(
+                pluralStringResource(R.plurals.selection_count, selection.ids.size, selection.ids.size),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onAll, enabled = !selection.busy) { Text(stringResource(R.string.selection_all)) }
+            TextButton(onClick = onCuisine, enabled = !selection.busy) { Text(stringResource(R.string.restaurant_cuisine)) }
+        }
+        if (selection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun ReplaceDialog(name: String, count: Int, onReplace: () -> Unit, onKeep: () -> Unit, onDismiss: () -> Unit) {
+    val shown = name.ifEmpty { stringResource(R.string.cuisine_none) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.selection_replace_title, shown)) },
+        text = { Text(pluralStringResource(R.plurals.selection_replace_body, count, count)) },
+        // L'un sous l'autre : « Seulement ceux sans type » est trop long pour tenir sur une ligne avec les autres.
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = onKeep) { Text(stringResource(R.string.selection_keep)) }
+                TextButton(onClick = onReplace) { Text(stringResource(R.string.selection_replace)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    )
+}
+
+/** « 12 restos modifiés », une fois. */
+@Composable
+private fun AssignedToast(viewModel: RestaurantListViewModel) {
+    val count = viewModel.assigned.collectAsStateWithLifecycle().value ?: return
+    val context = LocalContext.current
+    val text = pluralStringResource(R.plurals.selection_done, count, count)
+    LaunchedEffect(count) {
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        viewModel.assigned.value = null
     }
 }
 
@@ -108,7 +239,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
 }
 
 @Composable
-private fun SearchResultList(results: SearchResults, onOpen: (String) -> Unit) {
+private fun SearchResultList(results: SearchResults, rows: RowActions) {
     if (results.items.isEmpty()) {
         EmptyState(stringResource(R.string.search_none), stringResource(R.string.search_none_body))
         return
@@ -125,8 +256,14 @@ private fun SearchResultList(results: SearchResults, onOpen: (String) -> Unit) {
                 )
             }
             items(results.items, key = { it.summary.restaurant.id }) { (summary, excerpt) ->
-                val open = { onOpen(summary.restaurant.id) }
-                RestaurantRow(summary, tried = summary.visitCount > 0, Modifier.clickable(onClick = open), excerpt)
+                val id = summary.restaurant.id
+                RestaurantRow(
+                    summary,
+                    tried = summary.visitCount > 0,
+                    Modifier.restaurantClicks(id, rows),
+                    rows.selection?.contains(id),
+                    excerpt,
+                )
                 HorizontalDivider()
             }
         }
@@ -157,11 +294,12 @@ private fun EmptyLists(tried: Boolean) {
 }
 
 @Composable
-private fun RestaurantList(items: List<RestaurantSummary>, tried: Boolean, onOpen: (String) -> Unit) {
+private fun RestaurantList(items: List<RestaurantSummary>, tried: Boolean, rows: RowActions) {
     // Place en bas pour que le bouton « + » ne cache pas le dernier resto.
     LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
         items(items, key = { it.restaurant.id }) { summary ->
-            RestaurantRow(summary, tried, Modifier.clickable { onOpen(summary.restaurant.id) })
+            val id = summary.restaurant.id
+            RestaurantRow(summary, tried, Modifier.restaurantClicks(id, rows), rows.selection?.contains(id))
             HorizontalDivider()
         }
     }
@@ -171,7 +309,7 @@ private fun RestaurantList(items: List<RestaurantSummary>, tried: Boolean, onOpe
 @Composable
 private fun PersonFilter(people: List<PersonSummary>, selected: PersonSummary?, onSelect: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Box {
         FilterChip(
             selected = selected != null,
             onClick = { open = true },
@@ -193,10 +331,18 @@ private fun PersonFilter(people: List<PersonSummary>, selected: PersonSummary?, 
 }
 
 @Composable
-private fun RestaurantRow(summary: RestaurantSummary, tried: Boolean, modifier: Modifier, excerpt: SearchExcerpt? = null) {
+private fun RestaurantRow(
+    summary: RestaurantSummary,
+    tried: Boolean,
+    modifier: Modifier,
+    selected: Boolean?,
+    excerpt: SearchExcerpt? = null,
+) {
     val r = summary.restaurant
     ListItem(
         headlineContent = { Text(r.name) },
+        // La case n'a pas d'action propre : toute la ligne coche, et la lit pour un lecteur d'écran.
+        leadingContent = selected?.let { checked -> { Checkbox(checked = checked, onCheckedChange = null) } },
         supportingContent = {
             val details = listOfNotNull(
                 r.cuisine.takeIf { it.isNotEmpty() },

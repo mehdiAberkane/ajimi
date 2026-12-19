@@ -33,6 +33,17 @@ class CuisineRepository @Inject constructor(private val dao: CuisineDao, private
     /** Les restos de ce type prennent [replacement], ou n'ont plus de type. */
     suspend fun remove(name: String, replacement: String = "") = apply(Cuisines.remove(rows(), uses(), name, replacement))
 
+    /**
+     * Donne le type [name] aux restos [ids] (AJI-69) ; avec [keepExisting], ceux qui en ont déjà un le gardent.
+     * @return le nombre de restos modifiés, ou `null` si le nom est invalide.
+     */
+    suspend fun assign(ids: Collection<String>, name: String, keepExisting: Boolean): Int? {
+        val uses = uses().associate { it.restaurantId to it.cuisine }
+        val change = Cuisines.assign(rows(), ids.associateWith { uses[it].orEmpty() }, name, keepExisting) ?: return null
+        apply(change)
+        return change.restaurants.size
+    }
+
     /** Réunit les types saisis à la main qui ne diffèrent que par les accents ou les majuscules. */
     suspend fun tidy() = apply(Cuisines.tidy(rows(), uses()))
 
@@ -44,7 +55,7 @@ class CuisineRepository @Inject constructor(private val dao: CuisineDao, private
         if (change.isEmpty) return
         // Quitter l'écran au milieu d'un renommage ne doit pas laisser la moitié des restos avec l'ancien type.
         withContext(NonCancellable) {
-            session.quietly {
+            session.together {
                 change.added.forEach { write(it) }
                 change.restaurants.forEach { (id, cuisine) ->
                     session.patch(EntityType.RESTAURANT, id, mapOf("cuisine" to JsonPrimitive(cuisine)))
