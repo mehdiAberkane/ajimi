@@ -20,12 +20,14 @@ import app.ajimi.sync.firebase.AccountLostException
 import app.ajimi.sync.firebase.FirebaseUnavailableException
 import app.ajimi.sync.firebase.QuotaReachedException
 import app.ajimi.sync.firebase.SetupRefusedException
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
+import java.util.concurrent.Executors
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,15 +50,18 @@ class SyncRunnerTest {
     private var eraseFailure: Exception? = null
     private var lastKnown: KnownEntries? = null
     private var erased = 0
+    private val threads = mutableListOf<String>()
     private val runner = phone.syncRunner(
         object : NoTransports() {
             override suspend fun current(notebook: NotebookStatus.Configured): SyncTransport {
+                threads += Thread.currentThread().name
                 failure?.let { throw it }
                 val onFirebase = phone.meta.observe(MetaKey.SYNC_TRANSPORT).first() != null
                 return if (onFirebase) SyncTransport(firebase, true, { setOf(me) }, { 900_000_000 }) else SyncTransport(folder, false, null)
             }
 
             override suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) {
+                threads += Thread.currentThread().name
                 failure?.let { throw it }
             }
 
@@ -113,6 +118,21 @@ class SyncRunnerTest {
             )
         }
         assertTrue(runner.run())
+    }
+
+    @Test
+    fun `a sync started from the screen runs away from the caller's thread`() = runTest {
+        val pool = Executors.newSingleThreadExecutor { Thread(it, "synchro-ajimi") }
+        try {
+            runner.work = pool.asCoroutineDispatcher()
+            twoMembers()
+            assertNull(runner.useFirebase("projet", "cle"))
+            assertTrue(runner.run())
+            assertEquals(listOf("synchro-ajimi"), threads.distinct())
+            assertTrue(threads.size >= 3)
+        } finally {
+            pool.shutdown()
+        }
     }
 
     @Test

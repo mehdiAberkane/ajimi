@@ -28,6 +28,8 @@ import app.ajimi.sync.firebase.AccountLostException
 import app.ajimi.sync.firebase.QuotaReachedException
 import app.ajimi.sync.firebase.SetupRefusedException
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -123,6 +126,12 @@ class SyncRunner @Inject constructor(
     private val transports: SyncTransports,
 ) {
     private val mutex = Mutex()
+
+    /**
+     * Le JSON, le chiffrement, les empreintes et les photos d'une synchro : jamais sur le fil de l'écran, même lancée
+     * depuis les Réglages (AJI-89). `internal` pour que les tests le vérifient.
+     */
+    internal var work: CoroutineDispatcher = Dispatchers.Default
     private val mutableStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = mutableStatus.asStateFlow()
 
@@ -132,7 +141,7 @@ class SyncRunner @Inject constructor(
     fun onlineBytes(): Flow<Long?> = meta.observe(MetaKey.SYNC_ONLINE_BYTES).map { it?.toLongOrNull() }
 
     /** Garde l'accès au dossier choisi après redémarrage, et repart de zéro pour le curseur. */
-    suspend fun setFolder(uri: Uri) {
+    suspend fun setFolder(uri: Uri): Unit = withContext(work) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val previous = meta.observe(MetaKey.SYNC_FOLDER).first()?.toUri()
         if (previous != null) runCatching { context.contentResolver.releasePersistableUriPermission(previous, flags) }
@@ -149,7 +158,9 @@ class SyncRunner @Inject constructor(
      * Crée le carnet sur Firebase et s'en sert désormais à la place du dossier. Rien ne change si cela échoue.
      * @return ce qui a empêché, ou `null`.
      */
-    suspend fun useFirebase(projectId: String, apiKey: String): SyncFailure? = mutex.withLock {
+    suspend fun useFirebase(projectId: String, apiKey: String): SyncFailure? = withContext(work) { useFirebaseLocked(projectId, apiKey) }
+
+    private suspend fun useFirebaseLocked(projectId: String, apiKey: String): SyncFailure? = mutex.withLock {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: error("Carnet pas encore configuré")
         try {
             transports.foundFirebase(projectId, apiKey, notebook)
@@ -163,7 +174,9 @@ class SyncRunner @Inject constructor(
     }
 
     /** Reprend Firebase après un retour au dossier. @return faux si ce téléphone n'est pas encore entré dans le carnet en ligne. */
-    suspend fun backToFirebase(): Boolean = mutex.withLock {
+    suspend fun backToFirebase(): Boolean = withContext(work) { backToFirebaseLocked() }
+
+    private suspend fun backToFirebaseLocked(): Boolean = mutex.withLock {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
         if (!transports.isLinkedToFirebase(notebook.notebookId)) return false
         switchTo(ConfiguredSyncTransports.FIREBASE)
@@ -175,7 +188,9 @@ class SyncRunner @Inject constructor(
      * carnet du téléphone. Sinon, l'invitation doit être pour ce carnet et ce membre. Rien ne change si cela échoue.
      * @return ce qui a empêché, ou `null`.
      */
-    suspend fun join(invitation: Invitation): SyncFailure? = mutex.withLock {
+    suspend fun join(invitation: Invitation): SyncFailure? = withContext(work) { joinLocked(invitation) }
+
+    private suspend fun joinLocked(invitation: Invitation): SyncFailure? = mutex.withLock {
         val firebase = requireNotNull(invitation.firebase) { "Invitation par dossier" }
         val notebook = observeStatus().first() as? NotebookStatus.Configured
         if (notebook != null && notebook != NotebookStatus.Configured(invitation.notebookId, firebase.memberId)) {
@@ -213,7 +228,9 @@ class SyncRunner @Inject constructor(
      * Revient au carnet en ligne avec l'[access] trouvé dans la sauvegarde de [memberId]. Seulement si ce téléphone est
      * à ce membre et n'a encore aucune synchro : une sauvegarde ne change jamais celle qui marche.
      */
-    suspend fun recover(memberId: String?, access: String): OnlineRestore? = mutex.withLock {
+    suspend fun recover(memberId: String?, access: String): OnlineRestore? = withContext(work) { recoverLocked(memberId, access) }
+
+    private suspend fun recoverLocked(memberId: String?, access: String): OnlineRestore? = mutex.withLock {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return null
         if (notebook.memberId != memberId || onFirebase().first() || folder().first() != null) return null
         if (transports.isLinkedToFirebase(notebook.notebookId)) return null
@@ -233,7 +250,9 @@ class SyncRunner @Inject constructor(
      * téléphones. Interrompu, il suffit de recommencer.
      * @return ce qui a empêché, ou `null`.
      */
-    suspend fun eraseOnline(): SyncFailure? = mutex.withLock {
+    suspend fun eraseOnline(): SyncFailure? = withContext(work) { eraseOnlineLocked() }
+
+    private suspend fun eraseOnlineLocked(): SyncFailure? = mutex.withLock {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: error("Carnet pas encore configuré")
         if (!runLocked()) {
             val reason = (mutableStatus.value as? SyncStatus.Failed)?.reason
@@ -249,7 +268,9 @@ class SyncRunner @Inject constructor(
     }
 
     /** Revient au dossier partagé, qui reçoit alors tout ce qui a été fait entre-temps. Le carnet reste sur Firebase. */
-    suspend fun useFolder() = mutex.withLock { switchTo(null) }
+    suspend fun useFolder() = withContext(work) { useFolderLocked() }
+
+    private suspend fun useFolderLocked() = mutex.withLock { switchTo(null) }
 
     /** D'un bloc : sinon, une coupure laisserait le nouveau transport avec le curseur de l'ancien. */
     private suspend fun switchTo(transport: String?) {
@@ -265,7 +286,7 @@ class SyncRunner @Inject constructor(
     }
 
     /** @return faux si la synchro n'a pas pu se faire (pas de carnet, pas de transport, transport inaccessible). */
-    suspend fun run(): Boolean = mutex.withLock { runLocked() }
+    suspend fun run(): Boolean = withContext(work) { mutex.withLock { runLocked() } }
 
     private suspend fun runLocked(): Boolean {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
