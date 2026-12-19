@@ -205,6 +205,9 @@
     <string name="devices_owner_only">Seul le propriétaire du carnet peut inviter une autre personne ou retirer son téléphone.</string>
     <string name="devices_invite_body">Ce code donne accès à tout le carnet : ne le montre qu\'à la personne invitée. Elle le scanne avec l\'appareil photo de son téléphone, où Ajimi est installé. Il sert une seule fois, dans les 24 heures.</string>
     <string name="devices_remove">Retirer ce téléphone</string>
+    <string name="devices_remove_member">Retirer ce membre</string>
+    <string name="devices_remove_member_title">Retirer %1$s du carnet ?</string>
+    <string name="devices_remove_member_body">Tous ses téléphones perdent l\'accès au carnet en ligne, même ceux inscrits depuis l\'un d\'eux, et ses invitations ne valent plus rien. C\'est définitif : pour revenir, cette personne devra être invitée comme une nouvelle personne. Ce que ses téléphones ont déjà reçu y reste, et la clé du carnet ne change pas.</string>
     <string name="devices_remove_title">Retirer ce téléphone ?</string>
     <string name="devices_remove_body">Il n\'aura plus accès au carnet en ligne, mais garde ce qu\'il a déjà reçu. Pour y revenir, il lui faudra une nouvelle invitation. Les sauvegardes faites avec lui ne redonneront plus accès au carnet en ligne.</string>
     <string name="devices_erase">Effacer le carnet de Firebase</string>

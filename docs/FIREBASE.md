@@ -14,8 +14,9 @@ téléphone choisit, dans les Réglages : « Passer à Firebase » pour le propr
 |---|---|
 | Un inconnu | Rien lire, rien écrire, même avec la clé d'API et l'identifiant du carnet |
 | Un membre | Lire le carnet ; écrire sous son propre nom ; inviter ou retirer **ses** téléphones |
-| Le propriétaire (celui qui a créé le carnet) | En plus : inviter n'importe qui, retirer n'importe quel téléphone, envoyer les entrées d'un autre membre, effacer le carnet en ligne |
+| Le propriétaire (celui qui a créé le carnet) | En plus : inviter n'importe qui, retirer n'importe quel téléphone, envoyer les entrées d'un autre membre, retirer un membre, effacer le carnet en ligne |
 | Un téléphone retiré | Plus rien, pour de bon ; ses invitations en attente ne valent plus rien |
+| Un membre retiré (AJI-83) | Plus rien, sur aucun de ses téléphones, même ceux qu'il a inscrits lui-même ; plus d'invitation à son nom |
 
 - **Invitation** : un code tiré au hasard, valable une fois et 24 h au plus, fait pour un membre précis.
 - **Entrées d'un autre membre** : seul le propriétaire peut les envoyer, pour qu'un membre sans téléphone ne disparaisse
@@ -90,6 +91,10 @@ Réglages → « Téléphones du carnet » : qui a accès, inviter, retirer.
   coupées en deux. Sur un téléphone qui a déjà le carnet, l'appli refuse l'invitation d'un autre membre.
 - **Téléphone neuf ou appli réinstallée** : même invitation, depuis la ligne du membre. Tout le carnet revient.
 - **Téléphone retiré** : il l'est pour de bon, et garde ce qu'il a déjà. Pour revenir, il faut une nouvelle invitation.
+- **Membre retiré** (« Retirer ce membre », propriétaire seulement) : tous ses téléphones à la fois, y compris ceux qu'il
+  aurait inscrits en chaîne, d'un seul document `removed/{membre}` que les règles consultent. C'est définitif : pour revenir,
+  il faudrait l'inviter comme une nouvelle personne. **La clé du carnet ne change pas** : il garde ce qu'il a reçu, et peut
+  lire ce qu'il aurait copié de la base avant. Rien de ce qui arrive ensuite ne lui parvient.
 - **Coupure en rejoignant** : ouvrir à nouveau la même invitation sur le même téléphone.
 - **Projet affiché** : la confirmation montre le projet de l'invitation. Ce doit être celui du carnet.
 - **« Le carnet en ligne ne contient rien de ce que ce téléphone connaît »** : le téléphone a des entrées, et aucune

@@ -26,8 +26,17 @@ import javax.inject.Inject
 /** @param removable ce téléphone-ci ne se retire pas lui-même : il suffit de revenir au dossier. */
 data class DeviceRow(val uid: String, val joinedAt: Instant, val isMe: Boolean, val removable: Boolean)
 
-/** @param name `null` pour une personne dont le nom n'est pas encore arrivé. */
-data class MemberDevices(val memberId: String, val name: String?, val devices: List<DeviceRow>, val canInvite: Boolean)
+/**
+ * @param name `null` pour une personne dont le nom n'est pas encore arrivé.
+ * @param removable le propriétaire peut retirer cette personne, avec tous ses téléphones (AJI-83).
+ */
+data class MemberDevices(
+    val memberId: String,
+    val name: String?,
+    val devices: List<DeviceRow>,
+    val canInvite: Boolean,
+    val removable: Boolean = false,
+)
 
 data class DevicesUiState(
     val busy: Boolean = true,
@@ -42,11 +51,11 @@ data class DevicesUiState(
     val invitation: String? = null,
 )
 
-/** Un membre gère ses propres téléphones ; le propriétaire, ceux de tout le monde. */
+/** Un membre gère ses propres téléphones ; le propriétaire, ceux de tout le monde. Un membre retiré n'apparaît plus. */
 internal fun memberDevices(online: NotebookDevices, members: List<MemberEntity>, myMemberId: String): List<MemberDevices> {
     val names = members.associate { it.id to it.name }
     val byMember = online.devices.groupBy { it.memberId }
-    val ids = listOf(myMemberId) + (names.keys + byMember.keys - myMemberId).sortedBy { names[it]?.lowercase() ?: "￿" }
+    val ids = listOf(myMemberId) + (names.keys + byMember.keys - myMemberId - online.removed).sortedBy { names[it]?.lowercase() ?: "￿" }
     return ids.map { id ->
         val mine = online.owner || id == myMemberId
         MemberDevices(
@@ -54,6 +63,7 @@ internal fun memberDevices(online: NotebookDevices, members: List<MemberEntity>,
             name = names[id]?.takeIf(String::isNotBlank),
             devices = byMember[id].orEmpty().map { DeviceRow(it.uid, it.joinedAt, it.uid == online.me, mine && it.uid != online.me) },
             canInvite = mine,
+            removable = online.owner && id != myMemberId,
         )
     }
 }
@@ -81,6 +91,11 @@ class DevicesViewModel @Inject constructor(
 
     fun remove(uid: String) = act {
         link.remove(it.notebookId, uid)
+        load(it)
+    }
+
+    fun removeMember(memberId: String) = act {
+        link.removeMember(it.notebookId, memberId)
         load(it)
     }
 
