@@ -8,7 +8,7 @@ fonctionnalité qui touche aux permissions, au réseau, aux fichiers ou à la sy
 | Permission | Pourquoi | Quand |
 |---|---|---|
 | `INTERNET` | Mises à jour depuis GitHub (AJI-26), recherche d'adresse Nominatim (AJI-11) | Sur action de l'utilisateur seulement |
-| `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) ; ouvrir la carte là où l'on est (AJI-65) | Demandée au premier appui, ou une seule fois à la première ouverture de la carte, jamais au lancement ; lue une fois, sans suivi ; jamais la position précise. Refusée, la carte s'ouvre sur la zone où il y a le plus de restos |
+| `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) ; ouvrir la carte là où l'on est (AJI-65) | Demandée au premier appui, ou une seule fois à la première ouverture de la carte, jamais au lancement ; lue une fois, sans suivi, auprès de tous les fournisseurs à la fois (réseau, GPS : AJI-107) ; jamais la position précise, Android arrondit ce qu'il renvoie. Refusée, la carte s'ouvre sur la zone où il y a le plus de restos |
 | `POST_NOTIFICATIONS` | Rappels des sorties prévues (AJI-29) ; fiches ajoutées ou modifiées par les autres membres (AJI-30) ; rappels « ça fait longtemps » (AJI-24) ; nouveaux succès (AJI-58) | Demandée en enregistrant une sortie avec rappel, depuis l'agenda, ou en activant « Prévenir des changements », « Rappels “ça fait longtemps” » ou « Nouveaux succès » ; refusée, rien ne s'affiche, rien d'autre ne change |
 | `REQUEST_INSTALL_PACKAGES` | Installer une mise à jour téléchargée et vérifiée | Android la fait accorder dans ses réglages, une fois |
 | `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` | Ajoutées par WorkManager pour la synchro en arrière-plan | Permissions « normales », sans demande à l'utilisateur |
