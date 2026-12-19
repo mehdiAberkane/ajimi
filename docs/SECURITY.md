@@ -3,6 +3,12 @@
 Revue faite pour AJI-13, sur l'ensemble de la V1 (AJI-1 à AJI-12). À relire à chaque nouvelle
 fonctionnalité qui touche aux permissions, au réseau, aux fichiers ou à la synchro.
 
+## Signaler une faille
+
+Une faille de sécurité ou un risque pour la vie privée se signale en privé, jamais dans une issue publique :
+onglet **Security** du dépôt, puis **Report a vulnerability** (signalement privé de GitHub). Seuls les responsables du
+dépôt le lisent. Décrire la version d'Ajimi, ce qui est exposé et comment le reproduire, avec des données inventées.
+
 ## Permissions
 
 | Permission | Pourquoi | Quand |
