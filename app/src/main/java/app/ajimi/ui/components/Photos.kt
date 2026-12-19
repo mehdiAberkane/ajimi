@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -37,12 +38,47 @@ import java.util.UUID
 
 private const val MAX_DECODE_SIDE = 4 * PhotoSize.MAX_SIDE
 
+/** Taille de vignette au-delà de laquelle une image n'est pas gardée en mémoire (la visionneuse, en 1600 px). */
+private const val THUMBNAIL_MAX_PX = 256
+
+/**
+ * Les vignettes déjà décodées, par empreinte : une photo du carnet ne change jamais de contenu, la clé suffit.
+ * Évite de relire et redécoder les fichiers à chaque retour sur la fiche ou au défilement des visites.
+ */
+internal object ThumbnailCache {
+    private const val MAX_BYTES = 16 * 1024 * 1024
+
+    private val cache = object : LruCache<String, ImageBitmap>(MAX_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
+
+    fun key(sha256: String, targetPx: Int) = "$sha256@$targetPx"
+
+    operator fun get(key: String): ImageBitmap? = cache.get(key)
+
+    operator fun set(key: String, bitmap: ImageBitmap) {
+        cache.put(key, bitmap)
+    }
+}
+
 /** Charge une photo du carnet, sous-échantillonnée pour [targetPx] ; `null` si elle n'est pas (encore) là. */
 @Composable
 fun rememberPhoto(sha256: String, targetPx: Int): ImageBitmap? {
     val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, sha256, targetPx) {
-        value = withContext(Dispatchers.IO) { loadPhoto(context, sha256, targetPx)?.asImageBitmap() }
+    val cacheable = targetPx <= THUMBNAIL_MAX_PX
+    val key = ThumbnailCache.key(sha256, targetPx)
+    val cached = if (cacheable) ThumbnailCache[key] else null
+    val bitmap by produceState(cached, sha256, targetPx) {
+        // Relu ici, pas seulement à la première composition : la même vignette peut changer de photo.
+        val hit = if (cacheable) ThumbnailCache[key] else null
+        if (hit != null) {
+            value = hit
+            return@produceState
+        }
+        val loaded = withContext(Dispatchers.IO) { loadPhoto(context, sha256, targetPx)?.asImageBitmap() }
+        // Une photo absente n'est pas retenue : elle peut arriver par la synchro.
+        if (loaded != null && cacheable) ThumbnailCache[key] = loaded
+        value = loaded
     }
     return bitmap
 }
@@ -63,7 +99,7 @@ private fun loadPhoto(context: Context, sha256: String, targetPx: Int): Bitmap? 
 /** Une vignette carrée ; un nuage tant que la photo d'un autre membre n'est pas arrivée. */
 @Composable
 fun PhotoThumbnail(sha256: String, size: Dp, modifier: Modifier = Modifier) {
-    val image = rememberPhoto(sha256, targetPx = 256)
+    val image = rememberPhoto(sha256, targetPx = THUMBNAIL_MAX_PX)
     Box(
         modifier
             .size(size)
