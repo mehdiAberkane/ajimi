@@ -18,6 +18,7 @@ Règles :
 - **La synchro est pensée pour le serveur (option B)**, même si la V1 passe par un dossier partagé : rien hors de `sync/` ne doit savoir qu'il y a des fichiers.
 - Identifiants UUIDv7, horloge hybride (HLC), suppressions douces, auteur = membre (pas appareil), `schemaVersion` sur chaque entrée.
 - Toute évolution du schéma Room passe par une migration et un nouveau schéma exporté dans `app/schemas/`, jamais par `fallbackToDestructiveMigration`. `MigrationTest` ouvre la base d'aujourd'hui depuis chaque ancien schéma.
+- Parcours clés de l'appli (créer un carnet, ajouter un resto, une visite notée, « Testés ») : `KeyJourneysTest`, toute l'appli sous Robolectric, à chaque PR. Un changement d'écran qui casse un parcours met ce test à jour, avec des données inventées.
 - Les cas d'usage du domaine ne portent pas d'annotations : ils sont construits dans `di/`.
 
 ## 2. Sécurité et vie privée (dépôt public)
