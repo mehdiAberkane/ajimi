@@ -756,4 +756,17 @@
         <item quantity="many">%d fiches retrouvées par le dernier lot</item>
         <item quantity="other">%d fiches retrouvées par le dernier lot</item>
     </plurals>
+    <string name="google_info_title">Selon Google</string>
+    <string name="google_info_gone">Ce lieu n\'existe plus chez Google.</string>
+    <string name="google_info_offline">Infos Google indisponibles hors connexion.</string>
+    <string name="google_info_quota">Plafond de la clé Google atteint : les infos reviendront plus tard.</string>
+    <string name="google_info_key">Google refuse la clé de ce téléphone : vérifie-la dans Réglages.</string>
+    <string name="google_info_closed">Fermé définitivement, selon Google</string>
+    <string name="google_info_website">Site</string>
+    <string name="google_info_open_maps">Voir dans Google Maps</string>
+    <plurals name="google_info_reviews">
+        <item quantity="one">%d avis</item>
+        <item quantity="many">%d avis</item>
+        <item quantity="other">%d avis</item>
+    </plurals>
 </resources>

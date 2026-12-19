@@ -50,6 +50,24 @@ enum class PlacesRefusal {
 
 class PlacesRefusedException(val reason: PlacesRefusal, val api: PlacesApi) : IOException("Google refuse la demande : $reason")
 
+/**
+ * Ce que Google dit d'un lieu, montré tel quel le temps de l'écran (AJI-106). Les textes sont vides quand Google ne
+ * les donne pas.
+ */
+data class PlaceInfo(
+    val address: String = "",
+    /** Une ligne par jour, déjà mise en forme par Google. */
+    val hours: List<String> = emptyList(),
+    val phone: String = "",
+    val website: String = "",
+    val priceLevel: Int? = null,
+    val rating: Double? = null,
+    val ratingCount: Int = 0,
+    val type: String = "",
+    val mapsUrl: String = "",
+    val closed: Boolean = false,
+)
+
 /** Ce que Google a fait d'un lien. */
 sealed interface Resolution {
     data class Found(val placeId: String) : Resolution
@@ -115,6 +133,34 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
         }
     }
 
+    /**
+     * Les infos d'un lieu, pour l'écran seulement : jamais en base (conditions de Google, § 3.3.2).
+     * @return `null` si le lieu n'existe plus chez Google.
+     * @throws PlacesRefusedException si la clé est refusée ou le quota atteint. @throws IOException sinon.
+     */
+    suspend fun details(key: String, placeId: String): PlaceInfo? {
+        require(GooglePlace.isId(placeId)) { "Place ID invalide" }
+        val reply = http.send("$PLACES/places/$placeId?languageCode=fr", headers(key) + ("X-Goog-FieldMask" to DETAIL_FIELDS), null)
+        if (reply.status == 404) return null
+        if (reply.status !in 200..299) {
+            refusal(reply, PlacesApi.PLACES, acceptBadRequest = false)
+        }
+        val place = parse(reply.body) ?: throw IOException("Réponse illisible")
+        val hours = (place["regularOpeningHours"] as? JsonObject)?.get("weekdayDescriptions") as? JsonArray
+        return PlaceInfo(
+            address = place.string("formattedAddress").orEmpty(),
+            hours = hours.orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
+            phone = place.string("nationalPhoneNumber").orEmpty(),
+            website = place.string("websiteUri").orEmpty(),
+            priceLevel = PRICE_LEVELS[place.string("priceLevel")],
+            rating = (place["rating"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.takeIf { it in 1.0..5.0 },
+            ratingCount = (place["userRatingCount"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 0,
+            type = (place["primaryTypeDisplayName"] as? JsonObject)?.string("text").orEmpty(),
+            mapsUrl = place.string("googleMapsUri").orEmpty(),
+            closed = place.string("businessStatus") == "CLOSED_PERMANENTLY",
+        )
+    }
+
     private fun headers(key: String): Map<String, String> = buildMap {
         put("X-Goog-Api-Key", key)
         app?.let {
@@ -142,6 +188,18 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
 
     companion object {
         const val MAX_URLS = 20
+
+        /** Les champs demandés, et rien d'autre : chacun peut changer le palier facturé. */
+        private const val DETAIL_FIELDS = "formattedAddress,regularOpeningHours.weekdayDescriptions,nationalPhoneNumber,websiteUri," +
+            "priceLevel,rating,userRatingCount,primaryTypeDisplayName,googleMapsUri,businessStatus"
+
+        /** Les gammes de prix de Google, sur l'échelle d'Ajimi (€ à €€€€). */
+        private val PRICE_LEVELS = mapOf(
+            "PRICE_LEVEL_INEXPENSIVE" to 1,
+            "PRICE_LEVEL_MODERATE" to 2,
+            "PRICE_LEVEL_EXPENSIVE" to 3,
+            "PRICE_LEVEL_VERY_EXPENSIVE" to 4,
+        )
         private const val MAPS_TOOLS = "https://mapstools.googleapis.com"
         private const val PLACES = "https://places.googleapis.com/v1"
 

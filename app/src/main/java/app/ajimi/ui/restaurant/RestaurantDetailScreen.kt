@@ -116,6 +116,7 @@ fun RestaurantDetailScreen(
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
 
+    val google by viewModel.google.collectAsStateWithLifecycle()
     when (val current = state) {
         RestaurantDetailState.Loading -> Unit
         RestaurantDetailState.Gone -> LaunchedEffect(Unit) { onGone() }
@@ -128,6 +129,7 @@ fun RestaurantDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 RestaurantInfo(current.restaurant, current.average, current.criteria)
+                GoogleInfoCard(google)
                 if (current.recommended.isNotEmpty()) RecommendedSection(current.recommended)
                 if (current.tastedDishes.isNotEmpty()) TastedDishesSection(current.tastedDishes)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

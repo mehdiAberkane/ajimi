@@ -116,6 +116,7 @@ class PlacesAccess @Inject constructor(@ApplicationContext context: Context, dao
     val app: AndroidApp? = androidApp(context)
     val places = GooglePlaces(UrlConnectionPlacesHttp, app)
     val key = PlacesKey(FileTextStore(File(dir, "key")), KeystoreSecretBox("ajimi-places"), places)
+    val loader = GooglePlaceLoader(places, key::get)
     val search = PlaceIdSearch(
         dao,
         session,
