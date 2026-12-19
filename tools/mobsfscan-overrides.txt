@@ -1,0 +1,7 @@
+# Versions imposées par-dessus les dépendances de mobsfscan (AJI-76) : libsast fige semgrep 1.172, qui entraîne
+# des versions de PyJWT, mcp, opentelemetry et wcmatch touchées par des failles connues (alertes Dependabot).
+# Ces modules ne servent pas à l'analyse locale, mais l'outil de CI reste à jour. Testé : témoin et analyse.
+semgrep==1.189.0
+mcp>=1.30.0,<2
+pyjwt[crypto]>=2.15.0,<3
+wcmatch>=11.2,<12
