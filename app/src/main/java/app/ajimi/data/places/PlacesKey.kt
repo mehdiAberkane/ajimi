@@ -130,8 +130,7 @@ class PlacesAccess @Inject constructor(@ApplicationContext context: Context, dao
         fun androidApp(context: Context): AndroidApp? = runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
             val cert = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return null
-            // Empreinte imposée par Google pour la restriction de clé, pas un usage cryptographique.
-            val sha1 = MessageDigest.getInstance("SHA-1").digest(cert.toByteArray()) // mobsf-ignore: android_kotlin_sha1
+            val sha1 = MessageDigest.getInstance("SHA-1").digest(cert.toByteArray())
             AndroidApp(context.packageName, sha1.joinToString("") { "%02X".format(it) })
         }.getOrNull()
     }

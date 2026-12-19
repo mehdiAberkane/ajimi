@@ -9,3 +9,6 @@
     # StrandHogg 2.0 est corrigé depuis Android 10 (API 29), le minSdk de l'appli. mobsfscan lit le manifeste
     # sans le minSdk, déclaré dans app/build.gradle.kts, et suppose donc un Android plus ancien.
     - android_task_hijacking2
+    # SHA-1 de PlacesKey.androidApp : l'empreinte du certificat que Google impose pour restreindre la clé
+    # Places à l'appli, pas un usage cryptographique. Même exception déjà classée dans CodeQL (alerte 3).
+    - android_kotlin_sha1
