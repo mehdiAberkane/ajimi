@@ -184,6 +184,8 @@ class BackupRestoreTest {
                 Backup.JOURNAL to (listOf("pas du json", foreign, tooLong) + lines).joinToString("\n"),
                 "photos/$sha.webp" to "pas la bonne photo",
                 "photos/../../evil.webp" to "x",
+                "/photos/${"b".repeat(64)}.webp" to "x",
+                "photos/$sha.webp/../../../evil.webp" to "x",
                 "autre.txt" to "ignoré",
             ),
         )

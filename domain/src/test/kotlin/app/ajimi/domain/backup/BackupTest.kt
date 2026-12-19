@@ -54,6 +54,25 @@ class BackupTest {
     }
 
     @Test
+    fun `a trapped name never becomes a photo (zip slip)`() {
+        val hash = "a".repeat(64)
+        listOf(
+            "/photos/$hash.webp",
+            "/data/data/app.ajimi/files/photos/$hash.webp",
+            "photos/$hash.webp/../../../x.webp",
+            "photos/../../$hash.webp",
+            "photos/./$hash.webp",
+            "photos/sub/$hash.webp",
+            "photos\\..\\$hash.webp",
+            "photos/$hash.webp\u0000.png",
+            "photos/$hash.webp.webp",
+            "photos/${hash.dropLast(1)}.webp",
+            "photos/${hash}a.webp",
+            "PHOTOS/$hash.webp",
+        ).forEach { assertNull(Backup.photoHash(it), it) }
+    }
+
+    @Test
     fun `CSV cells are quoted and formulas are neutralised`() {
         assertEquals("Chez Lu", CsvWriter.cell("Chez Lu"))
         assertEquals("\"a;b\"", CsvWriter.cell("a;b"))
