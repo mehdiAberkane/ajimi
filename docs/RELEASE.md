@@ -31,14 +31,30 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-Le workflow `Release` relance la CI, construit l'APK **sans** les secrets, le signe dans l'environnement `release`
-puis publie la release avec :
+Le workflow `Release` relance la CI, construit l'APK **sans** les secrets, le signe dans l'environnement `release`,
+atteste sa provenance (sans la clé) puis publie la release avec :
 
 - `ajimi-X.Y.Z.apk` ;
 - `ajimi-X.Y.Z.apk.sha256` ;
 - `ajimi-X.Y.Z.cdx.json` : l'inventaire (SBOM CycloneDX) des bibliothèques livrées dans l'APK ;
 - `latest.json` (version, `versionCode`, SHA-256, adresse de l'APK, notes) que lit le bouton
   « Vérifier les mises à jour » de l'app.
+
+## Vérifier qu'un APK sort bien de ce dépôt
+
+Chaque APK publié a une **attestation de provenance** GitHub (AJI-78) : une preuve publique, signée avec Sigstore,
+qu'il a été construit par le workflow `release.yml` de ce dépôt, à partir d'un tag donné. Avec la CLI GitHub :
+
+```bash
+gh attestation verify ajimi-X.Y.Z.apk --repo mehdiAberkane/ajimi
+```
+
+La commande affiche le dépôt, le workflow et le commit d'origine. Elle échoue si l'APK a été modifié, même d'un
+octet, ou s'il ne vient pas de ce dépôt. Le workflow la lance lui-même avant de publier, sur l'APK et sur une copie
+modifiée qui doit être refusée.
+
+L'attestation complète l'empreinte `.sha256` et la vérification de signature faite par l'app : l'empreinte prouve que
+le fichier n'a pas changé depuis la release, l'attestation dit d'où il vient.
 
 `versionCode = X*10000 + Y*100 + Z` : Y et Z restent sous 100, et chaque tag doit être plus grand que le précédent.
 

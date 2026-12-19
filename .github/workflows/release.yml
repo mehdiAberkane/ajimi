@@ -7,6 +7,8 @@
 #   secret, et transmet l'APK non signé avec son empreinte ; « sign » n'exécute rien du dépôt ni de
 #   ses dépendances (ni checkout, ni Gradle) : il vérifie l'empreinte, aligne, signe et publie.
 #   Une dépendance compromise ne tourne donc jamais sur la machine qui reçoit la clé.
+# - « publish », sans la clé, atteste la provenance de l'APK signé (AJI-78) puis publie la release :
+#   `gh attestation verify ajimi-X.Y.Z.apk --repo <dépôt>` prouve qu'il sort de ce workflow (docs/RELEASE.md).
 # - Le keystore vit uniquement dans l'environnement GitHub « release » (à restreindre aux tags v*.*.*).
 name: Release
 
@@ -107,8 +109,9 @@ jobs:
     environment: release
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    permissions:
-      contents: write
+    permissions: {}
+    outputs:
+      sha256: ${{ steps.latest.outputs.sha256 }}
     steps:
       # Pas de checkout : rien du dépôt ni de ses dépendances ne s'exécute ici.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -151,6 +154,7 @@ jobs:
           "$bt/apksigner" verify --print-certs "dist/ajimi-$VERSION.apk" | grep -i 'SHA-256'
 
       - name: Écrire latest.json et le SHA-256
+        id: latest
         env:
           VERSION: ${{ needs.build.outputs.version }}
           NOTES: ${{ runner.temp }}/unsigned/notes.md
@@ -161,7 +165,9 @@ jobs:
           apk="ajimi-$VERSION.apk"
           sha=$(sha256sum "dist/$apk" | cut -d' ' -f1)
           echo "$sha  $apk" > "dist/$apk.sha256"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
           cp "$RUNNER_TEMP/unsigned/sbom.cdx.json" "dist/ajimi-$VERSION.cdx.json"
+          cp "$NOTES" dist/notes.md
           IFS=. read -r major minor patch <<< "$VERSION"
           code=$((major * 10000 + minor * 100 + patch))
           jq -n \
@@ -172,13 +178,69 @@ jobs:
             > dist/latest.json
           cat dist/latest.json
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Attester et publier
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      # Ni clé ni checkout : l'APK est déjà signé.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Vérifier l'empreinte de l'APK signé reçu
+        env:
+          EXPECTED: ${{ needs.sign.outputs.sha256 }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Empreinte attendue absente"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::Version invalide"; exit 1; }
+          echo "$EXPECTED  dist/ajimi-$VERSION.apk" | sha256sum -c -
+
+      # Attestation publique (Sigstore), liée à ce dépôt, à ce workflow et à ce tag.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/ajimi-${{ needs.build.outputs.version }}.apk
+
+      # La preuve doit tenir avant de publier : l'APK passe, une copie modifiée d'un octet échoue.
+      - name: Vérifier l'attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apk="dist/ajimi-$VERSION.apk"
+          gh attestation verify "$apk" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/release.yml"
+          cp "$apk" "$RUNNER_TEMP/tampered.apk"
+          printf 'x' >> "$RUNNER_TEMP/tampered.apk"
+          if gh attestation verify "$RUNNER_TEMP/tampered.apk" --repo "$REPO" > /dev/null 2>&1; then
+            echo "::error::Une copie modifiée de l'APK passe la vérification"; exit 1
+          fi
+          echo "Une copie modifiée est bien refusée."
+
       - name: Publier la release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
-          NOTES: ${{ runner.temp }}/unsigned/notes.md
+          NOTES: dist/notes.md
           REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG_NAME" dist/* \
+          set -euo pipefail
+          gh release create "$TAG_NAME" dist/ajimi-* dist/latest.json \
             --repo "$REPO" --title "Ajimi $VERSION" --notes-file "$NOTES"
