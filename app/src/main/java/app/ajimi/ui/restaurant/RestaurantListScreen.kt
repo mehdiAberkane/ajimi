@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +14,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
@@ -75,7 +80,8 @@ import app.ajimi.ui.cuisine.CuisineDialog
 fun RestaurantListScreen(tried: Boolean, onOpen: (String) -> Unit, viewModel: RestaurantListViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val current = state ?: return
-    val items = if (tried) current.lists.tried else current.lists.toTry
+    val tab = current.tab(tried)
+    val items = tab.items
     val filtering = tried && current.withPerson != null
 
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -105,23 +111,30 @@ fun RestaurantListScreen(tried: Boolean, onOpen: (String) -> Unit, viewModel: Re
         } else if (current.hasRestaurants || query.isNotEmpty()) {
             SearchField(query, viewModel::search)
         }
-        if (query.isNotBlank()) {
+        val searching = query.isNotBlank()
+        if (current.hasRestaurants) {
+            FilterBar(
+                tab = tab,
+                filter = current.filter,
+                // La recherche classe par pertinence, et cherche dans tout le carnet, « avec qui » compris.
+                sortable = !searching,
+                people = if (tried && !searching) current.people else emptyList(),
+                withPerson = current.withPerson,
+                tried = tried,
+                viewModel = viewModel,
+            )
+        }
+        if (current.filter.active && !searching) {
+            FilterSummary(items.size, tab.total, viewModel::clearFilters)
+        }
+        if (searching) {
             results?.let { SearchResultList(it, rows) }
             return@Column
         }
-        if (current.hasRestaurants) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (tried && current.people.isNotEmpty()) PersonFilter(current.people, current.withPerson, viewModel::filterWith)
-                FilterChip(
-                    selected = current.withoutCuisine,
-                    onClick = { viewModel.filterWithoutCuisine(!current.withoutCuisine) },
-                    label = { Text(stringResource(R.string.filter_without_cuisine)) },
-                )
-            }
-        }
         when {
-            items.isNotEmpty() -> RestaurantList(items, tried, rows)
-            current.withoutCuisine -> EmptyState(stringResource(R.string.filter_without_cuisine_empty), "")
+            // Un autre filtre ou un autre tri repart du haut ; au retour d'une fiche, on retrouve sa place.
+            items.isNotEmpty() -> key(current.filter, tab.sort, current.withPerson?.id) { RestaurantList(items, tried, rows) }
+            current.filter.active -> EmptyState(stringResource(R.string.filter_none_match), "")
             filtering -> EmptyState(stringResource(R.string.filter_empty), "")
             else -> EmptyLists(tried)
         }
@@ -157,6 +170,138 @@ fun RestaurantListScreen(tried: Boolean, onOpen: (String) -> Unit, viewModel: Re
     }
 }
 
+/** Le tri, « avec qui », puis un filtre par champ rempli dans l'onglet (AJI-68), dans une rangée qui défile. */
+@Composable
+private fun FilterBar(
+    tab: TabView,
+    filter: RestaurantFilter,
+    sortable: Boolean,
+    people: List<PersonSummary>,
+    withPerson: PersonSummary?,
+    tried: Boolean,
+    viewModel: RestaurantListViewModel,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (sortable) SortChip(tab.sort, tried) { viewModel.sort(tried, it) }
+        if (people.isNotEmpty()) PersonFilter(people, withPerson, viewModel::filterWith)
+        FilterField.entries.forEach { field ->
+            val values = tab.options[field].orEmpty()
+            if (values.isNotEmpty() || filter.keys(field).isNotEmpty()) {
+                FieldFilter(field, values, filter.keys(field), viewModel::toggleFilter, viewModel::clearFilter)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortChip(sort: RestaurantSort, tried: Boolean, onSort: (RestaurantSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = sort != RestaurantSort.default(tried),
+            onClick = { open = true },
+            label = { Text(stringResource(R.string.sort_label, stringResource(sortLabel(sort)))) },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            // Sans visite, « À tester » n'a pas de note.
+            RestaurantSort.entries.filter { tried || it != RestaurantSort.SCORE }.forEach { choice ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(sortLabel(choice))) },
+                    trailingIcon = if (choice == sort) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                    onClick = {
+                        open = false
+                        onSort(choice)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@StringRes
+private fun sortLabel(sort: RestaurantSort): Int = when (sort) {
+    RestaurantSort.NEWEST -> R.string.sort_newest
+    RestaurantSort.OLDEST -> R.string.sort_oldest
+    RestaurantSort.NAME -> R.string.sort_name
+    RestaurantSort.SCORE -> R.string.sort_score
+}
+
+/** Un champ : ses valeurs à cocher ; le menu reste ouvert pour en cocher plusieurs. */
+@Composable
+private fun FieldFilter(
+    field: FilterField,
+    values: List<FilterValue>,
+    keys: Set<String>,
+    onToggle: (FilterField, String) -> Unit,
+    onClear: (FilterField) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val name = stringResource(fieldName(field))
+    val chosen = values.filter { it.key in keys }
+    val label = when {
+        chosen.isEmpty() -> name
+        chosen.size == 1 -> valueLabel(field, chosen.single())
+        else -> stringResource(R.string.filter_many, name, chosen.size)
+    }
+    Box {
+        FilterChip(
+            selected = keys.isNotEmpty(),
+            onClick = { open = true },
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 400.dp)) {
+            if (keys.isNotEmpty()) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.filter_clear_field)) }, onClick = {
+                    open = false
+                    onClear(field)
+                })
+            }
+            values.forEach { value ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.filter_value_count, valueLabel(field, value), value.count)) },
+                    leadingIcon = { Checkbox(checked = value.key in keys, onCheckedChange = null) },
+                    onClick = { onToggle(field, value.key) },
+                )
+            }
+        }
+    }
+}
+
+@StringRes
+private fun fieldName(field: FilterField): Int = when (field) {
+    FilterField.CUISINE -> R.string.restaurant_cuisine
+    FilterField.DISTRICT -> R.string.restaurant_district
+    FilterField.PRICE -> R.string.restaurant_price
+    FilterField.TAG -> R.string.restaurant_tags
+    FilterField.RECOMMENDED_BY -> R.string.restaurant_recommended_by
+}
+
+@Composable
+private fun valueLabel(field: FilterField, value: FilterValue): String = when {
+    value.key.isEmpty() && field == FilterField.CUISINE -> stringResource(R.string.filter_without_cuisine)
+    value.key.isEmpty() -> stringResource(R.string.filter_unset)
+    field == FilterField.PRICE -> priceLabel(value.key.toInt())
+    else -> value.label
+}
+
+/** « 12 restos sur 340 » et de quoi tout effacer. */
+@Composable
+private fun FilterSummary(shown: Int, total: Int, onClear: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            pluralStringResource(R.plurals.filter_count, shown, shown, total),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onClear) { Text(stringResource(R.string.filter_clear_all)) }
+    }
+}
+
 /** Ce qu'un appui sur un resto fait : l'ouvrir, ou le cocher pendant une sélection ([selection] non nul). */
 private class RowActions(val selection: Set<String>?, val onOpen: (String) -> Unit, val onToggle: (String) -> Unit)
 
@@ -179,7 +324,7 @@ private fun SelectionBar(selection: Selection, onAll: () -> Unit, onCuisine: () 
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onAll, enabled = !selection.busy) { Text(stringResource(R.string.selection_all)) }
-            TextButton(onClick = onCuisine, enabled = !selection.busy) { Text(stringResource(R.string.restaurant_cuisine)) }
+            TextButton(onClick = onCuisine, enabled = !selection.busy) { Text(stringResource(R.string.selection_cuisine)) }
         }
         if (selection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     }

@@ -363,13 +363,29 @@
     <string name="filter_clear">Tout le monde</string>
     <string name="filter_empty">Aucun resto avec cette personne.</string>
     <string name="filter_without_cuisine">Sans type</string>
-    <string name="filter_without_cuisine_empty">Tous ces restos ont un type de cuisine.</string>
+    <string name="filter_unset">Non renseigné</string>
+    <string name="filter_many">%1$s (%2$d)</string>
+    <string name="filter_value_count">%1$s (%2$d)</string>
+    <string name="filter_clear_field">Effacer ce filtre</string>
+    <string name="filter_clear_all">Tout effacer</string>
+    <string name="filter_none_match">Aucun resto ne correspond à ces filtres.</string>
+    <plurals name="filter_count">
+        <item quantity="one">%1$d resto sur %2$d</item>
+        <item quantity="many">%1$d restos sur %2$d</item>
+        <item quantity="other">%1$d restos sur %2$d</item>
+    </plurals>
+    <string name="sort_label">Tri : %1$s</string>
+    <string name="sort_newest">Plus récents</string>
+    <string name="sort_oldest">Plus anciens</string>
+    <string name="sort_name">Nom</string>
+    <string name="sort_score">Note</string>
     <plurals name="selection_count">
         <item quantity="one">%d coché</item>
         <item quantity="many">%d cochés</item>
         <item quantity="other">%d cochés</item>
     </plurals>
     <string name="selection_all">Tout</string>
+    <string name="selection_cuisine">Donner un type</string>
     <string name="selection_cancel">Annuler la sélection</string>
     <string name="selection_replace_title">Donner le type « %1$s » ?</string>
     <plurals name="selection_replace_body">

@@ -2,18 +2,14 @@ package app.ajimi.data.restaurant
 
 import app.ajimi.data.CuisineRepository
 import app.ajimi.data.NoTransports
-import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.TestNotebook
-import app.ajimi.data.local.RestaurantEntity
-import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.data.sync.SyncTransport
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.sync.InMemorySyncBackend
-import app.ajimi.ui.restaurant.filterWithoutCuisine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
@@ -107,19 +103,5 @@ class CuisineAssignTest {
         val entries = journalSize()
         assertNull(cuisines.assign(ids, "x".repeat(200), keepExisting = false))
         assertEquals(entries, journalSize())
-    }
-
-    @Test
-    fun `the without-type filter keeps only restaurants to fill`() {
-        fun summary(name: String, cuisine: String, visits: Int) =
-            RestaurantSummary(RestaurantEntity(id = name, name = name, cuisine = cuisine), visits, null, null)
-        val lists = RestaurantLists(
-            toTry = listOf(summary("a", "", 0), summary("b", "Thaï", 0)),
-            tried = listOf(summary("c", "Grec", 1), summary("d", "", 1)),
-        )
-        assertEquals(lists, filterWithoutCuisine(lists, on = false))
-        val filtered = filterWithoutCuisine(lists, on = true)
-        assertEquals(listOf("a"), filtered.toTry.map { it.restaurant.id })
-        assertEquals(listOf("d"), filtered.tried.map { it.restaurant.id })
     }
 }
