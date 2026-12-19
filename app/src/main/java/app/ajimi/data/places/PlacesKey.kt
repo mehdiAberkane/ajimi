@@ -115,6 +115,7 @@ class PlacesAccess @Inject constructor(@ApplicationContext context: Context) {
         fun androidApp(context: Context): AndroidApp? = runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
             val cert = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return null
+            // SHA-1 imposé par Google pour restreindre une clé à une appli Android : une empreinte, pas une protection.
             val sha1 = MessageDigest.getInstance("SHA-1").digest(cert.toByteArray())
             AndroidApp(context.packageName, sha1.joinToString("") { "%02X".format(it) })
         }.getOrNull()
