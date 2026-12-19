@@ -1,0 +1,65 @@
+package app.ajimi.ui.map
+
+import app.ajimi.data.RestaurantLists
+import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.data.local.RestaurantSummary
+import app.ajimi.ui.restaurant.FilterField
+import app.ajimi.ui.restaurant.RestaurantFilter
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class MapContentTest {
+    private fun resto(id: String, cuisine: String = "", at: Pair<Double, Double>? = 48.85 to 2.35, visits: Int = 0) = RestaurantSummary(
+        RestaurantEntity(id, name = id, cuisine = cuisine, latitude = at?.first, longitude = at?.second),
+        visits,
+        if (visits > 0) 8.0 else null,
+        null,
+    )
+
+    private val lists = RestaurantLists(
+        toTry = listOf(resto("Lu", "Japonais"), resto("Za", "Italien"), resto("Ko", "japonais", at = null)),
+        tried = listOf(resto("Bo", "Japonais", visits = 1), resto("Ki", "Thaï", visits = 2)),
+    )
+
+    private fun MapContent.ids() = pins.pins.map { it.id }.toSet()
+
+    @Test
+    fun `without filters, every resto with a position is on the map`() {
+        val all = mapContent(lists, MapFilter(), null)
+        assertEquals(setOf("Lu", "Za", "Bo", "Ki"), all.ids())
+        assertEquals(5 to 5, all.shown to all.total)
+        assertEquals(1, all.pins.withoutPosition)
+        assertFalse(all.filter.active)
+        assertTrue(all.anyPin)
+    }
+
+    @Test
+    fun `a cuisine keeps only its pins, and counts those off the map too`() {
+        val japanese = mapContent(lists, MapFilter(fields = RestaurantFilter().toggle(FilterField.CUISINE, "japonais")), null)
+        assertEquals(setOf("Lu", "Bo"), japanese.ids())
+        assertEquals(3 to 5, japanese.shown to japanese.total)
+        assertTrue(japanese.filter.active)
+    }
+
+    @Test
+    fun `to try or tried keeps one list, and offers only its values`() {
+        val tried = mapContent(lists, MapFilter(tried = true), null)
+        assertEquals(setOf("Bo", "Ki"), tried.ids())
+        assertEquals(listOf("japonais", "thai"), tried.options.getValue(FilterField.CUISINE).map { it.key })
+        assertEquals(setOf("Lu", "Za"), mapContent(lists, MapFilter(tried = false), null).ids())
+    }
+
+    @Test
+    fun `a search keeps only what it found, together with the filters`() {
+        assertEquals(setOf("Lu", "Ki"), mapContent(lists, MapFilter(), setOf("Lu", "Ki", "Ko")).ids())
+        assertEquals(setOf("Ki"), mapContent(lists, MapFilter(tried = true), setOf("Lu", "Ki")).ids())
+        assertEquals(0, mapContent(lists, MapFilter(), emptySet()).shown)
+    }
+
+    @Test
+    fun `a notebook without any position has no map`() {
+        assertFalse(mapContent(RestaurantLists(toTry = listOf(resto("Ko", at = null))), MapFilter(), null).anyPin)
+    }
+}
