@@ -43,6 +43,7 @@ fun DevicesScreen(viewModel: DevicesViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     var erasing by rememberSaveable { mutableStateOf(false) }
+    var removingMember by rememberSaveable { mutableStateOf<String?>(null) }
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -54,7 +55,13 @@ fun DevicesScreen(viewModel: DevicesViewModel = hiltViewModel()) {
         }
         if (state.erased) Text(stringResource(R.string.devices_erased), Modifier.padding(16.dp))
         state.members.forEach { member ->
-            MemberItem(member, enabled = !state.busy, onInvite = { viewModel.invite(member.memberId) }, onRemove = { removing = it })
+            MemberItem(
+                member,
+                enabled = !state.busy,
+                onInvite = { viewModel.invite(member.memberId) },
+                onRemove = { removing = it },
+                onRemoveMember = { removingMember = member.memberId },
+            )
             HorizontalDivider()
         }
         if (state.members.isNotEmpty()) {
@@ -94,6 +101,22 @@ fun DevicesScreen(viewModel: DevicesViewModel = hiltViewModel()) {
         )
     }
 
+    removingMember?.let { memberId ->
+        val name = state.members.firstOrNull { it.memberId == memberId }?.name ?: stringResource(R.string.devices_unnamed)
+        AlertDialog(
+            onDismissRequest = { removingMember = null },
+            title = { Text(stringResource(R.string.devices_remove_member_title, name)) },
+            text = { Text(stringResource(R.string.devices_remove_member_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removingMember = null
+                    viewModel.removeMember(memberId)
+                }) { Text(stringResource(R.string.devices_remove_member), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { removingMember = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
     state.invitation?.let { InviteDialog(it, stringResource(R.string.devices_invite_body), onDismiss = viewModel::closeInvitation) }
     removing?.let { uid ->
         AlertDialog(
@@ -112,7 +135,13 @@ fun DevicesScreen(viewModel: DevicesViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun MemberItem(member: MemberDevices, enabled: Boolean, onInvite: () -> Unit, onRemove: (String) -> Unit) {
+private fun MemberItem(
+    member: MemberDevices,
+    enabled: Boolean,
+    onInvite: () -> Unit,
+    onRemove: (String) -> Unit,
+    onRemoveMember: () -> Unit,
+) {
     ListItem(
         supportingContent = if (member.devices.isEmpty()) ({ Text(stringResource(R.string.devices_none)) }) else null,
         trailingContent = if (member.canInvite) {
@@ -135,6 +164,11 @@ private fun MemberItem(member: MemberDevices, enabled: Boolean, onInvite: () -> 
                 null
             },
         ) { Text(added) }
+    }
+    if (member.removable) {
+        TextButton(onClick = onRemoveMember, enabled = enabled, modifier = Modifier.padding(horizontal = 8.dp)) {
+            Text(stringResource(R.string.devices_remove_member), color = MaterialTheme.colorScheme.error)
+        }
     }
 }
 

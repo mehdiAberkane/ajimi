@@ -63,8 +63,15 @@ private data class OnlineAccess(val projectId: String, val apiKey: String, val k
 }
 
 /** @param me le compte de ce téléphone. @param owner ce téléphone est celui du propriétaire : il invite et retire qui il veut.
+ * @param removed les membres retirés du carnet, avec tous leurs téléphones (AJI-83).
  * @param closing l'effacement du carnet en ligne a commencé, et reste à finir. */
-data class NotebookDevices(val me: String, val owner: Boolean, val devices: List<Device>, val closing: Boolean = false)
+data class NotebookDevices(
+    val me: String,
+    val owner: Boolean,
+    val devices: List<Device>,
+    val closing: Boolean = false,
+    val removed: Set<String> = emptySet(),
+)
 
 /**
  * Ce qui relie ce téléphone à Firebase (AJI-72, AJI-80) : le projet, le compte anonyme et la clé du carnet.
@@ -229,10 +236,14 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
         val link = requireLink(notebookId)
         val me = account(link.config()).uid()
         if (link.closing) return NotebookDevices(me, link.owner, emptyList(), closing = true)
-        return NotebookDevices(me, link.owner, online(link, notebookId).devices())
+        val online = online(link, notebookId)
+        return NotebookDevices(me, link.owner, online.devices(), removed = online.removedMembers())
     }
 
     suspend fun remove(notebookId: String, uid: String) = online(requireLink(notebookId), notebookId).remove(uid)
+
+    /** Retire un membre et tous ses téléphones, pour de bon. Le propriétaire seulement. */
+    suspend fun removeMember(notebookId: String, memberId: String) = online(requireLink(notebookId), notebookId).removeMember(memberId)
 
     /** Invite un téléphone au nom de [memberId]. */
     suspend fun invite(notebookId: String, memberId: String, newMember: Boolean): Invitation {

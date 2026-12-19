@@ -341,6 +341,67 @@ class FirestoreRulesTest {
         owner.welcomes(Phone(guest.memberId)).let { assertEquals(OK, it.write()) }
     }
 
+    // --- Membre retiré (AJI-83) ---
+
+    private fun Phone.removes(memberId: String) = client.commit(Write("$root/removed/$memberId", mapOf("removedAt" to ServerTime)))
+
+    @Test
+    fun `a removed member loses every phone at once, even those added in a chain`() {
+        val owner = owner()
+        val a = owner.welcomes(Phone())
+        // Il inscrit B depuis A, puis C depuis B ; et prépare une invitation de plus, avant d'être retiré.
+        val b = a.welcomes(Phone(a.memberId))
+        val c = b.welcomes(Phone(a.memberId))
+        val (_, ready) = c.invite(a.memberId)
+        val entry = uuidV7()
+        assertEquals(OK, c.write(entry))
+
+        assertEquals(OK, owner.removes(a.memberId))
+
+        for (phone in listOf(a, b, c)) {
+            assertEquals(DENIED, phone.client.get(root))
+            assertEquals(DENIED, phone.client.list("$root/journal"))
+            assertEquals(DENIED, phone.client.list("$root/devices"))
+            assertEquals(DENIED, phone.write())
+            assertEquals(DENIED, phone.invite(a.memberId).first)
+            assertEquals(DENIED, phone.client.commit(phone.photo(), part()))
+        }
+        assertEquals(DENIED, Phone(a.memberId).join(ready), "invitation faite juste avant")
+        assertEquals(DENIED, owner.invite(a.memberId).first, "pas même par le propriétaire")
+        assertEquals(DENIED, owner.removes(a.memberId), "une fois")
+        assertEquals(DENIED, owner.client.commit(Write("$root/removed/${a.memberId}", null)), "ni annulé")
+        assertEquals(OK, owner.client.get("$root/journal/$entry"), "ses entrées restent")
+        assertEquals(OK, owner.client.get("$root/removed/${a.memberId}"))
+
+        // Quelqu'un d'autre peut toujours venir.
+        owner.welcomes(Phone()).let { assertEquals(OK, it.write()) }
+    }
+
+    @Test
+    fun `only the owner removes a member, never themself, at the server's time`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        val other = owner.welcomes(Phone())
+        assertEquals(DENIED, guest.removes(other.memberId))
+        assertEquals(DENIED, guest.removes(guest.memberId))
+        assertEquals(DENIED, Phone().removes(guest.memberId), "inconnu")
+        assertEquals(DENIED, firestore.client(null).commit(Write("$root/removed/${guest.memberId}", mapOf("removedAt" to ServerTime))))
+        assertEquals(DENIED, owner.removes(owner.memberId))
+        assertEquals(DENIED, owner.removes("pas-un-membre"))
+        assertEquals(
+            DENIED,
+            owner.client.commit(Write("$root/removed/${guest.memberId}", mapOf("removedAt" to Instant.now().minusSeconds(60)))),
+        )
+        assertEquals(
+            DENIED,
+            owner.client.commit(Write("$root/removed/${guest.memberId}", mapOf("removedAt" to ServerTime, "note" to "x"))),
+        )
+        assertEquals(OK, guest.write(), "rien n'a changé")
+        assertEquals(OK, owner.removes(guest.memberId))
+        assertEquals(OK, other.client.get("$root/removed/${guest.memberId}"), "les membres le voient")
+        assertEquals(DENIED, Phone().client.get("$root/removed/${guest.memberId}"))
+    }
+
     @Test
     fun `a member removes their own phones but not those of others`() {
         val owner = owner()

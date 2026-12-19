@@ -57,11 +57,12 @@ class FirebaseNotebook internal constructor(
 
     /** Les téléphones du carnet, du plus ancien au plus récent, sans ceux qui ont été retirés. */
     suspend fun devices(): List<Device> {
+        val removed = removedMembers()
         val devices = mutableListOf<Device>()
         eachDevice { document ->
             val memberId = document.text("memberId")
             val joinedAt = document.time("joinedAt")
-            if (memberId != null && joinedAt != null && document.time("revokedAt") == null) {
+            if (memberId != null && joinedAt != null && document.time("revokedAt") == null && memberId !in removed) {
                 devices += Device(document.id, memberId, joinedAt)
             }
         }
@@ -103,6 +104,19 @@ class FirebaseNotebook internal constructor(
         if (refused != null && devices().any { it.uid == uid }) throw AccessRefusedException()
     }
 
+    /** Les membres retirés ([removeMember]). */
+    suspend fun removedMembers(): Set<String> = firestore.some(root, "removed", emptyList(), MAX_REMOVED).map { it.id }.toSet()
+
+    /**
+     * Retire un membre et tous ses téléphones, pour de bon, y compris ceux qu'il inscrirait ensuite. Sans effet si c'est
+     * déjà fait.
+     * @throws AccessRefusedException si ce téléphone n'est pas celui du propriétaire, ou si [memberId] est le sien.
+     */
+    suspend fun removeMember(memberId: String) {
+        val refused = firestore.commit(listOf(SetDocument("$root/removed/$memberId", emptyMap(), serverTime = "removedAt")))
+        if (refused != null && memberId !in removedMembers()) throw AccessRefusedException()
+    }
+
     /** Vrai si l'effacement du carnet a commencé ([erase]). */
     suspend fun isClosed(): Boolean = firestore.get(listOf(root), fields = listOf("closedAt")).any { it.time("closedAt") != null }
 
@@ -133,6 +147,7 @@ class FirebaseNotebook internal constructor(
             (0 until parts).map { "${photo.path}/parts/$it" } + photo.path
         }
         eraseAll("journal", emptyList()) { listOf(it.path) }
+        eraseAll("removed", emptyList()) { listOf(it.path) }
         eraseAll("devices", emptyList()) { if (it.id == me) emptyList() else listOf(it.path) }
         delete(listOf("$root/devices/$me", root, "openings/$notebookId"))
     }
@@ -155,6 +170,9 @@ class FirebaseNotebook internal constructor(
         const val CODE_BYTES = 16
 
         const val MAX_DELETES = 400
+
+        /** Bien plus qu'un carnet entre amis n'en retirera jamais. */
+        const val MAX_REMOVED = 1000
 
         /** Un peu moins que le jour permis par les règles : le téléphone n'est jamais tout à fait à l'heure. */
         val INVITE_LIFE: Duration = Duration.ofMinutes(24 * 60 - 5)

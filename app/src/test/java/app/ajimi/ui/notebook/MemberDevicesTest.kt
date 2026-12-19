@@ -19,6 +19,13 @@ class MemberDevicesTest {
         assertNull(rows.last().name)
         assertEquals(4, rows.count { it.canInvite })
         assertEquals(setOf("b1", "b2", "x1"), rows.flatMap { it.devices }.filter { it.removable }.map { it.uid }.toSet())
+        assertEquals(listOf("b", "c", "x"), rows.filter { it.removable }.map { it.memberId }, "tout le monde sauf lui-même")
+    }
+
+    @Test
+    fun `a removed member is gone from the list`() {
+        val rows = memberDevices(NotebookDevices("a1", owner = true, devices, removed = setOf("b")), members, "a")
+        assertEquals(listOf("a", "c", "x"), rows.map { it.memberId })
     }
 
     @Test
@@ -28,5 +35,6 @@ class MemberDevicesTest {
         assertEquals(listOf("b"), rows.filter { it.canInvite }.map { it.memberId })
         assertEquals(listOf("b2"), rows.flatMap { it.devices }.filter { it.removable }.map { it.uid })
         assertEquals(listOf("b1"), rows.flatMap { it.devices }.filter { it.isMe }.map { it.uid })
+        assertEquals(emptyList(), rows.filter { it.removable })
     }
 }

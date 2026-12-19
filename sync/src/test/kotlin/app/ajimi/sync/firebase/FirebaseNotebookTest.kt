@@ -154,8 +154,9 @@ class FirebaseNotebookTest {
 
         // Coupé après quelques demandes, autant de fois qu'il faut.
         var cuts = 0
-        while (true) {
-            a.requestsLeft = 7
+        // Assez pour passer toutes les lectures du début et finir par le dernier effacement.
+        while (cuts < 100) {
+            a.requestsLeft = 10
             try {
                 a.notebook.erase()
                 break
@@ -168,6 +169,32 @@ class FirebaseNotebookTest {
         assertEquals(404, emulator.console.get("notebooks/$id"))
         assertEquals(404, emulator.console.get("openings/$id"))
         assertFailsWith<AccessRefusedException> { b.notebook.devices() }
+    }
+
+    @Test
+    fun `the owner removes a member with all their phones, once and for good`() = runTest {
+        open()
+        val a = Phone()
+        assertTrue(a.notebook.found(owner))
+        val member = uuidV7()
+        val b = Phone()
+        assertTrue(b.notebook.join(member, a.notebook.invite(member)))
+        val c = Phone()
+        assertTrue(c.notebook.join(member, b.notebook.invite(member)))
+        assertFailsWith<AccessRefusedException> { b.notebook.removeMember(owner) }
+        assertFailsWith<AccessRefusedException> { a.notebook.removeMember(owner) }
+
+        a.notebook.removeMember(member)
+        a.notebook.removeMember(member)
+        assertEquals(setOf(member), a.notebook.removedMembers())
+        assertEquals(setOf(owner), a.notebook.members())
+        assertFailsWith<AccessRefusedException> { c.notebook.devices() }
+        assertFailsWith<AccessRefusedException> { c.notebook.invite(member) }
+
+        // L'effacement emporte aussi la liste des retirés.
+        a.notebook.close()
+        a.notebook.erase()
+        assertEquals(emptyList(), emulator.console.below("notebooks/$id"))
     }
 
     @Test

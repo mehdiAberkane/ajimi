@@ -8,6 +8,7 @@ rules_version = '2';
 //   notebooks/{carnet}                 ownerId (membre), createdAt ; closedAt quand le propriétaire l'efface (AJI-81)
 //   notebooks/{carnet}/devices/{uid}   un compte anonyme = un téléphone ; memberId, invite, joinedAt, revokedAt
 //   notebooks/{carnet}/invites/{code}  memberId, createdBy (compte), expiresAt, usedBy (compte)
+//   notebooks/{carnet}/removed/{membre} removedAt : ce membre est retiré, avec tous ses téléphones (AJI-83)
 //   notebooks/{carnet}/journal/{id}    authorId (membre), deviceId (compte), hlc, schemaVersion, body, receivedAt
 //   notebooks/{carnet}/photos/{nom}    deviceId (compte), size, removed, changedAt
 //   notebooks/{carnet}/photos/{nom}/parts/{0 à 4}   data : le contenu chiffré, en morceaux (AJI-71)
@@ -57,8 +58,13 @@ service cloud.firestore {
         return get(devicePath(request.auth.uid)).data;
       }
 
+      // Retiré par le propriétaire : tous ses téléphones à la fois, même ceux qu'il aurait inscrits juste avant (AJI-83).
+      function isRemoved(memberId) {
+        return exists(/databases/$(database)/documents/notebooks/$(notebookId)/removed/$(memberId));
+      }
+
       function isMember() {
-        return request.auth != null && me().revokedAt == null;
+        return request.auth != null && me().revokedAt == null && !isRemoved(me().memberId);
       }
 
       function isOwner() {
@@ -105,6 +111,7 @@ service cloud.firestore {
             && get(invitePath(code)).data.usedBy == null
             && get(invitePath(code)).data.expiresAt > request.time
             && get(invitePath(code)).data.memberId == request.resource.data.memberId
+            && !isRemoved(request.resource.data.memberId)
             && inviterStillThere(get(invitePath(code)).data)
             && getAfter(invitePath(code)).data.usedBy == uid;
         }
@@ -145,6 +152,7 @@ service cloud.firestore {
           && request.resource.data.usedBy == null
           && request.resource.data.expiresAt > request.time
           && request.resource.data.expiresAt <= request.time + duration.value(24, 'h')
+          && !isRemoved(request.resource.data.memberId)
           && (request.resource.data.memberId == me().memberId || isOwner());
 
         // Consommée par celui qui entre, dans la même écriture que son inscription.
@@ -155,6 +163,19 @@ service cloud.firestore {
           && getAfter(devicePath(request.auth.uid)).data.invite == code;
 
         allow delete: if isMine() || isOwner();
+      }
+
+      match /removed/{memberId} {
+        allow read: if isMember();
+
+        // Pour de bon : ni modifié ni annulé. Le propriétaire ne se retire pas lui-même.
+        allow create: if isOwner()
+          && isUuidV7(memberId)
+          && memberId != get(notebookPath()).data.ownerId
+          && hasExactly(request.resource.data, ['removedAt'])
+          && request.resource.data.removedAt == request.time;
+
+        allow delete: if mayErase(notebookId);
       }
 
       match /journal/{entryId} {
