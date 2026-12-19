@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -99,6 +100,7 @@ private const val HERE_LAYER = "ajimi-here-layer"
 private const val FOCUS_SOURCE = "ajimi-focus"
 private const val FOCUS_LAYER = "ajimi-focus-layer"
 private const val KIND = "kind"
+private const val APPROXIMATE = "approximate"
 private const val ID = "id"
 
 private val TO_TRY_COLOR = Color(0xFFE0892B)
@@ -252,7 +254,13 @@ private fun HitList(hits: List<MapHit>, modifier: Modifier, onPick: (MapHit) -> 
                 ListItem(
                     headlineContent = { Text(hit.name) },
                     supportingContent = {
-                        Text(if (hit.onMap) kind else stringResource(R.string.map_not_on_map, kind))
+                        Text(
+                            when {
+                                !hit.onMap -> stringResource(R.string.map_not_on_map, kind)
+                                hit.approximate -> stringResource(R.string.map_hit_approximate, kind)
+                                else -> kind
+                            },
+                        )
                     },
                     modifier = Modifier.clickable { onPick(hit) },
                 )
@@ -266,7 +274,16 @@ private fun HitList(hits: List<MapHit>, modifier: Modifier, onPick: (MapHit) -> 
 private fun FocusCard(hit: MapHit, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
     Card(modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(hit.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(hit.name, style = MaterialTheme.typography.titleMedium)
+                if (hit.approximate) {
+                    Text(
+                        stringResource(R.string.map_focus_approximate),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             TextButton(onClick = onOpen) { Text(stringResource(R.string.map_open)) }
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trip_close)) }
         }
@@ -331,7 +348,10 @@ private fun TripPanel(trip: Trip, onRadius: (Int) -> Unit, onClose: () -> Unit, 
                 ListItem(
                     headlineContent = { Text(near.pin.name) },
                     supportingContent = near.pin.tags.takeIf { it.isNotEmpty() }?.let { tags -> { Text(tags.joinToString(" · ")) } },
-                    trailingContent = { Text(stringResource(R.string.trip_distance, near.distanceKm)) },
+                    trailingContent = {
+                        val distance = if (near.pin.approximate) R.string.trip_distance_approximate else R.string.trip_distance
+                        Text(stringResource(distance, near.distanceKm))
+                    },
                     modifier = Modifier.clickable { onOpen(near.pin.id) },
                 )
             }
@@ -444,19 +464,24 @@ private fun mapView(context: Context): MapView {
     return MapView(context).apply { onCreate(Bundle()) }
 }
 
-private fun pinLayer() = CircleLayer(LAYER, SOURCE).withProperties(
-    PropertyFactory.circleRadius(8f),
-    PropertyFactory.circleStrokeWidth(2f),
-    PropertyFactory.circleStrokeColor(Color.White.toArgb()),
-    PropertyFactory.circleColor(
-        Expression.match(
-            Expression.get(KIND),
-            Expression.color(TRIED_COLOR.toArgb()),
-            Expression.stop(PinKind.TO_TRY.name, Expression.color(TO_TRY_COLOR.toArgb())),
-            Expression.stop(PinKind.LOVED.name, Expression.color(LOVED_COLOR.toArgb())),
-        ),
-    ),
+private fun kindColor() = Expression.match(
+    Expression.get(KIND),
+    Expression.color(TRIED_COLOR.toArgb()),
+    Expression.stop(PinKind.TO_TRY.name, Expression.color(TO_TRY_COLOR.toArgb())),
+    Expression.stop(PinKind.LOVED.name, Expression.color(LOVED_COLOR.toArgb())),
 )
+
+/** Une épingle pleine ; placée grâce au lien Google Maps, un anneau de la même couleur (AJI-109). */
+private fun pinLayer(): CircleLayer {
+    val approximate = Expression.toBool(Expression.get(APPROXIMATE))
+    val white = Expression.color(Color.White.toArgb())
+    return CircleLayer(LAYER, SOURCE).withProperties(
+        PropertyFactory.circleRadius(8f),
+        PropertyFactory.circleStrokeWidth(Expression.switchCase(approximate, Expression.literal(3f), Expression.literal(2f))),
+        PropertyFactory.circleStrokeColor(Expression.switchCase(approximate, kindColor(), white)),
+        PropertyFactory.circleColor(Expression.switchCase(approximate, white, kindColor())),
+    )
+}
 
 private fun focusLayer() = CircleLayer(FOCUS_LAYER, FOCUS_SOURCE).withProperties(
     PropertyFactory.circleRadius(14f),
@@ -489,6 +514,7 @@ private fun features(pins: List<Pin>): FeatureCollection = FeatureCollection.fro
 private fun feature(pin: Pin): Feature = Feature.fromGeometry(Point.fromLngLat(pin.longitude, pin.latitude)).apply {
     addStringProperty(ID, pin.id)
     addStringProperty(KIND, pin.kind.name)
+    addBooleanProperty(APPROXIMATE, pin.approximate)
 }
 
 private fun center(map: MapLibreMap, here: Here) {
@@ -521,6 +547,9 @@ private fun Legend(pins: MapPins, located: Boolean, modifier: Modifier) {
             LegendRow(TRIED_COLOR, stringResource(R.string.map_tried))
             LegendRow(LOVED_COLOR, stringResource(R.string.map_loved))
             if (located) LegendRow(HERE_COLOR, stringResource(R.string.map_here))
+            if (pins.pins.any { it.approximate }) {
+                LegendRow(MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.map_approximate), ring = true)
+            }
             if (pins.withoutPosition > 0) {
                 Text(
                     pluralStringResource(R.plurals.map_without_position, pins.withoutPosition, pins.withoutPosition),
@@ -533,9 +562,10 @@ private fun Legend(pins: MapPins, located: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun LegendRow(color: Color, label: String) {
+private fun LegendRow(color: Color, label: String, ring: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(12.dp).background(color, CircleShape))
+        val dot = Modifier.size(12.dp)
+        Box(if (ring) dot.border(2.dp, color, CircleShape) else dot.background(color, CircleShape))
         Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }

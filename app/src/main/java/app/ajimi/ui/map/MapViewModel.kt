@@ -48,6 +48,7 @@ internal fun mapPins(items: List<RestaurantSummary>): MapPins = MapPins.of(
             average = it.averageScore,
             tags = it.restaurant.tags,
             available = it.restaurant.status.isAvailable,
+            sourceUrl = it.restaurant.sourceUrl,
         )
     },
 )
@@ -88,12 +89,15 @@ internal fun mapContent(lists: RestaurantLists, filter: MapFilter, found: Set<St
         total = all.size,
         options = FilterField.entries.associateWith { RestaurantFilter.options(inTab, it) }.filterValues { it.isNotEmpty() },
         filter = filter,
-        anyPin = all.any { MapPins.hasPosition(it.restaurant.latitude, it.restaurant.longitude) },
+        anyPin = all.any { MapPins.position(it.restaurant.latitude, it.restaurant.longitude, it.restaurant.sourceUrl) != null },
     )
 }
 
-/** Un resto trouvé par la recherche de la carte ; [onMap] : faux s'il n'a pas de position. */
-data class MapHit(val id: String, val name: String, val tried: Boolean, val onMap: Boolean)
+/**
+ * Un resto trouvé par la recherche de la carte ; [onMap] : faux s'il n'a pas de position ; [approximate] : placé grâce
+ * à son lien Google Maps.
+ */
+data class MapHit(val id: String, val name: String, val tried: Boolean, val onMap: Boolean, val approximate: Boolean = false)
 
 /** La virée affichée : la trace et les restos du carnet à moins de [radiusKm], du plus proche au plus éloigné. */
 data class Trip(val track: GpxTrack, val radiusKm: Int, val nearby: List<NearbyPin>)
@@ -135,7 +139,8 @@ class MapViewModel @Inject constructor(
             val (tried, index) = rest
             index.find(text).mapNotNull { hit ->
                 byId[hit.restaurantId]?.let {
-                    MapHit(it.id, it.name, it.id in tried, MapPins.hasPosition(it.latitude, it.longitude))
+                    val position = MapPins.position(it.latitude, it.longitude, it.sourceUrl)
+                    MapHit(it.id, it.name, it.id in tried, position != null, position?.second == true)
                 }
             }
         }
