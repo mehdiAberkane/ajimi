@@ -19,6 +19,8 @@ import app.ajimi.data.local.PhotoEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.data.local.VisitPersonName
+import app.ajimi.data.places.GoogleInfo
+import app.ajimi.data.places.PlacesAccess
 import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.dish.TastedDishes
@@ -28,10 +30,14 @@ import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Score
 import app.ajimi.ui.navigation.RestaurantRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -126,8 +132,20 @@ class RestaurantDetailViewModel @Inject constructor(
     private val photos: PhotoRepository,
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
+    places: PlacesAccess,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<RestaurantRoute>().id
+
+    /** Demandé une fois à l'ouverture de l'écran (et si le Place ID change), jamais écrit en base (AJI-106). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val google: StateFlow<GoogleInfo> = repository.observe(id)
+        .map { it?.placeId.orEmpty() }
+        .distinctUntilChanged()
+        .transformLatest { placeId ->
+            if (placeId.isNotEmpty()) emit(GoogleInfo.Loading)
+            emit(places.loader.load(placeId))
+        }
+        .stateIn(viewModelScope, SharingStarted.Lazily, GoogleInfo.Hidden)
 
     private data class VisitParts(
         val visits: List<VisitWithRatings>,
