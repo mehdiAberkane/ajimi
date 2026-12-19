@@ -2,6 +2,7 @@ package app.ajimi.data.sync
 
 import app.ajimi.data.NoTransports
 import app.ajimi.data.TestNotebook
+import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.meta.MetaKey
@@ -30,6 +31,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -44,6 +46,7 @@ class SyncRunnerTest {
     private var failure: Exception? = null
     private var linked = false
     private var eraseFailure: Exception? = null
+    private var lastKnown: KnownEntries? = null
     private var erased = 0
     private val runner = phone.syncRunner(
         object : NoTransports() {
@@ -57,14 +60,16 @@ class SyncRunnerTest {
                 failure?.let { throw it }
             }
 
-            override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) {
+            override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation, known: KnownEntries?) {
+                lastKnown = known
                 failure?.let { throw it }
                 linked = true
             }
 
             override suspend fun isLinkedToFirebase(notebookId: String) = linked
 
-            override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) {
+            override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String, known: KnownEntries?) {
+                lastKnown = known
                 failure?.let { throw it }
                 linked = true
             }
@@ -166,7 +171,20 @@ class SyncRunnerTest {
         assertEquals(SyncFailure.INVITATION, runner.join(invitation(phone.notebookId, me)))
         failure = WrongKeyException()
         assertEquals(SyncFailure.WRONG_KEY, runner.join(invitation(phone.notebookId, me)))
+        failure = OtherProjectException()
+        assertEquals(SyncFailure.OTHER_PROJECT, runner.join(invitation(phone.notebookId, me)))
+        failure = UnprovenNotebookException()
+        assertEquals(SyncFailure.UNPROVEN, runner.join(invitation(phone.notebookId, me)))
         assertFalse(runner.onFirebase().first())
+
+        // Ce téléphone a des entrées : il ne reconnaît en ligne que les siennes, à l'identique.
+        val known = assertNotNull(lastKnown)
+        val mine = phone.db.backupDao().journalAfter("", "", 100).map { EnvelopeCodec.encode(it.toEntry()) }.single { "Chez Lu" in it.body }
+        assertTrue(known.has(mine))
+        assertFalse(known.has(mine.copy(body = mine.body.replace("Chez Lu", "Chez Lou"))), "même entrée, autre contenu")
+        assertFalse(known.has(mine.copy(hlc = mine.hlc.replaceFirst('0', '1'))))
+        assertFalse(known.has(mine.copy(id = UuidV7.generate())))
+        assertFalse(known.has(mine.copy(body = "pas du JSON")))
 
         failure = null
         assertFalse(runner.backToFirebase(), "pas encore entré")
@@ -186,6 +204,7 @@ class SyncRunnerTest {
         assertNull(phone.meta.observe(MetaKey.NOTEBOOK_ID).first())
         failure = null
         assertNull(runner.join(invitation(phone.notebookId, me)))
+        assertNull(lastKnown, "rien à prouver : ce téléphone n'a encore rien")
         assertEquals(phone.notebookId, phone.meta.observe(MetaKey.NOTEBOOK_ID).first())
         assertEquals(me, phone.meta.observe(MetaKey.MEMBER_ID).first())
     }

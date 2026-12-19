@@ -9,6 +9,7 @@ import app.ajimi.data.journal.RoomJournalPersistence
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.sync.KnownEntries
 import app.ajimi.data.sync.SyncRunner
 import app.ajimi.data.sync.SyncTransport
 import app.ajimi.data.sync.SyncTransports
@@ -23,10 +24,10 @@ import java.nio.file.Files
 open class NoTransports : SyncTransports {
     override suspend fun current(notebook: NotebookStatus.Configured): SyncTransport? = null
     override suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) = Unit
-    override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) = Unit
+    override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation, known: KnownEntries?) = Unit
     override suspend fun isLinkedToFirebase(notebookId: String) = false
     override suspend fun firebaseAccess(notebookId: String): String? = null
-    override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) = Unit
+    override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String, known: KnownEntries?) = Unit
     override suspend fun eraseFirebase(notebookId: String) = Unit
 }
 

@@ -34,7 +34,7 @@ interface SyncTransports {
     suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured)
 
     /** Entre dans un carnet en ligne, sans encore s'en servir. Lève ce que lève [FirebaseLink.join]. */
-    suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation)
+    suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation, known: KnownEntries?)
 
     /** Ce téléphone est déjà entré dans ce carnet en ligne. */
     suspend fun isLinkedToFirebase(notebookId: String): Boolean
@@ -43,7 +43,7 @@ interface SyncTransports {
     suspend fun firebaseAccess(notebookId: String): String?
 
     /** Revient dans un carnet en ligne, sans encore s'en servir. Lève ce que lève [FirebaseLink.recover]. */
-    suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String)
+    suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String, known: KnownEntries?)
 
     /** Efface le carnet en ligne. Voir [FirebaseLink.erase]. */
     suspend fun eraseFirebase(notebookId: String)
@@ -67,13 +67,15 @@ class ConfiguredSyncTransports @Inject constructor(
     override suspend fun foundFirebase(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) =
         firebase.found(projectId, apiKey, notebook)
 
-    override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation) = firebase.join(notebookId, invitation)
+    override suspend fun joinFirebase(notebookId: String, invitation: FirebaseInvitation, known: KnownEntries?) =
+        firebase.join(notebookId, invitation, known)
 
     override suspend fun isLinkedToFirebase(notebookId: String) = firebase.isLinked(notebookId)
 
     override suspend fun firebaseAccess(notebookId: String) = firebase.access(notebookId)
 
-    override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String) = firebase.recover(notebook, access)
+    override suspend fun recoverFirebase(notebook: NotebookStatus.Configured, access: String, known: KnownEntries?) =
+        firebase.recover(notebook, access, known)
 
     override suspend fun eraseFirebase(notebookId: String) = firebase.erase(notebookId)
 

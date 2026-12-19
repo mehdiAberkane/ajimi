@@ -72,6 +72,10 @@ fun JoinDialog(link: String, onClose: () -> Unit, viewModel: JoinViewModel = hil
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(if (invitation == null) R.string.onboarding_already_member else R.string.join_body))
+                invitation?.firebase?.let {
+                    Text(stringResource(R.string.join_project), style = MaterialTheme.typography.bodySmall)
+                    Text(it.projectId, style = MaterialTheme.typography.titleSmall)
+                }
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.failure?.let { Text(stringResource(it.message()), color = MaterialTheme.colorScheme.error) }
             }
