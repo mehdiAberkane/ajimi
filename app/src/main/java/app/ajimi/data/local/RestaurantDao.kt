@@ -3,6 +3,7 @@ package app.ajimi.data.local
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Query
+import app.ajimi.domain.restaurant.PlaceLink
 import kotlinx.coroutines.flow.Flow
 
 /** Un resto avec ce que les listes en montrent : ses visites et la moyenne des notes des membres. */
@@ -49,6 +50,16 @@ interface RestaurantDao {
         """,
     )
     fun observeSearchTexts(): Flow<List<SearchTextRow>>
+
+    /** Les fiches avec un lien et sans Place ID, les plus anciennes d'abord (AJI-105). */
+    @Query(
+        """
+        SELECT id AS restaurantId, sourceUrl AS url FROM restaurant
+        WHERE deletedAt IS NULL AND placeId = '' AND sourceUrl <> ''
+        ORDER BY createdAt, id
+        """,
+    )
+    fun observeWithoutPlace(): Flow<List<PlaceLink>>
 
     /** Tous les restos du carnet, testés ou non, pour les statistiques. */
     @Query("SELECT id, name, cuisine FROM restaurant WHERE deletedAt IS NULL")

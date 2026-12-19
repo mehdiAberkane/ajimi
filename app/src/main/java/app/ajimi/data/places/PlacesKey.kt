@@ -4,9 +4,14 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import app.ajimi.data.journal.NotebookSession
+import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.sync.FileTextStore
 import app.ajimi.sync.firebase.TextStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -106,10 +111,19 @@ class PlacesKey(private val store: TextStore, private val box: SecretBox, privat
 }
 
 @Singleton
-class PlacesAccess @Inject constructor(@ApplicationContext context: Context) {
+class PlacesAccess @Inject constructor(@ApplicationContext context: Context, dao: RestaurantDao, session: NotebookSession) {
+    private val dir = File(context.noBackupFilesDir, "places")
     val app: AndroidApp? = androidApp(context)
     val places = GooglePlaces(UrlConnectionPlacesHttp, app)
-    val key = PlacesKey(FileTextStore(File(context.noBackupFilesDir, "places/key")), KeystoreSecretBox("ajimi-places"), places)
+    val key = PlacesKey(FileTextStore(File(dir, "key")), KeystoreSecretBox("ajimi-places"), places)
+    val search = PlaceIdSearch(
+        dao,
+        session,
+        places,
+        key::get,
+        FileTextStore(File(dir, "unresolved")),
+        CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    )
 
     private companion object {
         fun androidApp(context: Context): AndroidApp? = runCatching {

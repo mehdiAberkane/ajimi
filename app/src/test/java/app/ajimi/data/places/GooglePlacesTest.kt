@@ -41,7 +41,7 @@ class GooglePlacesTest {
     private val app = AndroidApp("app.ajimi", "00112233445566778899AABBCCDDEEFF00112233")
 
     @Test
-    fun `a link resolves to its place id, in the same order, and an unknown link gives null`() = runBlocking {
+    fun `a link resolves to its place id, in the same order, and an unknown link is told apart`() = runBlocking {
         val http = FakeHttp(
             tools = PlacesReply(
                 200,
@@ -52,7 +52,7 @@ class GooglePlacesTest {
         )
         val ids = GooglePlaces(http, app).resolve(KEY, listOf("https://maps.app.goo.gl/a", "https://maps.app.goo.gl/b", "c"))
 
-        assertEquals(listOf("ChIJAAAAAAAAAAAAAAAAAAAAAA", null, null), ids)
+        assertEquals(listOf(Resolution.Found("ChIJAAAAAAAAAAAAAAAAAAAAAA"), Resolution.Unknown, Resolution.Unknown), ids)
         val call = http.calls.single()
         assertEquals("https://mapstools.googleapis.com/v1:resolveMapsUrls", call.url)
         assertEquals("""{"urls":["https://maps.app.goo.gl/a","https://maps.app.goo.gl/b","c"]}""", call.body)

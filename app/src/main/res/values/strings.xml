@@ -737,4 +737,23 @@
     <string name="places_key_places_disabled">Active « Places API (New) » dans le projet Google Cloud, avec la facturation, puis réessaie.</string>
     <string name="places_key_quota">Le plafond de la clé est atteint. Réessaie plus tard, ou relève-le dans la console.</string>
     <string name="places_key_network">Google ne répond pas. Vérifie la connexion, puis réessaie.</string>
+    <string name="places_find_title">Retrouver les fiches Google</string>
+    <string name="places_find">Lancer %1$d</string>
+    <string name="places_stop">Arrêter</string>
+    <string name="places_progress">Lot en cours : %1$d sur %2$d</string>
+    <plurals name="places_remaining">
+        <item quantity="one">%d fiche avec un lien Google à retrouver</item>
+        <item quantity="many">%d fiches avec un lien Google à retrouver</item>
+        <item quantity="other">%d fiches avec un lien Google à retrouver</item>
+    </plurals>
+    <plurals name="places_unresolved">
+        <item quantity="one">%d lien non reconnu par Google, laissé tel quel</item>
+        <item quantity="many">%d liens non reconnus par Google, laissés tels quels</item>
+        <item quantity="other">%d liens non reconnus par Google, laissés tels quels</item>
+    </plurals>
+    <plurals name="places_found">
+        <item quantity="one">%d fiche retrouvée par le dernier lot</item>
+        <item quantity="many">%d fiches retrouvées par le dernier lot</item>
+        <item quantity="other">%d fiches retrouvées par le dernier lot</item>
+    </plurals>
 </resources>
