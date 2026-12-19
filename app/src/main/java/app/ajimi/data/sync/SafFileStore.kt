@@ -1,84 +1,74 @@
 package app.ajimi.data.sync
 
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import androidx.documentfile.provider.DocumentFile
-import app.ajimi.sync.folder.FileStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
+import android.provider.DocumentsContract.Document
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Le dossier partagé choisi par l'utilisateur dans le sélecteur d'Android (Storage Access Framework) :
- * Ajimi n'a accès qu'à ce dossier, sans permission de stockage.
+ * Ajimi n'a accès qu'à ce dossier, sans permission de stockage. Un store par passe de synchro.
  */
-class SafFileStore(private val context: Context, treeUri: Uri) : FileStore {
+fun safFileStore(context: Context, treeUri: Uri): IndexedFileStore = IndexedFileStore(SafDocumentTree(context.contentResolver, treeUri))
 
-    private val root = DocumentFile.fromTreeUri(context, treeUri) ?: throw IOException("Dossier inaccessible")
+/**
+ * Les requêtes au fournisseur, sans `DocumentFile` : son `findFile` demande le nom de chaque enfant
+ * un par un (AJI-90).
+ */
+private class SafDocumentTree(private val resolver: ContentResolver, private val treeUri: Uri) : DocumentTree {
 
-    private fun find(path: List<String>): DocumentFile? = path.fold<String, DocumentFile?>(root) { dir, name -> dir?.findFile(name) }
+    override val rootId: String = provider { DocumentsContract.getTreeDocumentId(treeUri) }
 
-    private fun mkdirs(path: List<String>): DocumentFile = path.fold(root) { dir, name ->
-        dir.findFile(name)?.takeIf { it.isDirectory } ?: dir.createDirectory(name) ?: throw IOException("Dossier impossible")
-    }
+    private fun uri(id: String) = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
 
-    override suspend fun list(dir: List<String>): List<String> = withContext(Dispatchers.IO) {
-        if (dir.isNotEmpty()) FileStore.requireSafe(dir)
-        val folder = if (dir.isEmpty()) root else find(dir)
-        folder?.takeIf { it.isDirectory }?.let(::names).orEmpty()
-    }
-
-    /** Les noms en une seule requête : [DocumentFile.getName] en ferait une par fichier. */
-    private fun names(folder: DocumentFile): List<String> {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder.uri, DocumentsContract.getDocumentId(folder.uri))
-        val cursor = context.contentResolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
-            ?: throw IOException("Dossier illisible")
-        return cursor.use { buildList { while (it.moveToNext()) it.getString(0)?.let(::add) } }
-    }
-
-    override suspend fun read(path: List<String>, maxBytes: Long): ByteArray? = withContext(Dispatchers.IO) {
-        FileStore.requireSafe(path)
-        val file = find(path)?.takeIf { it.isFile } ?: return@withContext null
-        if (file.length() > maxBytes) throw IOException("Fichier trop gros")
-        val input = context.contentResolver.openInputStream(file.uri) ?: return@withContext null
-        input.use {
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val read = it.read(buffer)
-                if (read < 0) break
-                out.write(buffer, 0, read)
-                if (out.size() > maxBytes) throw IOException("Fichier trop gros")
+    override fun children(dirId: String): List<TreeDocument> = provider {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirId)
+        val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+        val cursor = resolver.query(children, columns, null, null, null) ?: throw IOException("Dossier illisible")
+        cursor.use {
+            buildList {
+                while (it.moveToNext()) {
+                    val id = it.getString(0) ?: continue
+                    val name = it.getString(1) ?: continue
+                    val size = if (it.isNull(3)) 0 else it.getLong(3)
+                    add(TreeDocument(id, name, directory = it.getString(2) == Document.MIME_TYPE_DIR, size = size))
+                }
             }
-            out.toByteArray()
         }
     }
 
-    /** Écrit d'abord un fichier caché, puis le renomme : l'outil de synchro ne voit jamais un fichier à moitié écrit. */
-    override suspend fun write(path: List<String>, bytes: ByteArray) = withContext(Dispatchers.IO) {
-        FileStore.requireSafe(path)
-        val dir = mkdirs(path.dropLast(1))
-        val name = path.last()
-        val tempName = ".$name.tmp"
-        dir.findFile(tempName)?.delete()
-        val temp = dir.createFile(MIME, tempName) ?: throw IOException("Création impossible")
-        val output = context.contentResolver.openOutputStream(temp.uri, "wt") ?: throw IOException("Écriture impossible")
-        output.use { it.write(bytes) }
-        dir.findFile(name)?.delete()
-        if (!temp.renameTo(name)) throw IOException("Renommage impossible")
+    override fun create(parentId: String, name: String, directory: Boolean): TreeDocument = provider {
+        val mime = if (directory) Document.MIME_TYPE_DIR else MIME
+        val created = DocumentsContract.createDocument(resolver, uri(parentId), mime, name) ?: throw IOException("Création impossible")
+        TreeDocument(DocumentsContract.getDocumentId(created), name, directory)
     }
 
-    override suspend fun exists(path: List<String>): Boolean = withContext(Dispatchers.IO) {
-        FileStore.requireSafe(path)
-        find(path) != null
+    override fun rename(document: TreeDocument, name: String): TreeDocument = provider {
+        val renamed = DocumentsContract.renameDocument(resolver, uri(document.id), name) ?: throw IOException("Renommage impossible")
+        document.copy(id = DocumentsContract.getDocumentId(renamed), name = name)
     }
 
-    override suspend fun delete(path: List<String>) = withContext(Dispatchers.IO) {
-        FileStore.requireSafe(path)
-        val file = find(path)?.takeIf { it.isFile } ?: return@withContext
-        if (!file.delete()) throw IOException("Suppression impossible")
+    override fun delete(id: String) = provider {
+        if (!DocumentsContract.deleteDocument(resolver, uri(id))) throw IOException("Suppression impossible")
+    }
+
+    override fun open(id: String): InputStream = provider { resolver.openInputStream(uri(id)) ?: throw IOException("Lecture impossible") }
+
+    override fun overwrite(id: String): OutputStream = provider {
+        resolver.openOutputStream(uri(id), "wt") ?: throw IOException("Écriture impossible")
+    }
+
+    /** Droit retiré, dossier disparu, fournisseur arrêté : tout devient une [IOException], que la synchro sait traiter. */
+    private inline fun <T> provider(block: () -> T): T = try {
+        block()
+    } catch (e: IOException) {
+        throw e
+    } catch (e: RuntimeException) {
+        throw IOException("Dossier partagé inaccessible", e)
     }
 
     private companion object {

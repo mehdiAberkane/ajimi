@@ -60,7 +60,7 @@ class ConfiguredSyncTransports @Inject constructor(
             return firebase.transport(notebook) { photos.referencedHashes() + photos.removedHashes() }
         }
         val folder = meta.observe(MetaKey.SYNC_FOLDER).first() ?: return null
-        val backend = FolderSyncBackend(SafFileStore(context, folder.toUri()), notebook.notebookId)
+        val backend = FolderSyncBackend(safFileStore(context, folder.toUri()), notebook.notebookId)
         return SyncTransport(backend, ownEntriesOnly = false, members = null)
     }
 
