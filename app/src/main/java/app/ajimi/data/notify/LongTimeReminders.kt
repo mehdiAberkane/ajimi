@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
@@ -130,10 +131,14 @@ class LongTimeReminders @Inject constructor(@param:ApplicationContext private va
         private val DAY_END: LocalTime = LocalTime.of(20, 0)
 
         fun schedule(context: Context) {
+            // Un rappel « ça fait longtemps » peut attendre : pas sur une batterie faible (AJI-49). UPDATE pour que les
+            // téléphones déjà réglés prennent la contrainte.
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK,
-                ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<Worker>(4, TimeUnit.HOURS).build(),
+                ExistingPeriodicWorkPolicy.UPDATE,
+                PeriodicWorkRequestBuilder<Worker>(4, TimeUnit.HOURS)
+                    .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
+                    .build(),
             )
         }
     }

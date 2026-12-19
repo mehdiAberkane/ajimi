@@ -67,6 +67,9 @@ Quota gratuit par jour : 20 000 écritures et 50 000 lectures ; 1 Gio en tout.
 | Une photo | 2 écritures pour l'envoyer, 2 lectures pour la recevoir (1 de plus par Mo) |
 | Une synchro sans rien de neuf | 2 demandes, quelques lectures |
 
+En fond, la synchro passe toutes les deux heures, avec du réseau et une batterie qui n'est pas faible (AJI-49) ; elle part
+aussi à l'ouverture et après chaque modification. Une coupure de réseau donne jusqu'à cinq nouveaux essais espacés.
+
 Les règles ajoutent quelques lectures par demande. `firestore.indexes.json` retire les index inutiles, qui prendraient
 de la place.
 
