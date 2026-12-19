@@ -1,0 +1,123 @@
+package app.ajimi.ui.restaurant
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Card
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.ajimi.R
+import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.domain.visit.Criterion
+import app.ajimi.domain.visit.Money
+import app.ajimi.ui.components.CriteriaAverages
+import app.ajimi.ui.components.CriteriaScores
+import app.ajimi.ui.components.PhotoThumbnail
+import app.ajimi.ui.components.ScoreRow
+
+@Composable
+internal fun VisitCard(
+    visit: VisitUi,
+    onRate: (Int?) -> Unit,
+    onCriterion: (Criterion, Int?) -> Unit,
+    onEdit: () -> Unit,
+    onDish: (String?) -> Unit,
+    onGallery: () -> Unit,
+    onCamera: () -> Unit,
+    onPhoto: (String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val price = visit.visit.pricePaidCents?.let { " · ${Money.format(it)}" }.orEmpty()
+                Text(
+                    visitDay(visit.visit.dateEpochDay) + price,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                visit.average?.let {
+                    Text(stringResource(R.string.average_out_of_ten, Ranking.format(it)), color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (visit.people.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.visit_with, visit.people.joinToString(", ")),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (visit.visit.comment.isNotEmpty()) Text(visit.visit.comment)
+
+            val scores = scoresText(visit.myScore, visit.others)
+            if (scores.isNotEmpty()) Text(scores, style = MaterialTheme.typography.bodyMedium)
+            CriteriaAverages(visit.criteria)
+
+            Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelMedium)
+            ScoreRow(selected = visit.myScore, onSelect = onRate)
+            CriteriaScores(mine = visit.myCriteria, onScore = onCriterion)
+
+            if (visit.dishes.isNotEmpty()) {
+                Text(stringResource(R.string.dishes), style = MaterialTheme.typography.labelMedium)
+                visit.dishes.forEach { dish -> DishRow(dish, onClick = { onDish(dish.dish.id) }) }
+            }
+
+            if (visit.photos.isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(visit.photos, key = { it.id }) { photo ->
+                        PhotoThumbnail(photo.sha256, 88.dp, Modifier.clickable { onPhoto(photo.id) })
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onGallery) { Text(stringResource(R.string.photo_gallery)) }
+                TextButton(onClick = onCamera) { Text(stringResource(R.string.photo_camera)) }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { onDish(null) }) { Text(stringResource(R.string.dish_add)) }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun scoresText(myScore: Int?, others: List<MemberScore>): String = buildList {
+    myScore?.let { add(stringResource(R.string.score_you, it)) }
+    others.forEach { add(stringResource(R.string.score_member, it.name.ifEmpty { "?" }, it.score)) }
+}.joinToString(", ")
+
+@Composable
+private fun DishRow(dish: DishUi, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(dish.dish.name) },
+        supportingContent = {
+            val line = listOf(scoresText(dish.myScore, dish.others), dish.dish.comment).filter { it.isNotEmpty() }.joinToString(" — ")
+            if (line.isNotEmpty()) Text(line)
+        },
+        trailingContent = {
+            dish.average?.let {
+                Text(stringResource(R.string.average_out_of_ten, Ranking.format(it)), color = MaterialTheme.colorScheme.primary)
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
