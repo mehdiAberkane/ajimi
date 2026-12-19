@@ -39,6 +39,8 @@ data class RestaurantEntity(
     @ColumnInfo(defaultValue = "") val placeStatus: String = "",
     @ColumnInfo(defaultValue = "") val phone: String = "",
     @ColumnInfo(defaultValue = "") val bookingUrl: String = "",
+    /** Le Place ID de Google (AJI-105), vide tant qu'il n'est pas retrouvé. Rien d'autre de Google n'est gardé. */
+    @ColumnInfo(defaultValue = "") val placeId: String = "",
     val createdAt: Long = 0,
     val deletedAt: Long? = null,
 ) {

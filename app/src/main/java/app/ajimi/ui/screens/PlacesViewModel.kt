@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.R
 import app.ajimi.data.places.AndroidApp
+import app.ajimi.data.places.PlaceIdCounts
+import app.ajimi.data.places.PlaceIdRun
+import app.ajimi.data.places.PlaceIdSearch
 import app.ajimi.data.places.PlacesAccess
 import app.ajimi.data.places.PlacesApi
 import app.ajimi.data.places.PlacesKey
@@ -11,8 +14,10 @@ import app.ajimi.data.places.PlacesRefusal
 import app.ajimi.data.places.PlacesRefusedException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
 import javax.inject.Inject
@@ -49,10 +54,18 @@ internal fun problemOf(e: Exception): PlacesKeyProblem = when (e) {
 }
 
 @HiltViewModel
-class PlacesViewModel internal constructor(private val key: PlacesKey, val app: AndroidApp?) : ViewModel() {
-    @Inject constructor(access: PlacesAccess) : this(access.key, access.app)
+class PlacesViewModel internal constructor(private val key: PlacesKey, val app: AndroidApp?, private val search: PlaceIdSearch) :
+    ViewModel() {
+    @Inject constructor(access: PlacesAccess) : this(access.key, access.app, access.search)
 
     val isSet: StateFlow<Boolean?> = key.isSet
+
+    val counts: StateFlow<PlaceIdCounts> = search.counts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaceIdCounts())
+    val run: StateFlow<PlaceIdRun> = search.state
+
+    fun findPlaces() = search.start()
+
+    fun stopFinding() = search.stop()
 
     private val _dialog = MutableStateFlow<PlacesKeyDialog>(PlacesKeyDialog.Closed)
     val dialog: StateFlow<PlacesKeyDialog> = _dialog.asStateFlow()

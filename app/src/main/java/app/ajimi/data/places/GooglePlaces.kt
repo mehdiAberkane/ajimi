@@ -1,5 +1,6 @@
 package app.ajimi.data.places
 
+import app.ajimi.domain.restaurant.GooglePlace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -49,6 +50,17 @@ enum class PlacesRefusal {
 
 class PlacesRefusedException(val reason: PlacesRefusal, val api: PlacesApi) : IOException("Google refuse la demande : $reason")
 
+/** Ce que Google a fait d'un lien. */
+sealed interface Resolution {
+    data class Found(val placeId: String) : Resolution
+
+    /** Google ne relie ce lien à aucun lieu : inutile de le redemander. */
+    data object Unknown : Resolution
+
+    /** Erreur passagère chez Google : à redemander. */
+    data object Later : Resolution
+}
+
 /** Les deux API dont Ajimi se sert, à activer toutes les deux. */
 enum class PlacesApi { MAPS_TOOLS, PLACES }
 
@@ -73,26 +85,33 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
     }
 
     /**
-     * Les Place ID des liens Google Maps donnés, dans le même ordre ; `null` pour un lien que Google ne reconnaît pas.
-     * Au plus [MAX_URLS] liens par appel.
+     * Ce que Google fait de chaque lien donné, dans le même ordre. Au plus [MAX_URLS] liens par appel.
      * @throws PlacesRefusedException si la clé est refusée ou le quota atteint. @throws IOException sinon.
      */
-    suspend fun resolve(key: String, urls: List<String>): List<String?> {
+    suspend fun resolve(key: String, urls: List<String>): List<Resolution> {
         require(urls.size in 1..MAX_URLS) { "De 1 à $MAX_URLS liens" }
         return resolveOrRefuse(key, urls, acceptBadUrl = false)
     }
 
-    private suspend fun resolveOrRefuse(key: String, urls: List<String>, acceptBadUrl: Boolean): List<String?> {
+    private suspend fun resolveOrRefuse(key: String, urls: List<String>, acceptBadUrl: Boolean): List<Resolution> {
         val body = buildJsonObject { putJsonArray("urls") { urls.forEach { add(JsonPrimitive(it)) } } }
         val reply = http.send("$MAPS_TOOLS/v1:resolveMapsUrls", headers(key) + ("Content-Type" to "application/json"), body.toString())
         if (reply.status !in 200..299) {
             refusal(reply, PlacesApi.MAPS_TOOLS, acceptBadRequest = acceptBadUrl)
-            return urls.map { null }
+            return urls.map { Resolution.Unknown }
         }
-        val entities = parse(reply.body)?.get("entities") as? JsonArray
+        val answer = parse(reply.body)
+        val entities = answer?.get("entities") as? JsonArray
+        val failures = answer?.get("failedRequests") as? JsonObject
         return urls.indices.map { index ->
-            val place = (entities?.getOrNull(index) as? JsonObject)?.string("place")
-            place?.removePrefix("places/")?.takeIf { PLACE_ID.matches(it) }
+            val place = (entities?.getOrNull(index) as? JsonObject)?.string("place")?.removePrefix("places/")
+            val code = ((failures?.get(index.toString()) as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull
+            when {
+                place != null && GooglePlace.isId(place) -> Resolution.Found(place)
+                // INTERNAL : Google demande de réessayer ce lien plus tard.
+                code == "13" -> Resolution.Later
+                else -> Resolution.Unknown
+            }
         }
     }
 
@@ -129,9 +148,6 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
         /** Le lieu d'exemple de la documentation de Google. */
         private const val SAMPLE_PLACE = "ChIJj61dQgK6j4AR4GeTYWZsKWw"
         private const val SAMPLE_URL = "https://www.google.com/maps/place/Googleplex/@37.422,-122.084,17z"
-
-        /** Un Place ID ne sort jamais de ces caractères ; il finit dans une adresse, donc rien d'autre ne passe. */
-        internal val PLACE_ID = Regex("[A-Za-z0-9_-]{10,300}")
 
         /** La forme des clés Google : « AIza » puis 35 caractères. */
         private val KEY = Regex("AIza[0-9A-Za-z_-]{35}")

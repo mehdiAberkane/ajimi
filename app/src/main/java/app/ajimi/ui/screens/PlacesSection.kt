@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.places.AndroidApp
+import app.ajimi.data.places.PlaceIdSearch
 
 /** Le réglage de la clé Google Places (AJI-104). */
 @Composable
@@ -41,6 +43,7 @@ internal fun PlacesSection(viewModel: PlacesViewModel) {
         },
         modifier = Modifier.clickable(onClick = viewModel::open),
     ) { Text(stringResource(R.string.places_title)) }
+    if (isSet == true) PlaceIdItem(viewModel)
     if (dialog != PlacesKeyDialog.Closed) {
         PlacesKeyDialog(
             state = dialog,
@@ -51,6 +54,50 @@ internal fun PlacesSection(viewModel: PlacesViewModel) {
             onDismiss = viewModel::close,
         )
     }
+}
+
+/** Retrouver le Place ID des fiches, par lots (AJI-105). */
+@Composable
+private fun PlaceIdItem(viewModel: PlacesViewModel) {
+    val counts by viewModel.counts.collectAsStateWithLifecycle()
+    val run by viewModel.run.collectAsStateWithLifecycle()
+    ListItem(
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(pluralStringResource(R.plurals.places_remaining, counts.remaining, counts.remaining))
+                if (counts.unresolved > 0) {
+                    Text(pluralStringResource(R.plurals.places_unresolved, counts.unresolved, counts.unresolved))
+                }
+                if (run.running) {
+                    Text(stringResource(R.string.places_progress, run.done, run.total))
+                    LinearProgressIndicator(progress = {
+                        if (run.total ==
+                            0
+                        ) {
+                            0f
+                        } else {
+                            run.done.toFloat() / run.total
+                        }
+                    }, Modifier.fillMaxWidth())
+                }
+                run.last?.takeIf { !run.running }?.let { last ->
+                    Text(pluralStringResource(R.plurals.places_found, last.found, last.found))
+                }
+                run.failure?.takeIf { !run.running }?.let { failure ->
+                    Text(stringResource(problemOf(failure).message), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        trailingContent = {
+            if (run.running) {
+                TextButton(onClick = viewModel::stopFinding) { Text(stringResource(R.string.places_stop)) }
+            } else {
+                TextButton(onClick = viewModel::findPlaces, enabled = counts.remaining > 0) {
+                    Text(stringResource(R.string.places_find, PlaceIdSearch.BATCH))
+                }
+            }
+        },
+    ) { Text(stringResource(R.string.places_find_title)) }
 }
 
 @Composable
