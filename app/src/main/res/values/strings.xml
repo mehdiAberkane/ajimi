@@ -87,6 +87,11 @@
     <string name="outing_reminder_on">Le %1$s à %2$s</string>
     <string name="map_empty">Aucun resto n\'a encore de position. Ajoutez-en un par son adresse pour le voir sur la carte.</string>
     <string name="map_to_try">À tester</string>
+    <string name="map_tried_filter">Testés</string>
+    <string name="map_tried_one">Testé</string>
+    <string name="map_to_try_one">À tester</string>
+    <string name="map_not_on_map">%1$s · pas sur la carte</string>
+    <string name="map_open">Ouvrir la fiche</string>
     <string name="map_tried">Testé</string>
     <string name="map_here">Vous, à peu près</string>
     <string name="map_locate">Me localiser</string>

@@ -229,79 +229,6 @@ private fun sortLabel(sort: RestaurantSort): Int = when (sort) {
     RestaurantSort.SCORE -> R.string.sort_score
 }
 
-/** Un champ : ses valeurs à cocher ; le menu reste ouvert pour en cocher plusieurs. */
-@Composable
-private fun FieldFilter(
-    field: FilterField,
-    values: List<FilterValue>,
-    keys: Set<String>,
-    onToggle: (FilterField, String) -> Unit,
-    onClear: (FilterField) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    val name = stringResource(fieldName(field))
-    val chosen = values.filter { it.key in keys }
-    val label = when {
-        chosen.isEmpty() -> name
-        chosen.size == 1 -> valueLabel(field, chosen.single())
-        else -> stringResource(R.string.filter_many, name, chosen.size)
-    }
-    Box {
-        FilterChip(
-            selected = keys.isNotEmpty(),
-            onClick = { open = true },
-            label = { Text(label) },
-            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 400.dp)) {
-            if (keys.isNotEmpty()) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.filter_clear_field)) }, onClick = {
-                    open = false
-                    onClear(field)
-                })
-            }
-            values.forEach { value ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.filter_value_count, valueLabel(field, value), value.count)) },
-                    leadingIcon = { Checkbox(checked = value.key in keys, onCheckedChange = null) },
-                    onClick = { onToggle(field, value.key) },
-                )
-            }
-        }
-    }
-}
-
-@StringRes
-private fun fieldName(field: FilterField): Int = when (field) {
-    FilterField.CUISINE -> R.string.restaurant_cuisine
-    FilterField.DISTRICT -> R.string.restaurant_district
-    FilterField.PRICE -> R.string.restaurant_price
-    FilterField.TAG -> R.string.restaurant_tags
-    FilterField.RECOMMENDED_BY -> R.string.restaurant_recommended_by
-}
-
-@Composable
-private fun valueLabel(field: FilterField, value: FilterValue): String = when {
-    value.key.isEmpty() && field == FilterField.CUISINE -> stringResource(R.string.filter_without_cuisine)
-    value.key.isEmpty() -> stringResource(R.string.filter_unset)
-    field == FilterField.PRICE -> priceLabel(value.key.toInt())
-    else -> value.label
-}
-
-/** « 12 restos sur 340 » et de quoi tout effacer. */
-@Composable
-private fun FilterSummary(shown: Int, total: Int, onClear: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            pluralStringResource(R.plurals.filter_count, shown, shown, total),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = onClear) { Text(stringResource(R.string.filter_clear_all)) }
-    }
-}
-
 /** Ce qu'un appui sur un resto fait : l'ouvrir, ou le cocher pendant une sélection ([selection] non nul). */
 private class RowActions(val selection: Set<String>?, val onOpen: (String) -> Unit, val onToggle: (String) -> Unit)
 
@@ -358,29 +285,6 @@ private fun AssignedToast(viewModel: RestaurantListViewModel) {
         Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
         viewModel.assigned.value = null
     }
-}
-
-@Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit) {
-    val focus = LocalFocusManager.current
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQuery,
-        placeholder = { Text(stringResource(R.string.search_hint)) },
-        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQuery("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
-                }
-            }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    )
 }
 
 @Composable

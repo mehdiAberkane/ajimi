@@ -8,21 +8,28 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -56,6 +64,10 @@ import app.ajimi.domain.map.MapPins
 import app.ajimi.domain.map.Pin
 import app.ajimi.domain.map.PinKind
 import app.ajimi.domain.map.RoadTrip
+import app.ajimi.ui.restaurant.FieldFilter
+import app.ajimi.ui.restaurant.FilterField
+import app.ajimi.ui.restaurant.FilterSummary
+import app.ajimi.ui.restaurant.SearchField
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -84,6 +96,8 @@ private const val TRACK_SOURCE = "ajimi-track"
 private const val TRACK_LAYER = "ajimi-track-layer"
 private const val HERE_SOURCE = "ajimi-here"
 private const val HERE_LAYER = "ajimi-here-layer"
+private const val FOCUS_SOURCE = "ajimi-focus"
+private const val FOCUS_LAYER = "ajimi-focus-layer"
 private const val KIND = "kind"
 private const val ID = "id"
 
@@ -92,15 +106,20 @@ private val TRIED_COLOR = Color(0xFF5B7DB1)
 private val LOVED_COLOR = Color(0xFFB7472A)
 private val TRACK_COLOR = Color(0xFF6A3FA0)
 private val HERE_COLOR = Color(0xFF1E8E5A)
+private val FOCUS_COLOR = Color(0xFF1B1B1F)
+
+/** Assez près pour voir les rues autour du resto choisi. */
+private const val FOCUS_ZOOM = 15.0
 
 /** À l'échelle d'une ville : la position n'est qu'approximative. */
 private const val HERE_ZOOM = 11.0
 
 @Composable
 fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel()) {
-    val pins by viewModel.pins.collectAsStateWithLifecycle()
-    val current = pins ?: return
-    if (current.pins.isEmpty()) {
+    val view by viewModel.view.collectAsStateWithLifecycle()
+    val shown = view ?: return
+    val current = shown.pins
+    if (!shown.anyPin) {
         // Pas d'épingle : on ne charge pas la carte, donc rien ne part vers le serveur de tuiles.
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.map_empty))
@@ -111,6 +130,12 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
     val status by viewModel.status.collectAsStateWithLifecycle()
     val here by viewModel.here.collectAsStateWithLifecycle()
     val locating by viewModel.locating.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val hits by viewModel.hits.collectAsStateWithLifecycle()
+    val focus by viewModel.focus.collectAsStateWithLifecycle()
+    // Les résultats se replient dès qu'un resto est choisi, et reviennent si l'on change la recherche.
+    var showHits by remember { mutableStateOf(true) }
+    val focusManager = LocalFocusManager.current
     val askAtOpening = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) viewModel.locate(byUser = false)
     }
@@ -127,11 +152,41 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
     // Beaucoup d'applis enregistrent un GPX sans type reconnu : on laisse tout choisir, la lecture trie.
     val pickTrack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), viewModel::openTrack)
     Column(Modifier.fillMaxSize()) {
+        SearchField(query) {
+            showHits = true
+            viewModel.focus(null)
+            viewModel.search(it)
+        }
+        MapFilterBar(shown, viewModel)
+        if (shown.filter.active || query.isNotBlank()) FilterSummary(shown.shown, shown.total, viewModel::clearAll)
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            PinMap(current, trip, here, onOpen, Modifier.fillMaxSize())
+            // Un autre filtre ou une autre recherche recadre la carte sur ce qui reste.
+            val frameKey = Triple(shown.filter, query, trip?.track)
+            PinMap(current, trip, here, focus, frameKey, onOpen, Modifier.fillMaxSize())
             // En haut : le bas de la carte garde le logo et l'attribution d'OpenStreetMap, qui doivent rester visibles.
             Legend(current, here != null, Modifier.align(Alignment.TopStart).padding(12.dp))
-            if (trip == null) {
+            val found = hits
+            if (found != null && showHits) {
+                HitList(found, Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp)) { hit ->
+                    focusManager.clearFocus()
+                    if (hit.onMap) {
+                        showHits = false
+                        viewModel.focus(hit)
+                    } else {
+                        onOpen(hit.id)
+                    }
+                }
+            }
+            val chosen = focus
+            if (chosen != null && trip == null) {
+                // Au-dessus du logo et de l'attribution d'OpenStreetMap, qui doivent rester visibles.
+                FocusCard(
+                    chosen,
+                    { onOpen(chosen.id) },
+                    { viewModel.focus(null) },
+                    Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 40.dp),
+                )
+            } else if (trip == null) {
                 Column(
                     Modifier.align(Alignment.BottomEnd).padding(12.dp),
                     horizontalAlignment = Alignment.End,
@@ -152,6 +207,69 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
             }
         }
         trip?.let { TripPanel(it, viewModel::setRadius, viewModel::closeTrip, onOpen, Modifier.fillMaxWidth().weight(1f)) }
+    }
+}
+
+/** « À tester », « Testés », puis un filtre par champ rempli, comme sur les listes. */
+@Composable
+private fun MapFilterBar(view: MapContent, viewModel: MapViewModel) {
+    val filter = view.filter
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(
+            selected = filter.tried == false,
+            onClick = { viewModel.showTried(if (filter.tried == false) null else false) },
+            label = { Text(stringResource(R.string.map_to_try)) },
+        )
+        FilterChip(
+            selected = filter.tried == true,
+            onClick = { viewModel.showTried(if (filter.tried == true) null else true) },
+            label = { Text(stringResource(R.string.map_tried_filter)) },
+        )
+        FilterField.entries.forEach { field ->
+            val values = view.options[field].orEmpty()
+            val keys = filter.fields.keys(field)
+            if (values.isNotEmpty() || keys.isNotEmpty()) {
+                FieldFilter(field, values, keys, viewModel::toggleFilter, viewModel::clearFilter)
+            }
+        }
+    }
+}
+
+/** Les restos trouvés, sur la carte : un appui centre la carte sur l'un d'eux, ou ouvre la fiche s'il n'a pas de position. */
+@Composable
+private fun HitList(hits: List<MapHit>, modifier: Modifier, onPick: (MapHit) -> Unit) {
+    Card(modifier.fillMaxWidth()) {
+        if (hits.isEmpty()) {
+            Text(stringResource(R.string.search_none), Modifier.padding(16.dp))
+            return@Card
+        }
+        LazyColumn(Modifier.heightIn(max = 280.dp)) {
+            items(hits, key = { it.id }) { hit ->
+                val kind = stringResource(if (hit.tried) R.string.map_tried_one else R.string.map_to_try_one)
+                ListItem(
+                    headlineContent = { Text(hit.name) },
+                    supportingContent = {
+                        Text(if (hit.onMap) kind else stringResource(R.string.map_not_on_map, kind))
+                    },
+                    modifier = Modifier.clickable { onPick(hit) },
+                )
+            }
+        }
+    }
+}
+
+/** Le resto choisi dans la recherche : un second appui ouvre sa fiche. */
+@Composable
+private fun FocusCard(hit: MapHit, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    Card(modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(hit.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpen) { Text(stringResource(R.string.map_open)) }
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trip_close)) }
+        }
     }
 }
 
@@ -222,7 +340,7 @@ private fun TripPanel(trip: Trip, onRadius: (Int) -> Unit, onClose: () -> Unit, 
 }
 
 @Composable
-private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, focus: MapHit?, frameKey: Any, onOpen: (String) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val open by rememberUpdatedState(onOpen)
@@ -230,8 +348,9 @@ private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, onOpen: (String) -> 
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     var moved by remember { mutableStateOf(false) }
-    // Ce qui est déjà cadré : la trace, ou l'ouverture (`Unit`). On ne recadre pas quand un resto change.
+    // Ce qui est déjà cadré : la trace et les filtres. On ne recadre pas quand un resto change.
     var framed by remember { mutableStateOf<Any?>(null) }
+    var opened by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycle, view) {
         val observer = LifecycleEventObserver { _, event ->
@@ -256,6 +375,8 @@ private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, onOpen: (String) -> 
                 ready.addLayer(pinLayer())
                 ready.addSource(GeoJsonSource(HERE_SOURCE))
                 ready.addLayer(hereLayer())
+                ready.addSource(GeoJsonSource(FOCUS_SOURCE))
+                ready.addLayer(focusLayer())
                 style = ready
             }
             loaded.addOnCameraMoveStartedListener { reason ->
@@ -281,19 +402,30 @@ private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, onOpen: (String) -> 
     LaunchedEffect(style, pins, trip) {
         val ready = style ?: return@LaunchedEffect
         ready.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(features(trip?.nearby?.map { it.pin } ?: pins.pins))
-        val target = trip?.track ?: Unit
-        if (framed !== target) {
+        if (framed != frameKey) {
+            val first = !opened
             // La carte vient de changer de hauteur : on cadre une fois la nouvelle taille connue.
             view.post {
                 map?.let {
-                    if (trip == null && here != null) {
+                    if (first && trip == null && here != null) {
                         center(it, here)
                     } else {
                         frame(it, trip?.track?.bounds ?: pins.mainZone, view.resources.displayMetrics.density)
                     }
                 }
             }
-            framed = target
+            framed = frameKey
+            opened = true
+        }
+    }
+    LaunchedEffect(style, focus) {
+        val ready = style ?: return@LaunchedEffect
+        val pin = focus?.let { chosen -> pins.pins.firstOrNull { it.id == chosen.id } }
+        ready.getSourceAs<GeoJsonSource>(FOCUS_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(pin?.let(::feature))))
+        if (pin != null) {
+            view.post {
+                map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(pin.latitude, pin.longitude), FOCUS_ZOOM))
+            }
         }
     }
     // La position arrive parfois longtemps après la carte : on ne l'impose pas à qui a déjà bougé la carte.
@@ -326,6 +458,13 @@ private fun pinLayer() = CircleLayer(LAYER, SOURCE).withProperties(
     ),
 )
 
+private fun focusLayer() = CircleLayer(FOCUS_LAYER, FOCUS_SOURCE).withProperties(
+    PropertyFactory.circleRadius(14f),
+    PropertyFactory.circleStrokeWidth(4f),
+    PropertyFactory.circleStrokeColor(FOCUS_COLOR.toArgb()),
+    PropertyFactory.circleOpacity(0f),
+)
+
 private fun hereLayer() = CircleLayer(HERE_LAYER, HERE_SOURCE).withProperties(
     PropertyFactory.circleRadius(10f),
     PropertyFactory.circleStrokeWidth(3f),
@@ -345,14 +484,12 @@ private fun trackFeatures(track: GpxTrack?): FeatureCollection = FeatureCollecti
     },
 )
 
-private fun features(pins: List<Pin>): FeatureCollection = FeatureCollection.fromFeatures(
-    pins.map { pin ->
-        Feature.fromGeometry(Point.fromLngLat(pin.longitude, pin.latitude)).apply {
-            addStringProperty(ID, pin.id)
-            addStringProperty(KIND, pin.kind.name)
-        }
-    },
-)
+private fun features(pins: List<Pin>): FeatureCollection = FeatureCollection.fromFeatures(pins.map(::feature))
+
+private fun feature(pin: Pin): Feature = Feature.fromGeometry(Point.fromLngLat(pin.longitude, pin.latitude)).apply {
+    addStringProperty(ID, pin.id)
+    addStringProperty(KIND, pin.kind.name)
+}
 
 private fun center(map: MapLibreMap, here: Here) {
     map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(here.latitude, here.longitude), HERE_ZOOM))
