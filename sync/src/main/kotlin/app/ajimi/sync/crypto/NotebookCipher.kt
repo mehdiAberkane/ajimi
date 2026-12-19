@@ -106,6 +106,9 @@ class NotebookCipher(key: NotebookKey, private val notebookId: String) {
 
     companion object {
         private const val VERSION: Byte = 1
+
+        /** La version de chiffrement la plus récente que cette app sait lire. */
+        const val FORMAT_VERSION: Int = VERSION.toInt()
         private const val NONCE_SIZE = 12
         private const val TAG_BITS = 128
 

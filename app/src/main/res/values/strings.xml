@@ -250,6 +250,11 @@
         <item quantity="many">%d restos sans position, absents de la carte</item>
         <item quantity="other">%d restos sans position, absents de la carte</item>
     </plurals>
+    <plurals name="sync_newer">
+        <item quantity="one">%1$d changement ou photo vient d\'une version plus récente d\'Ajimi : mets l\'app à jour pour le recevoir.</item>
+        <item quantity="many">%1$d changements ou photos viennent d\'une version plus récente d\'Ajimi : mets l\'app à jour pour les recevoir.</item>
+        <item quantity="other">%1$d changements ou photos viennent d\'une version plus récente d\'Ajimi : mets l\'app à jour pour les recevoir.</item>
+    </plurals>
     <plurals name="sync_rejected">
         <item quantity="one">%1$d changement reçu a été ignoré car illisible.</item>
         <item quantity="many">%1$d changements reçus ont été ignorés car illisibles.</item>

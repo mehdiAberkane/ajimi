@@ -374,9 +374,11 @@ class SyncEngineTest {
     @Test
     fun `what the transport discarded counts as rejected`() = runTest {
         val damaged = object : SyncBackend by InMemorySyncBackend() {
-            override suspend fun pull(since: SyncCursor?) = PullResult(emptyList(), SyncCursor("1"), rejected = 2)
+            override suspend fun pull(since: SyncCursor?) = PullResult(emptyList(), SyncCursor("1"), rejected = 2, newer = 3)
         }
         val report = Phone("member-a", notebook, damaged) { 1_000L }.engine.run()
         assertEquals(2 to 2, report.received to report.rejected)
+        // Mises de côté jusqu'à une mise à jour : pas illisibles, et signalées à part (AJI-84).
+        assertEquals(3, report.newer)
     }
 }

@@ -3,6 +3,7 @@ package app.ajimi.data.photo
 import app.ajimi.sync.PhotoRefusedException
 import app.ajimi.sync.Sha256
 import app.ajimi.sync.SyncBackend
+import app.ajimi.sync.crypto.NewerCipherFormatException
 
 /** Ce que le carnet local sait des photos. */
 interface PhotoIndex {
@@ -17,7 +18,14 @@ interface PhotoIndex {
     suspend fun saveWaiting(waiting: Map<String, Long>)
 }
 
-data class PhotoSyncReport(val uploaded: Int, val downloaded: Int, val missing: Int, val removed: Int = 0, val refused: Int = 0)
+data class PhotoSyncReport(
+    val uploaded: Int,
+    val downloaded: Int,
+    val missing: Int,
+    val removed: Int = 0,
+    val refused: Int = 0,
+    val newer: Int = 0,
+)
 
 /**
  * Après le journal, les photos : on envoie celles d'ici que le transport n'a pas, on récupère celles des autres membres
@@ -55,9 +63,16 @@ class PhotoSync(
 
         var received = 0
         var missing = 0
+        var newer = 0
         for (sha in referenced) {
             if (files.exists(sha)) continue
-            val bytes = if (sha in remote && received < maxPerRun) backend.getPhoto(sha) else null
+            val bytes = try {
+                if (sha in remote && received < maxPerRun) backend.getPhoto(sha) else null
+            } catch (_: NewerCipherFormatException) {
+                // Une photo d'une version plus récente n'arrête pas les autres ; elle arrivera après une mise à jour (AJI-84).
+                newer++
+                null
+            }
             if (bytes != null && Sha256.of(bytes) == sha) {
                 files.write(sha, bytes)
                 received++
@@ -68,6 +83,6 @@ class PhotoSync(
 
         val removable = cleanup.removableFromTransport(now).filter { it in remote }
         removable.forEach { backend.deletePhoto(it) }
-        return PhotoSyncReport(sent, received, missing, removable.size, refused)
+        return PhotoSyncReport(sent, received, missing, removable.size, refused, newer)
     }
 }

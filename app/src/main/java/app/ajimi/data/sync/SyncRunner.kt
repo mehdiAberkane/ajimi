@@ -47,8 +47,12 @@ sealed interface SyncStatus {
     data object Idle : SyncStatus
     data object Running : SyncStatus
 
-    /** [absent] : les noms des membres pas encore reliés à ce transport. */
-    data class Done(val report: SyncReport, val absent: List<String> = emptyList(), val photosRefused: Int = 0) : SyncStatus
+    /**
+     * [absent] : les noms des membres pas encore reliés à ce transport ; [newer] : entrées et photos d'une version
+     * plus récente d'Ajimi, mises de côté jusqu'à une mise à jour.
+     */
+    data class Done(val report: SyncReport, val absent: List<String> = emptyList(), val photosRefused: Int = 0, val newer: Int = 0) :
+        SyncStatus
     data object NoTransport : SyncStatus
     data class Failed(val reason: SyncFailure) : SyncStatus
 }
@@ -314,7 +318,7 @@ class SyncRunner @Inject constructor(
             val photos = PhotoSync(backend, photoFiles, photoIndex, cleanup).run(System.currentTimeMillis())
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())
             meta.set(MetaKey.SYNC_ONLINE_BYTES, transport.onlineBytes?.invoke()?.toString())
-            mutableStatus.value = SyncStatus.Done(report, absent(transport), photos.refused)
+            mutableStatus.value = SyncStatus.Done(report, absent(transport), photos.refused, report.newer + photos.newer)
             // Après le journal et les photos : la notification ne doit pas faire échouer la synchro.
             runCatching { changeNotifier.notify(report, notebook.memberId) }
             true

@@ -6,6 +6,7 @@ import app.ajimi.sync.Sha256
 import app.ajimi.sync.SyncBackend
 import app.ajimi.sync.SyncCursor
 import app.ajimi.sync.SyncEnvelope
+import app.ajimi.sync.crypto.NewerCipherFormatException
 import app.ajimi.sync.crypto.NotebookCipher
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -127,15 +128,34 @@ class FirebaseSyncBackend internal constructor(
         val recent = mutableListOf<Pair<String, Instant>>()
         val received = mutableListOf<SyncEnvelope>()
         var rejected = 0
-        val readAt = firestore.changes(root, "journal", "receivedAt", previous?.let { it.readAt - OVERLAP }, PAGE) { document ->
-            document.time("receivedAt")?.let { recent += document.id to it }
-            if (previous == null || document.id !in previous.seen) {
+        val later = mutableSetOf<String>()
+        var newer = 0
+        fun take(document: Document) {
+            try {
                 val envelope = open(document)
                 if (envelope == null) rejected++ else received += envelope
+            } catch (_: NewerCipherFormatException) {
+                // Une seule entrée ne doit pas arrêter la réception des autres : elle sera relue après une mise à jour.
+                newer++
+                if (later.size < MAX_LATER) later += document.id
             }
         }
+        // Mises de côté par une version qui ne savait pas les lire : celle-ci le sait peut-être.
+        if (previous != null && previous.later.isNotEmpty()) {
+            if (previous.laterFormat < NotebookCipher.FORMAT_VERSION) {
+                previous.later.chunked(PAGE).forEach { ids -> firestore.get(ids.map { "$root/journal/$it" }, ENTRY_FIELDS).forEach(::take) }
+            } else {
+                later += previous.later
+                newer += previous.later.size
+            }
+        }
+        val readAt = firestore.changes(root, "journal", "receivedAt", previous?.let { it.readAt - OVERLAP }, PAGE) { document ->
+            document.time("receivedAt")?.let { recent += document.id to it }
+            if ((previous == null || document.id !in previous.seen) && document.id !in later) take(document)
+        }
         val seen = recent.filter { (_, at) -> at > readAt - OVERLAP }.map { it.first }.toSet()
-        return PullResult(received.sortedBy { it.hlc }, SyncCursor(Position(readAt, seen).encode()), rejected)
+        val position = Position(readAt, seen, later, NotebookCipher.FORMAT_VERSION)
+        return PullResult(received.distinctBy { it.id }.sortedBy { it.hlc }, SyncCursor(position.encode()), rejected, newer)
     }
 
     /**
@@ -165,16 +185,26 @@ class FirebaseSyncBackend internal constructor(
         return cipher.openEntry(header, document.bytes("body") ?: return null)
     }
 
-    /** Jusqu'où le journal a été lu, et les entrées rendues dans l'intervalle qui sera relu. */
-    private class Position(val readAt: Instant, val seen: Set<String>) {
-        fun encode(): String = (listOf(readAt.toString()) + seen).joinToString("\n")
+    /**
+     * Jusqu'où le journal a été lu, et les entrées rendues dans l'intervalle qui sera relu. [later] : les entrées
+     * d'une version plus récente, mises de côté par une app qui lisait jusqu'à la version [laterFormat].
+     */
+    internal class Position(val readAt: Instant, val seen: Set<String>, val later: Set<String> = emptySet(), val laterFormat: Int = 0) {
+        fun encode(): String = (listOf(readAt.toString()) + seen + later.map { "$LATER$laterFormat $it" }).joinToString("\n")
 
         companion object {
+            private const val LATER = "!"
+
             /** `null` pour le curseur d'un autre transport : on relit tout, les doublons sont ignorés plus loin. */
             fun parse(text: String): Position? {
                 val lines = text.split('\n')
                 val readAt = runCatching { Instant.parse(lines.first()) }.getOrNull() ?: return null
-                return Position(readAt, lines.drop(1).toSet())
+                val (marked, seen) = lines.drop(1).partition { it.startsWith(LATER) }
+                val later = marked.mapNotNull { line ->
+                    val (format, id) = line.removePrefix(LATER).split(' ', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+                    format.toIntOrNull()?.let { it to id }
+                }
+                return Position(readAt, seen.toSet(), later.map { it.second }.toSet(), later.minOfOrNull { it.first } ?: 0)
             }
         }
     }
@@ -284,6 +314,10 @@ class FirebaseSyncBackend internal constructor(
         private val MAX_AHEAD = Duration.ofHours(24)
 
         private const val MAX_BATCH = 200
+
+        /** Au-delà, une entrée d'une version plus récente est comptée mais pas gardée : le curseur reste petit. */
+        internal const val MAX_LATER = 500
+        private val ENTRY_FIELDS = listOf("authorId", "hlc", "schemaVersion", "body")
         private const val MAX_BATCH_BYTES = 3 * 1024 * 1024
         internal const val PAGE = 100
         internal fun partCount(size: Int) = (size + PART_BYTES - 1) / PART_BYTES

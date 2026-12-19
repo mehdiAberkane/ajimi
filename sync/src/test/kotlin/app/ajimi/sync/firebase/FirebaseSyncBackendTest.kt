@@ -220,11 +220,45 @@ class FirebaseSyncBackendTest {
     }
 
     @Test
-    fun `an entry from a newer version stops the read instead of being lost`() = runTest {
-        a.backend.push(listOf(a.entry()))
+    fun `an entry from a newer version is set aside without stopping the others, and read again after an update`() = runTest {
+        val before = a.entry("Avant")
+        a.backend.push(listOf(before))
         val newer = a.entry()
         assertEquals(200, raw(a, newer, seal(newer).also { it[0] = 2 }))
-        assertFailsWith<NewerCipherFormatException> { b.backend.pull(null) }
+        val after = a.entry("Après")
+        a.backend.push(listOf(after))
+
+        val first = b.backend.pull(null)
+        assertEquals(setOf(before, after), first.envelopes.toSet())
+        assertEquals(1, first.newer)
+        assertEquals(0, first.rejected)
+
+        // Toujours signalée, sans la relire : cette version ne saura pas plus la lire.
+        b.requests.clear()
+        val again = b.backend.pull(first.cursor)
+        assertEquals(emptyList(), again.envelopes)
+        assertEquals(1, again.newer)
+        assertFalse("batchGet" in b.requests)
+
+        // Une app plus récente relit ce qu'une plus ancienne a mis de côté : ici une entrée qu'elle sait lire.
+        val readable = a.entry("Gardée par une vieille version")
+        a.backend.push(listOf(readable))
+        val older = SyncCursor(again.cursor.value.replace("!${NotebookCipher.FORMAT_VERSION} ", "!0 ") + "\n!0 ${readable.id}")
+        val updated = b.backend.pull(older)
+        assertEquals(listOf(readable), updated.envelopes)
+        assertEquals(1, updated.newer, "l'entrée de version 2 reste de côté")
+        assertTrue("batchGet" in b.requests)
+        assertEquals(0, b.backend.pull(updated.cursor).envelopes.size)
+    }
+
+    @Test
+    fun `a newer photo is told apart from a damaged one`() = runTest {
+        val (sha, bytes) = photo(100)
+        a.backend.putPhoto(sha, bytes)
+        val name = NotebookCipher(key, notebook).photoName(sha)
+        val sealed = NotebookCipher(key, notebook).sealPhoto(sha, bytes).also { it[0] = 2 }
+        assertEquals(200, firestore.console.commit(Write("$root/photos/$name/parts/0", mapOf("data" to sealed))))
+        assertFailsWith<NewerCipherFormatException> { b.backend.getPhoto(sha) }
     }
 
     @Test
