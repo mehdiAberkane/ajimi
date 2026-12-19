@@ -27,6 +27,10 @@ data object CalendarRoute
 @Serializable
 data class OutingEditRoute(val id: String? = null, val dateEpochDay: Long? = null, val restaurantId: String? = null)
 
+/** Les restos à tester autour de moi (AJI-15). */
+@Serializable
+data object NearbyRoute
+
 /** La carte des restos. */
 @Serializable
 data object MapRoute

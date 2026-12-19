@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -77,7 +78,12 @@ import app.ajimi.ui.cuisine.CuisineDialog
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RestaurantListScreen(tried: Boolean, onOpen: (String) -> Unit, viewModel: RestaurantListViewModel = hiltViewModel()) {
+fun RestaurantListScreen(
+    tried: Boolean,
+    onOpen: (String) -> Unit,
+    onNearby: () -> Unit = {},
+    viewModel: RestaurantListViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val current = state ?: return
     val tab = current.tab(tried)
@@ -122,6 +128,8 @@ fun RestaurantListScreen(tried: Boolean, onOpen: (String) -> Unit, viewModel: Re
                 withPerson = current.withPerson,
                 tried = tried,
                 viewModel = viewModel,
+                // Les restos à tester autour de moi (AJI-15), sur un écran à part.
+                onNearby = if (!tried && !searching && !selection.active) onNearby else null,
             )
         }
         if (current.filter.active && !searching) {
@@ -180,11 +188,15 @@ private fun FilterBar(
     withPerson: PersonSummary?,
     tried: Boolean,
     viewModel: RestaurantListViewModel,
+    onNearby: (() -> Unit)?,
 ) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (onNearby != null) {
+            AssistChip(onClick = onNearby, label = { Text(stringResource(R.string.nearby_title)) })
+        }
         if (sortable) SortChip(tab.sort, tried) { viewModel.sort(tried, it) }
         if (people.isNotEmpty()) PersonFilter(people, withPerson, viewModel::filterWith)
         FilterField.entries.forEach { field ->
