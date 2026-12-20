@@ -10,9 +10,11 @@ import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.JournalWriter
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -20,6 +22,8 @@ import kotlinx.serialization.json.jsonObject
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Point d'entrée unique pour modifier le carnet : chaque modification devient une entrée du journal.
@@ -38,8 +42,13 @@ class NotebookSession @Inject constructor(
 
     class Parts(val clock: HlcClock, val applier: JournalApplier, val writer: JournalWriter)
 
-    /** @throws IllegalStateException si le carnet n'est pas encore créé ou rejoint sur ce téléphone. */
-    suspend fun parts(): Parts = mutex.withLock {
+    /**
+     * @throws IllegalStateException si le carnet n'est pas encore créé ou rejoint sur ce téléphone.
+     * Dans [together], l'état du carnet n'est lu qu'une fois pour tout le bloc (AJI-92).
+     */
+    suspend fun parts(): Parts = currentCoroutineContext()[Batch]?.parts ?: load()
+
+    private suspend fun load(): Parts = mutex.withLock {
         val status = observeStatus().first() as? NotebookStatus.Configured
             ?: error("Carnet pas encore configuré")
         cached?.takeIf { it.first == status }?.let { return it.second }
@@ -74,7 +83,16 @@ class NotebookSession @Inject constructor(
         parts().writer.write(type, id, JsonObject(fields)).also { if (quiet.get() == 0) syncTrigger.requestSoon() }
 
     /** Beaucoup d'écritures qui vont ensemble : toutes ou aucune, en une transaction, et une seule demande de synchro. */
-    suspend fun <R> together(block: suspend () -> R): R = quietly { persistence.transaction { block() } }
+    suspend fun <R> together(block: suspend () -> R): R {
+        if (currentCoroutineContext()[Batch] != null) return block()
+        val parts = load()
+        return quietly { persistence.transaction { withContext(Batch(parts)) { block() } } }
+    }
+
+    /** Les pièces du carnet, lues une fois pour un bloc [together]. */
+    private class Batch(val parts: Parts) : AbstractCoroutineContextElement(Batch) {
+        companion object Key : CoroutineContext.Key<Batch>
+    }
 
     /** Beaucoup d'écritures d'affilée (un import) : une seule demande de synchro, à la fin. */
     suspend fun <R> quietly(block: suspend () -> R): R {
@@ -82,8 +100,8 @@ class NotebookSession @Inject constructor(
         try {
             return block()
         } finally {
-            quiet.decrementAndGet()
-            syncTrigger.requestSoon()
+            // Des groupes imbriqués (un import par paquets) : une seule demande, quand le dernier se termine.
+            if (quiet.decrementAndGet() == 0) syncTrigger.requestSoon()
         }
     }
 
