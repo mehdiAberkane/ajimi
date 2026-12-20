@@ -50,6 +50,8 @@ class JournalApplier(
     private val notebookId: String,
     /** Les types d'entité que cette version de l'app sait appliquer. */
     private val knownType: (String) -> EntityType? = EntityType::fromWire,
+    /** L'heure de ce téléphone, en millisecondes. */
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
 
     /** Plusieurs [apply] dans une seule transaction : tout est gardé, ou rien. */
@@ -60,7 +62,9 @@ class JournalApplier(
         when {
             !isWellFormed(entry) -> ApplyOutcome.REJECTED
             persistence.hasEntry(entry.id) -> ApplyOutcome.DUPLICATE
-            type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION -> {
+            // Datée de plus d'un jour dans le futur : appliquée, elle l'emporterait à vie sur ses champs (AJI-87).
+            // Gardée de côté et rejouée à chaque synchro, elle ne prend effet qu'une fois ce jour venu.
+            type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION || isAhead(entry) -> {
                 persistence.recordEntry(entry, pushed = fromRemote, applied = false)
                 ApplyOutcome.DEFERRED
             }
@@ -80,7 +84,7 @@ class JournalApplier(
     suspend fun replay(entry: JournalEntry): ApplyOutcome = persistence.transaction {
         val type = knownType(entry.entityType)
         when {
-            type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION -> ApplyOutcome.DEFERRED
+            type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION || isAhead(entry) -> ApplyOutcome.DEFERRED
             !isWellFormed(entry) || !merge(entry, type) -> {
                 persistence.markApplied(entry.id)
                 ApplyOutcome.REJECTED
@@ -90,6 +94,12 @@ class JournalApplier(
                 ApplyOutcome.APPLIED
             }
         }
+    }
+
+    /** Vrai si l'horloge de l'entrée dépasse l'heure de ce téléphone de plus de [MAX_AHEAD_MILLIS]. */
+    private fun isAhead(entry: JournalEntry): Boolean {
+        val wall = Hlc.parse(entry.hlc)?.wallMillis ?: return false
+        return wall - now() > MAX_AHEAD_MILLIS
     }
 
     /** Fusionne l'entrée dans l'état de l'entité ; faux si le résultat ne correspond pas au modèle. */
@@ -142,6 +152,8 @@ class JournalApplier(
     }
 
     companion object {
+        /** Comme Firebase et l'horloge : un jour d'avance, pas plus. */
+        const val MAX_AHEAD_MILLIS = 24 * 60 * 60 * 1000L
         const val MAX_ID_LENGTH = 200
         const val MAX_FIELDS = 50
         const val MAX_FIELD_NAME = 64

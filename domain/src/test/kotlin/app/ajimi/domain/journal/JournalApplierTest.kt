@@ -93,6 +93,29 @@ class JournalApplierTest {
     }
 
     @Test
+    fun `an entry dated more than a day ahead is kept aside, and applies only once that day comes`() = runTest {
+        val day = JournalApplier.MAX_AHEAD_MILLIS
+        var now = 1_000_000_000L
+        val future = phone("member-a", InMemoryJournalPersistence()) { now + 10 * day }
+            .write(EntityType.RESTAURANT, "r1", buildJsonObject { put("name", "Gelé") })
+        val nearly = phone("member-b", InMemoryJournalPersistence()) { now + day / 2 }
+            .write(EntityType.RESTAURANT, "r2", buildJsonObject { put("name", "Un peu en avance") })
+
+        val store = InMemoryJournalPersistence()
+        val applier = JournalApplier(store, "nb", now = { now })
+        assertEquals(listOf(ApplyOutcome.DEFERRED, ApplyOutcome.APPLIED), applier.applyAll(listOf(future, nearly), fromRemote = true))
+        assertEquals(null, store.states[EntityType.RESTAURANT to "r1"], "pas appliquée")
+        assertFalse(store.entries.getValue(future.id).third)
+        assertEquals(ApplyOutcome.DUPLICATE, applier.apply(future, fromRemote = true), "ni appliquée en la recevant de nouveau")
+
+        // Rejouée à chaque synchro : rien tant que ce jour n'est pas venu.
+        assertEquals(ApplyOutcome.DEFERRED, applier.replay(future))
+        now += 10 * day
+        assertEquals(ApplyOutcome.APPLIED, applier.replay(future))
+        assertEquals(JsonPrimitive("Gelé"), store.states.getValue(EntityType.RESTAURANT to "r1")["name"])
+    }
+
+    @Test
     fun `local entries wait to be pushed, remote ones do not`() = runTest {
         val store = InMemoryJournalPersistence()
         val entry = phone("member-a", store) { 1_000L }.write(EntityType.PERSON, "p1", buildJsonObject { put("name", "Sarah") })
@@ -147,7 +170,7 @@ class JournalApplierTest {
             fields = buildJsonObject { put("name", "Sarah") },
         )
         // Une ancienne version qui ne connaît pas encore les personnes la garde pour plus tard…
-        val old = JournalApplier(store, "nb") { wire -> EntityType.fromWire(wire)?.takeIf { it != EntityType.PERSON } }
+        val old = JournalApplier(store, "nb", knownType = { wire -> EntityType.fromWire(wire)?.takeIf { it != EntityType.PERSON } })
         assertEquals(ApplyOutcome.DEFERRED, old.apply(entry, fromRemote = true))
         assertEquals(ApplyOutcome.DEFERRED, old.replay(entry))
         assertTrue(store.states.isEmpty())
