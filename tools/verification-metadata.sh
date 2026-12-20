@@ -11,7 +11,7 @@ write=(--console=plain --refresh-dependencies --write-verification-metadata sha2
 
 ./gradlew "${write[@]}" ktlintCheck test lint assembleDebug assembleRelease coverage
 ./gradlew "${write[@]}" -Pajimi.lock --write-locks \
-  :app:dependencies --configuration releaseRuntimeClasspath :server:dependencies --configuration runtimeClasspath
+  :app:dependencies --configuration releaseRuntimeClasspath
 tools/firestore-emulator.sh ./gradlew "${write[@]}" :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest'
 
 # aapt2 a un binaire par système : Gradle n'a noté que celui de cette machine, la CI tourne sous Linux.

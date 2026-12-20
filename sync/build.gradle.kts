@@ -1,5 +1,5 @@
 // Synchro : Kotlin pur, sans Android. Le reste de l'app ne la voit qu'à travers SyncBackend.
-// Le transport (dossier partagé en V1, serveur ensuite) est une implémentation de cette interface.
+// Le transport (dossier partagé ou Firebase) est une implémentation de cette interface.
 plugins {
     jacoco
     alias(libs.plugins.kotlin.jvm)

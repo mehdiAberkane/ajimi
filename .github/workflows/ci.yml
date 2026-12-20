@@ -104,18 +104,17 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
-      # Les versions exactes livrées dans l'app et le serveur, notées dans un verrou Gradle non commité.
+      # Les versions exactes livrées dans l'app, notées dans un verrou Gradle non commité.
       - name: Noter les dépendances livrées
         run: >-
           ./gradlew --console=plain -Pajimi.lock --write-locks
           :app:dependencies --configuration releaseRuntimeClasspath
-          :server:dependencies --configuration runtimeClasspath
 
       - name: Installer OSV-Scanner
         run: tools/install-osv-scanner.sh "$RUNNER_TEMP"
 
       - name: Chercher les vulnérabilités connues
-        run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile=app/gradle.lockfile --lockfile=server/gradle.lockfile'
+        run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile=app/gradle.lockfile'
 
       # Le même script écrit le SBOM joint aux releases : essayé ici à chaque PR, pas le jour d'une release.
       - name: Inventaire des bibliothèques livrées (SBOM)
