@@ -23,6 +23,8 @@ data class Candidate(
     val criteria: Map<Criterion, Double> = emptyMap(),
     /** Ni fermé, ni en travaux. */
     val available: Boolean = true,
+    /** Les listes thématiques où il est rangé (AJI-100). */
+    val listIds: Set<String> = emptySet(),
 )
 
 enum class Status {
@@ -46,6 +48,8 @@ data class TonightFilter(
     val openNow: Boolean = false,
     /** Critères à bien noter : on demande une qualité connue, un resto jamais noté dessus est donc écarté. */
     val criteria: Set<Criterion> = emptySet(),
+    /** Seulement les restos d'une de ces listes thématiques (AJI-100). */
+    val lists: Set<String> = emptySet(),
 )
 
 object Tonight {
@@ -62,6 +66,7 @@ object Tonight {
         if (f.cuisines.isNotEmpty() && TextKey.of(c.cuisine) !in f.cuisines.map(TextKey::of)) return false
         if (f.maxPrice != null && c.priceLevel != null && c.priceLevel > f.maxPrice) return false
         if (f.withPerson != null && f.withPerson !in c.personIds) return false
+        if (f.lists.isNotEmpty() && f.lists.none { it in c.listIds }) return false
         if (f.criteria.any { (c.criteria[it] ?: 0.0) < GOOD_CRITERION_AVERAGE }) return false
         return when (f.status) {
             Status.ALL -> true

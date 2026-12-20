@@ -148,6 +148,21 @@ data class OutingEntity(
 @Entity(tableName = "cuisine")
 data class CuisineEntity(@PrimaryKey val id: String, val name: String = "", val createdAt: Long = 0, val deletedAt: Long? = null)
 
+/** Une liste thématique du carnet (AJI-100) : « Anniversaires », « Tokyo 2027 »… */
+@Serializable
+@Entity(tableName = "theme_list")
+data class ThemeListEntity(@PrimaryKey val id: String, val name: String = "", val createdAt: Long = 0, val deletedAt: Long? = null)
+
+/** Un resto rangé dans une liste thématique. Id déduit de (liste, resto) : un seul lien par couple. */
+@Serializable
+@Entity(tableName = "theme_list_item", indices = [Index("listId"), Index("restaurantId")])
+data class ThemeListItemEntity(
+    @PrimaryKey val id: String,
+    val listId: String = "",
+    val restaurantId: String = "",
+    val deletedAt: Long? = null,
+)
+
 /** Horloge du dernier changement retenu, champ par champ (dernière écriture gagnante). */
 @Entity(tableName = "field_clock", primaryKeys = ["entityType", "entityId", "field"])
 data class FieldClockEntity(val entityType: String, val entityId: String, val field: String, val hlc: String)

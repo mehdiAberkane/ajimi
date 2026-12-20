@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.restaurant.RestaurantShare
 import app.ajimi.ui.components.CameraCapture
+import app.ajimi.ui.lists.RestaurantThemeLists
 import kotlinx.coroutines.launch
 
 @Composable
@@ -79,6 +80,7 @@ fun RestaurantDetailScreen(
     val colors = MaterialTheme.colorScheme
 
     val google by viewModel.google.collectAsStateWithLifecycle()
+    val lists by viewModel.lists.collectAsStateWithLifecycle()
     when (val current = state) {
         RestaurantDetailState.Loading -> Unit
         RestaurantDetailState.Gone -> LaunchedEffect(Unit) { onGone() }
@@ -90,6 +92,7 @@ fun RestaurantDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "info") { RestaurantInfo(current.restaurant, current.average, current.criteria) }
+                item(key = "lists") { RestaurantThemeLists(lists.all, lists.mine, viewModel::setLists, viewModel::createList) }
                 item(key = "google") { GoogleInfoCard(google) }
                 if (current.recommended.isNotEmpty()) item(key = "recommended") { RecommendedSection(current.recommended) }
                 if (current.tastedDishes.isNotEmpty()) item(key = "tasted") { TastedDishesSection(current.tastedDishes) }

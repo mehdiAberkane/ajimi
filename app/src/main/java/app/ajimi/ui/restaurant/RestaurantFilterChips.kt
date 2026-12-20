@@ -83,6 +83,7 @@ internal fun FieldFilter(
 
 @StringRes
 internal fun fieldName(field: FilterField): Int = when (field) {
+    FilterField.LIST -> R.string.filter_list
     FilterField.CUISINE -> R.string.restaurant_cuisine
     FilterField.DISTRICT -> R.string.restaurant_district
     FilterField.PRICE -> R.string.restaurant_price
@@ -93,6 +94,7 @@ internal fun fieldName(field: FilterField): Int = when (field) {
 @Composable
 internal fun valueLabel(field: FilterField, value: FilterValue): String = when {
     value.key.isEmpty() && field == FilterField.CUISINE -> stringResource(R.string.filter_without_cuisine)
+    value.key.isEmpty() && field == FilterField.LIST -> stringResource(R.string.filter_no_list)
     value.key.isEmpty() -> stringResource(R.string.filter_unset)
     field == FilterField.PRICE -> priceLabel(value.key.toInt())
     else -> value.label

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.data.ThemeListRepository
 import app.ajimi.data.geo.CurrentLocation
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.data.map.TrackFile
@@ -16,6 +17,7 @@ import app.ajimi.domain.map.RoadTrip
 import app.ajimi.domain.search.NotebookSearch
 import app.ajimi.ui.restaurant.FilterField
 import app.ajimi.ui.restaurant.FilterValue
+import app.ajimi.ui.restaurant.Memberships
 import app.ajimi.ui.restaurant.RestaurantFilter
 import app.ajimi.ui.restaurant.searchIndex
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -75,19 +77,19 @@ data class MapContent(
 )
 
 /** [found] : les restos trouvés par la recherche en cours, ou `null` sans recherche. */
-internal fun mapContent(lists: RestaurantLists, filter: MapFilter, found: Set<String>?): MapContent {
+internal fun mapContent(lists: RestaurantLists, filter: MapFilter, found: Set<String>?, themes: Memberships = emptyMap()): MapContent {
     val all = lists.toTry + lists.tried
     val inTab = when (filter.tried) {
         null -> all
         true -> lists.tried
         false -> lists.toTry
     }
-    val shown = inTab.filter { filter.fields.matches(it.restaurant) && (found == null || it.restaurant.id in found) }
+    val shown = inTab.filter { filter.fields.matches(it.restaurant, themes) && (found == null || it.restaurant.id in found) }
     return MapContent(
         pins = mapPins(shown),
         shown = shown.size,
         total = all.size,
-        options = FilterField.entries.associateWith { RestaurantFilter.options(inTab, it) }.filterValues { it.isNotEmpty() },
+        options = FilterField.entries.associateWith { RestaurantFilter.options(inTab, it, themes) }.filterValues { it.isNotEmpty() },
         filter = filter,
         anyPin = all.any { MapPins.position(it.restaurant.latitude, it.restaurant.longitude, it.restaurant.sourceUrl) != null },
     )
@@ -115,6 +117,7 @@ class Here(val latitude: Double, val longitude: Double, val asked: Boolean)
 @HiltViewModel
 class MapViewModel @Inject constructor(
     restaurants: RestaurantRepository,
+    themeLists: ThemeListRepository,
     private val trackFile: TrackFile,
     private val currentLocation: CurrentLocation,
 ) : ViewModel() {
@@ -147,8 +150,13 @@ class MapViewModel @Inject constructor(
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** `null` tant que le carnet n'est pas lu. */
-    val view: StateFlow<MapContent?> = combine(restaurants.observeLists(), filter, hits) { lists, chosen, found ->
-        mapContent(lists, chosen, found?.map { it.id }?.toSet())
+    val view: StateFlow<MapContent?> = combine(
+        restaurants.observeLists(),
+        filter,
+        hits,
+        themeLists.observeMemberships(),
+    ) { lists, chosen, found, themes ->
+        mapContent(lists, chosen, found?.map { it.id }?.toSet(), themes)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val pins = view.map { it?.pins }

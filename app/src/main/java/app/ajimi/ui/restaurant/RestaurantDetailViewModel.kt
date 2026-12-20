@@ -10,6 +10,7 @@ import app.ajimi.data.DishWithRatings
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.PhotoRepository
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.data.ThemeListRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.VisitWithRatings
 import app.ajimi.data.local.DishEntity
@@ -24,6 +25,7 @@ import app.ajimi.data.places.PlacesAccess
 import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.dish.TastedDishes
+import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.domain.visit.Criterion
@@ -122,6 +124,9 @@ internal fun detailState(
 private fun criterionScores(visit: VisitWithRatings): List<Pair<Criterion, Int>> =
     visit.criteria.flatMap { (criterion, scores) -> scores.values.map { criterion to it } }
 
+/** [mine] : les listes où le resto est rangé. */
+data class RestaurantListsState(val all: List<ThemeList> = emptyList(), val mine: Set<String> = emptySet())
+
 @HiltViewModel
 class RestaurantDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -133,6 +138,7 @@ class RestaurantDetailViewModel @Inject constructor(
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
     places: PlacesAccess,
+    private val themeLists: ThemeListRepository,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<RestaurantRoute>().id
 
@@ -178,6 +184,20 @@ class RestaurantDetailViewModel @Inject constructor(
             parts.photos,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
+
+    /** Les listes thématiques du carnet, et celles où ce resto est rangé (AJI-100). */
+    val lists: StateFlow<RestaurantListsState> = combine(themeLists.observeLists(), themeLists.observeMemberships()) { all, byRestaurant ->
+        RestaurantListsState(all, byRestaurant[id].orEmpty().map { it.listId }.toSet())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantListsState())
+
+    fun setLists(listIds: Set<String>) {
+        viewModelScope.launch { themeLists.setLists(id, listIds) }
+    }
+
+    /** Crée la liste (ou reprend celle qui porte déjà ce nom) ; [onCreated] reçoit son id, ou `null` si le nom est invalide. */
+    fun createList(name: String, onCreated: (String?) -> Unit) {
+        viewModelScope.launch { onCreated(themeLists.findOrCreate(name)) }
+    }
 
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {

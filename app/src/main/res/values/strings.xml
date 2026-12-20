@@ -343,6 +343,26 @@
     <string name="add_person">Ajouter « %1$s »</string>
     <string name="remove_person">Retirer %1$s</string>
     <string name="rename">Renommer</string>
+    <string name="lists_title">Listes</string>
+    <string name="lists_explain">Vos listes thématiques (« Anniversaires », « Tokyo 2027 »…), partagées dans le carnet.</string>
+    <string name="lists_empty">Pas encore de liste. Crée-en une depuis une fiche, avec « Ranger dans une liste ».</string>
+    <string name="lists_on_restaurant">Ranger dans une liste</string>
+    <string name="lists_pick_title">Listes de ce resto</string>
+    <string name="lists_new">Nouvelle liste</string>
+    <string name="lists_create">Créer</string>
+    <string name="lists_invalid">Nom vide ou trop long (40 caractères au plus).</string>
+    <string name="lists_taken">Une autre liste porte déjà ce nom.</string>
+    <string name="lists_rename">Renommer</string>
+    <string name="lists_rename_title">Renommer « %1$s »</string>
+    <string name="lists_delete_title">Supprimer « %1$s » ?</string>
+    <string name="lists_delete_body">La liste disparaîtra sur tous les téléphones. Ses restos restent au carnet.</string>
+    <plurals name="lists_count">
+        <item quantity="one">%1$d resto</item>
+        <item quantity="many">%1$d restos</item>
+        <item quantity="other">%1$d restos</item>
+    </plurals>
+    <string name="filter_list">Liste</string>
+    <string name="filter_no_list">Dans aucune liste</string>
     <string name="cuisines_title">Types de cuisine</string>
     <string name="cuisines_explain">La liste proposée sur les fiches, partagée dans le carnet.</string>
     <string name="cuisine_search">Chercher ou ajouter un type</string>
