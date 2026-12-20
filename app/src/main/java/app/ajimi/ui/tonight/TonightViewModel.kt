@@ -6,15 +6,21 @@ import app.ajimi.data.PersonRepository
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.ThemeListRepository
+import app.ajimi.data.TonightVoteRepository
 import app.ajimi.data.VisitRepository
+import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantPerson
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.lists.ThemeList
+import app.ajimi.domain.notebook.NotebookStatus
+import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
+import app.ajimi.domain.tonight.TonightVotes
+import app.ajimi.domain.tonight.Vote
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.restaurant.Memberships
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +30,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import javax.inject.Inject
 
 data class TonightState(
@@ -60,12 +68,40 @@ internal fun candidates(
     }
 }
 
+/** Un resto choisi ce soir (AJI-103) : par qui (`null` : moi), et s'il est commun. */
+data class VoteUi(val restaurantId: String, val name: String, val voters: List<String?>, val common: Boolean, val mine: Boolean)
+
+/** Les votes de la soirée : [mine] mes choix (au plus 3), [tally] tous les restos choisis, les communs d'abord. */
+data class VotesState(val mine: Set<String> = emptySet(), val tally: List<VoteUi> = emptyList()) {
+    val full: Boolean get() = mine.size >= TonightVotes.MAX_PICKS
+}
+
+/** [names] : membre → prénom. */
+internal fun votesState(votes: List<Vote>, candidates: List<Candidate>, names: Map<String, String>, me: String?): VotesState {
+    val byId = candidates.associateBy { it.id }
+    val tally = TonightVotes.tally(votes, me).mapNotNull { voted ->
+        // Un resto supprimé depuis le vote disparaît des choix.
+        val candidate = byId[voted.restaurantId] ?: return@mapNotNull null
+        VoteUi(
+            candidate.id,
+            candidate.name,
+            voted.voters.map { if (it == me) null else names[it]?.ifBlank { null } ?: "?" },
+            voted.common,
+            me in voted.voters,
+        )
+    }
+    return VotesState(votes.firstOrNull { it.memberId == me }?.restaurantIds.orEmpty().toSet(), tally)
+}
+
 @HiltViewModel
 class TonightViewModel @Inject constructor(
     restaurants: RestaurantRepository,
     persons: PersonRepository,
     visits: VisitRepository,
     themeLists: ThemeListRepository,
+    private val votes: TonightVoteRepository,
+    memberDao: MemberDao,
+    observeNotebookStatus: ObserveNotebookStatus,
 ) : ViewModel() {
     private val filter = MutableStateFlow(TonightFilter())
     private val pickedId = MutableStateFlow<String?>(null)
@@ -98,6 +134,22 @@ class TonightViewModel @Inject constructor(
             picked = results.firstOrNull { it.id == picked },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TonightState())
+
+    /** Les votes de ce soir (AJI-103) : la soirée est fixée à l'ouverture de l'écran, elle court jusqu'à 6 h. */
+    val votesState: StateFlow<VotesState> = combine(
+        votes.observe(TonightVotes.evening(LocalDateTime.now())),
+        all,
+        memberDao.observeActive(),
+        observeNotebookStatus(),
+    ) { list, candidates, members, status ->
+        val me = (status as? NotebookStatus.Configured)?.memberId
+        votesState(list, candidates, members.associate { it.id to it.name }, me)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VotesState())
+
+    /** Ajoute ou retire mon vote ; [onFull] si j'ai déjà mes 3 choix. */
+    fun vote(restaurantId: String, onFull: () -> Unit) {
+        viewModelScope.launch { if (!votes.toggle(restaurantId)) onFull() }
+    }
 
     private fun change(block: (TonightFilter) -> TonightFilter) {
         filter.update(block)

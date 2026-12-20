@@ -350,6 +350,14 @@
     <string name="remove_person">Retirer %1$s</string>
     <string name="rename">Renommer</string>
     <string name="lists_title">Listes</string>
+    <string name="vote_title">Nos choix pour ce soir</string>
+    <string name="vote_explain">Chacun met de côté jusqu\'à 3 restos avec le cœur ; après la synchro, les choix communs ressortent. Les votes repartent à zéro le lendemain à 6 h.</string>
+    <string name="vote_you">toi</string>
+    <string name="vote_common">Choix commun</string>
+    <string name="vote_by">Choisi par %1$s</string>
+    <string name="vote_add">Mettre de côté pour ce soir</string>
+    <string name="vote_remove">Retirer de mes choix</string>
+    <string name="vote_full">3 choix au plus : retire-en un d\'abord.</string>
     <string name="lists_explain">Vos listes thématiques (« Anniversaires », « Tokyo 2027 »…), partagées dans le carnet.</string>
     <string name="lists_empty">Pas encore de liste. Crée-en une depuis une fiche, avec « Ranger dans une liste ».</string>
     <string name="lists_on_restaurant">Ranger dans une liste</string>

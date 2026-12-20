@@ -245,6 +245,31 @@ class JournalApplierTest {
     }
 
     @Test
+    fun `a member cannot vote for tonight in the other member's name`() = runTest {
+        val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
+        fun vote(author: String, id: String, member: String) = remote(
+            author,
+            EntityType.TONIGHT_VOTE,
+            id,
+            buildJsonObject {
+                put("memberId", member)
+                put("evening", 20_000)
+                put("restaurantIds", JsonArray(listOf(JsonPrimitive("r1"))))
+            },
+        )
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(vote("member-b", "vote:20000:member-a", "member-a"), true))
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(vote("member-b", "vote:20000:member-b", "member-a"), true))
+        assertEquals(ApplyOutcome.APPLIED, applier.apply(vote("member-b", "vote:20000:member-b", "member-b"), true))
+        val tooMany = remote(
+            "member-b",
+            EntityType.TONIGHT_VOTE,
+            "vote:20001:member-b",
+            buildJsonObject { put("restaurantIds", JsonArray((1..4).map { JsonPrimitive("r$it") })) },
+        )
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(tooMany, true))
+    }
+
+    @Test
     fun `a member cannot change the other member's name or scores`() = runTest {
         val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
         val renameOther = remote("member-b", EntityType.MEMBER, "member-a", buildJsonObject { put("name", "Pirate") })
