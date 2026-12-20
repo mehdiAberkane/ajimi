@@ -187,6 +187,18 @@ class SyncRunnerTest {
     }
 
     @Test
+    fun `before any sync on firebase, leaving it counts every pending entry, to be safe`() = runTest {
+        phone.meta.set(MetaKey.SYNC_FOLDER, "content://essai/dossier")
+        twoMembers()
+        assertNull(runner.useFirebase("projet", "cle"))
+        // Pas de synchro sur Firebase : rien n'y est parti, et le repère ne saute rien.
+        runner.useFolder()
+        linked = true
+        assertTrue(runner.backToFirebase())
+        assertEquals(2, phone.db.journalDao().pendingOf(me, 100).size)
+    }
+
+    @Test
     fun `a new online notebook and an erased one start from scratch`() = runTest {
         phone.meta.set(MetaKey.SYNC_FOLDER, "content://essai/dossier")
         twoMembers()

@@ -298,6 +298,10 @@ class SyncRunner @Inject constructor(
         mutableStatus.value = SyncStatus.Idle
     }
 
+    /** Ce que le transport actuel accepte de ce téléphone, connu à la dernière synchro ; `null` avant. */
+    @Volatile
+    private var ownEntriesOnly: Boolean? = null
+
     private suspend fun keyOf(transport: String?): String? = when (transport) {
         ConfiguredSyncTransports.FIREBASE -> ResumePoints.FIREBASE
         else -> meta.observe(MetaKey.SYNC_FOLDER).first()?.let(ResumePoints::folder)
@@ -307,8 +311,13 @@ class SyncRunner @Inject constructor(
     private suspend fun leave(): Map<String, ResumePoint> {
         val points = ResumePoints.decode(meta.observe(MetaKey.SYNC_RESUME).first())
         val key = keyOf(meta.observe(MetaKey.SYNC_TRANSPORT).first()) ?: return points
-        // Firebase ne reçoit de ce téléphone que ses propres entrées : celles des autres y restent « à envoyer ».
-        val author = if (key == ResumePoints.FIREBASE) (observeStatus().first() as? NotebookStatus.Configured)?.memberId else null
+        // Un membre (pas le propriétaire) n'envoie à Firebase que ses propres entrées : celles des autres y restent « à
+        // envoyer » et ne comptent pas. Sans synchro depuis le démarrage, on ne le sait pas : on compte tout, par prudence.
+        val author = if (key == ResumePoints.FIREBASE && ownEntriesOnly == true) {
+            (observeStatus().first() as? NotebookStatus.Configured)?.memberId
+        } else {
+            null
+        }
         return points + (key to ResumePoint(meta.observe(MetaKey.SYNC_CURSOR).first(), db.journalDao().pushedMark(author)))
     }
 
@@ -340,6 +349,7 @@ class SyncRunner @Inject constructor(
                 return false
             }
             mutableStatus.value = SyncStatus.Running
+            ownEntriesOnly = transport.ownEntriesOnly
             val backend = transport.backend
             val parts = session.parts()
             val outbox = RoomOutbox(author = notebook.memberId.takeIf { transport.ownEntriesOnly })
