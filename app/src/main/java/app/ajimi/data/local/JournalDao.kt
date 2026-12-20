@@ -109,4 +109,14 @@ interface EntityDao {
     suspend fun cuisine(id: String): CuisineEntity?
 
     @Upsert suspend fun upsert(entity: CuisineEntity)
+
+    @Query("SELECT * FROM theme_list WHERE id = :id")
+    suspend fun themeList(id: String): ThemeListEntity?
+
+    @Upsert suspend fun upsert(entity: ThemeListEntity)
+
+    @Query("SELECT * FROM theme_list_item WHERE id = :id")
+    suspend fun themeListItem(id: String): ThemeListItemEntity?
+
+    @Upsert suspend fun upsert(entity: ThemeListItemEntity)
 }

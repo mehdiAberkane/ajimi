@@ -3,6 +3,7 @@ package app.ajimi.domain.journal
 import app.ajimi.domain.cuisine.Cuisines
 import app.ajimi.domain.dish.DishForm
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.lists.ThemeLists
 import app.ajimi.domain.notebook.MemberName
 import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.OutingTime
@@ -149,6 +150,8 @@ object FieldBounds {
             "reminderMinutes" to Whole(0..MAX_REMINDER_MINUTES, nullable = true),
         ),
         EntityType.CUISINE to mapOf("name" to Text(Cuisines.MAX_LENGTH)),
+        EntityType.THEME_LIST to mapOf("name" to Text(ThemeLists.MAX_LENGTH)),
+        EntityType.THEME_LIST_ITEM to mapOf("listId" to id, "restaurantId" to id),
     ).mapValues { (_, fields) -> common + fields }
 
     /**

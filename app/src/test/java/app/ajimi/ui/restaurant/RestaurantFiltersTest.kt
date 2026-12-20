@@ -2,6 +2,7 @@ package app.ajimi.ui.restaurant
 
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
+import app.ajimi.data.local.ThemeListMembership
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -105,5 +106,22 @@ class RestaurantFiltersTest {
         assertEquals(4, tab.total)
         assertEquals(listOf("", "japonais", "thai"), tab.options.getValue(FilterField.CUISINE).map { it.key })
         assertFalse(FilterField.RECOMMENDED_BY !in tab.options)
+    }
+
+    @Test
+    fun `a list filter keeps the restaurants of the chosen lists, and survives a rename`() {
+        val lists = mapOf(
+            "Lu" to listOf(ThemeListMembership("Lu", "list:tokyo", "Tokyo"), ThemeListMembership("Lu", "list:anniv", "Anniversaires")),
+            "Ki" to listOf(ThemeListMembership("Ki", "list:tokyo", "Tokyo 2027")),
+        )
+        val tokyo = RestaurantFilter().toggle(FilterField.LIST, "list:tokyo")
+        assertEquals(listOf("Lu", "Ki"), items.filter { tokyo.matches(it.restaurant, lists) }.map { it.restaurant.id })
+        val unlisted = RestaurantFilter().toggle(FilterField.LIST, "")
+        assertEquals(listOf("Bo", "Za"), items.filter { unlisted.matches(it.restaurant, lists) }.map { it.restaurant.id })
+
+        val options = RestaurantFilter.options(items, FilterField.LIST, lists)
+        assertEquals(listOf("" to 2, "list:anniv" to 1, "list:tokyo" to 2), options.map { it.key to it.count })
+        assertEquals("Anniversaires", options[1].label)
+        assertTrue(RestaurantFilter.options(items, FilterField.LIST).isEmpty(), "aucune liste : pas de filtre proposé")
     }
 }

@@ -138,6 +138,14 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
             }
         }
 
+        if (state.lists.isNotEmpty()) {
+            Label(R.string.lists_title)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.lists.forEach { l ->
+                    FilterChip(selected = l.id in f.lists, onClick = { viewModel.toggleList(l.id) }, label = { Text(l.name) })
+                }
+            }
+        }
         if (state.districts.isNotEmpty()) {
             Label(R.string.restaurant_district)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

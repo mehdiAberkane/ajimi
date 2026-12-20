@@ -8,6 +8,7 @@ import app.ajimi.data.ListSortStore
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.data.ThemeListRepository
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
@@ -57,12 +58,13 @@ data class RestaurantListState(
     fun tab(tried: Boolean): TabView = if (tried) this.tried else toTry
 }
 
-internal fun tabView(items: List<RestaurantSummary>, filter: RestaurantFilter, sort: RestaurantSort) = TabView(
-    items = sortRestaurants(items.filter { filter.matches(it.restaurant) }, sort),
-    total = items.size,
-    options = FilterField.entries.associateWith { RestaurantFilter.options(items, it) }.filterValues { it.isNotEmpty() },
-    sort = sort,
-)
+internal fun tabView(items: List<RestaurantSummary>, filter: RestaurantFilter, sort: RestaurantSort, lists: Memberships = emptyMap()) =
+    TabView(
+        items = sortRestaurants(items.filter { filter.matches(it.restaurant, lists) }, sort),
+        total = items.size,
+        options = FilterField.entries.associateWith { RestaurantFilter.options(items, it, lists) }.filterValues { it.isNotEmpty() },
+        sort = sort,
+    )
 
 /** La sélection de plusieurs restos, pour leur donner un type de cuisine d'un coup (AJI-69). */
 data class Selection(val ids: Set<String> = emptySet(), val busy: Boolean = false) {
@@ -107,6 +109,7 @@ class RestaurantListViewModel @Inject constructor(
     repository: RestaurantRepository,
     persons: PersonRepository,
     private val cuisineRepository: CuisineRepository,
+    themeLists: ThemeListRepository,
     private val sortStore: ListSortStore,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
@@ -138,17 +141,17 @@ class RestaurantListViewModel @Inject constructor(
 
     /** `null` tant que la base n'a pas répondu, pour ne pas afficher « vide » une fraction de seconde. */
     val state: StateFlow<RestaurantListState?> = combine(
-        combine(repository.observeLists(), filterIds, ::Pair),
+        combine(repository.observeLists(), filterIds, themeLists.observeMemberships(), ::Triple),
         persons.observeAll(),
         withPersonId,
         filter,
         sortStore.sorts,
-    ) { (lists, ids), people, personId, chosen, sorts ->
+    ) { (lists, ids, themes), people, personId, chosen, sorts ->
         val withPeople = people.filter { it.visitCount > 0 }
         val shown = filterTried(lists, ids?.toSet())
         RestaurantListState(
-            toTry = tabView(shown.toTry, chosen, sorts.getValue(false)),
-            tried = tabView(shown.tried, chosen, sorts.getValue(true)),
+            toTry = tabView(shown.toTry, chosen, sorts.getValue(false), themes),
+            tried = tabView(shown.tried, chosen, sorts.getValue(true), themes),
             people = withPeople,
             withPerson = people.firstOrNull { it.id == personId },
             hasRestaurants = lists.toTry.isNotEmpty() || lists.tried.isNotEmpty(),
@@ -170,9 +173,9 @@ class RestaurantListViewModel @Inject constructor(
             summaries.associateBy { it.restaurant.id } to searchIndex(summaries.map { it.restaurant }, texts)
         }
         // Les filtres valent aussi pour la recherche, qui reste faite dans tout le carnet (AJI-68).
-        combine(query, notebook, filter) { text, (summaries, index), chosen ->
+        combine(query, notebook, filter, themeLists.observeMemberships()) { text, (summaries, index), chosen, themes ->
             val found = index.find(text).mapNotNull { hit -> summaries[hit.restaurantId]?.let { SearchResult(it, hit.excerpt) } }
-            SearchResults(text, found.filter { chosen.matches(it.summary.restaurant) })
+            SearchResults(text, found.filter { chosen.matches(it.summary.restaurant, themes) })
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

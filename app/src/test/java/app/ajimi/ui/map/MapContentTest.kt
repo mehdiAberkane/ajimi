@@ -3,6 +3,7 @@ package app.ajimi.ui.map
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
+import app.ajimi.data.local.ThemeListMembership
 import app.ajimi.ui.restaurant.FilterField
 import app.ajimi.ui.restaurant.RestaurantFilter
 import kotlin.test.Test
@@ -72,5 +73,16 @@ class MapContentTest {
     @Test
     fun `a notebook without any position has no map`() {
         assertFalse(mapContent(RestaurantLists(toTry = listOf(resto("Ko", at = null))), MapFilter(), null).anyPin)
+    }
+
+    @Test
+    fun `a theme list keeps only its pins, and is offered among the filters`() {
+        val themes = mapOf(
+            "Lu" to listOf(ThemeListMembership("Lu", "list:tokyo", "Tokyo")),
+            "Ki" to listOf(ThemeListMembership("Ki", "list:tokyo", "Tokyo")),
+        )
+        val tokyo = mapContent(lists, MapFilter(fields = RestaurantFilter().toggle(FilterField.LIST, "list:tokyo")), null, themes)
+        assertEquals(setOf("Lu", "Ki"), tokyo.ids())
+        assertEquals(listOf("", "list:tokyo"), tokyo.options.getValue(FilterField.LIST).map { it.key })
     }
 }

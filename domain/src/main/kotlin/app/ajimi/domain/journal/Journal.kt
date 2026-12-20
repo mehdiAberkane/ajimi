@@ -20,6 +20,10 @@ enum class EntityType(val wire: String) {
 
     /** Un type de cuisine de la liste (AJI-67). Une version plus ancienne de l'app le garde pour plus tard. */
     CUISINE("cuisine"),
+
+    /** Une liste thématique (AJI-100), et un resto rangé dans une liste. Une version plus ancienne les garde pour plus tard. */
+    THEME_LIST("theme_list"),
+    THEME_LIST_ITEM("theme_list_item"),
     ;
 
     companion object {

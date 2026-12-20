@@ -58,6 +58,10 @@ data object DevicesRoute
 @Serializable
 data object CuisinesRoute
 
+/** Les listes thématiques, à renommer ou supprimer (AJI-100). */
+@Serializable
+data object ThemeListsRoute
+
 @Serializable
 data class PersonRoute(val id: String)
 

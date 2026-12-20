@@ -14,6 +14,7 @@ import app.ajimi.data.local.OutingDao
 import app.ajimi.data.local.PersonDao
 import app.ajimi.data.local.PhotoDao
 import app.ajimi.data.local.RestaurantDao
+import app.ajimi.data.local.ThemeListDao
 import app.ajimi.data.local.VisitDao
 import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.data.sync.ConfiguredSyncTransports
@@ -71,6 +72,9 @@ object DatabaseModule {
 
     @Provides
     fun cuisineDao(db: AjimiDatabase): CuisineDao = db.cuisineDao()
+
+    @Provides
+    fun themeListDao(db: AjimiDatabase): ThemeListDao = db.themeListDao()
 
     @Provides
     @Singleton
