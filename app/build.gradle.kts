@@ -27,9 +27,10 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
-        // La carte (MapLibre) embarque du code natif : seulement les processeurs des téléphones,
-        // pas ceux des émulateurs x86, pour ne pas alourdir l'APK de ~27 Mo.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // La carte (MapLibre) et la lecture de texte (ML Kit) embarquent du code natif : seulement les téléphones
+        // 64 bits (arm64, tous ceux d'Android 10 et après en pratique). Les anciens 32 bits ne l'installent plus,
+        // au profit d'un APK bien plus léger (AJI-95).
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     packaging {

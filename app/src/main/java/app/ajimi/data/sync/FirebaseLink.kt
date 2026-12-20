@@ -227,9 +227,17 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
             backend = backend,
             // Le propriétaire envoie tout ce qu'il connaît : un membre qui n'a plus de téléphone ne le fera pas.
             ownEntriesOnly = !link.owner,
-            members = online(link, notebook.notebookId)::members,
+            members = { members(link, notebook.notebookId) },
             onlineBytes = backend::photoBytes,
         )
+    }
+
+    /** Les membres qui ont un téléphone en ligne, relus au plus une fois par jour (AJI-95) : une lecture par téléphone. */
+    private val knownMembers = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Set<String>>>()
+
+    private suspend fun members(link: SavedLink, notebookId: String, now: Long = System.currentTimeMillis()): Set<String> {
+        knownMembers[notebookId]?.let { (at, members) -> if (now - at in 0 until MEMBERS_MAX_AGE_MILLIS) return members }
+        return online(link, notebookId).members().also { knownMembers[notebookId] = now to it }
     }
 
     suspend fun devices(notebookId: String): NotebookDevices {
@@ -237,13 +245,18 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
         val me = account(link.config()).uid()
         if (link.closing) return NotebookDevices(me, link.owner, emptyList(), closing = true)
         val online = online(link, notebookId)
-        return NotebookDevices(me, link.owner, online.devices(), removed = online.removedMembers())
+        val devices = online.devices()
+        // L'écran des téléphones vient de tout relire : la synchro s'en sert aussitôt.
+        knownMembers[notebookId] = System.currentTimeMillis() to devices.map { it.memberId }.toSet()
+        return NotebookDevices(me, link.owner, devices, removed = online.removedMembers())
     }
 
-    suspend fun remove(notebookId: String, uid: String) = online(requireLink(notebookId), notebookId).remove(uid)
+    suspend fun remove(notebookId: String, uid: String) =
+        online(requireLink(notebookId), notebookId).remove(uid).also { knownMembers.remove(notebookId) }
 
     /** Retire un membre et tous ses téléphones, pour de bon. Le propriétaire seulement. */
-    suspend fun removeMember(notebookId: String, memberId: String) = online(requireLink(notebookId), notebookId).removeMember(memberId)
+    suspend fun removeMember(notebookId: String, memberId: String) =
+        online(requireLink(notebookId), notebookId).removeMember(memberId).also { knownMembers.remove(notebookId) }
 
     /** Invite un téléphone au nom de [memberId]. */
     suspend fun invite(notebookId: String, memberId: String, newMember: Boolean): Invitation {
@@ -321,3 +334,6 @@ class FileTextStore(private val file: File) : TextStore {
         }
     }
 }
+
+/** Combien de temps la liste des membres en ligne reste bonne (AJI-95). */
+private const val MEMBERS_MAX_AGE_MILLIS = 24L * 60 * 60 * 1000

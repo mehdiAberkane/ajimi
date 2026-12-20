@@ -53,9 +53,11 @@ class PersonRepository @Inject constructor(private val dao: PersonDao, private v
         val name = PersonName.clean(rawName) ?: return null
         // Une personne renommée garde son id d'origine : on la retrouve d'abord par son nom actuel.
         val key = PersonName.key(name)
-        dao.observeActive().first().firstOrNull { PersonName.key(it.name) == key }?.let { return it.id }
         val id = PersonName.idFor(name)
         val before = dao.get(id)
+        // Le cas courant, sans rien parcourir : la personne porte encore le nom qui lui a donné son id (AJI-95).
+        if (before != null && before.deletedAt == null && PersonName.key(before.name) == key) return id
+        dao.activeNames().firstOrNull { PersonName.key(it.name) == key }?.let { return it.id }
         if (before != null && before.deletedAt == null) return id
         val after = (before ?: PersonEntity(id = id, createdAt = now)).copy(name = name, deletedAt = null)
         session.save(EntityType.PERSON, id, before, after, PersonEntity.serializer())

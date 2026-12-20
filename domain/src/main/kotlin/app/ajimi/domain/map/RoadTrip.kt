@@ -1,12 +1,13 @@
 package app.ajimi.domain.map
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 
 /** Distances sur quelques dizaines de kilomètres : la Terre y est assez plate pour un plan local. */
 internal object Geo {
-    private const val KM_PER_DEGREE = 6371.0088 * PI / 180
+    const val KM_PER_DEGREE = 6371.0088 * PI / 180
 
     fun distanceKm(a: TrackPoint, b: TrackPoint): Double = hypot(
         eastKm(a, b, cos(Math.toRadians((a.latitude + b.latitude) / 2))),
@@ -49,17 +50,60 @@ object RoadTrip {
     val RADII_KM = listOf(2, 5, 10, 20)
     const val DEFAULT_RADIUS_KM = 5
 
-    /** Chaque resto avec sa distance au tracé, du plus proche au plus éloigné, jusqu'à [maxKm] ; ni fermé ni en travaux. */
-    fun nearby(track: GpxTrack, pins: List<Pin>, maxKm: Double): List<NearbyPin> = pins.filter { it.available }.mapNotNull { pin ->
-        val place = TrackPoint(pin.latitude, pin.longitude)
-        val scale = Geo.scaleAt(place)
-        val distance = track.segments.minOf { segment ->
-            var best = Double.MAX_VALUE
-            for (i in 1 until segment.size) {
-                best = minOf(best, Geo.distanceToSegmentKm(place, segment[i - 1], segment[i], scale))
+    /** Points de trace par morceau : chaque morceau a sa boîte englobante, pour écarter d'un coup ce qui est loin. */
+    private const val CHUNK = 64
+
+    /** Un morceau de trace (ses points se suivent) et sa boîte englobante. */
+    private class Chunk(val points: List<TrackPoint>) {
+        val south = points.minOf { it.latitude }
+        val north = points.maxOf { it.latitude }
+        val west = points.minOf { it.longitude }
+        val east = points.maxOf { it.longitude }
+
+        /**
+         * Au moins la distance de [p] à n'importe quel segment du morceau, dans la même mesure que
+         * [Geo.distanceToSegmentKm] avec [scale] : la boîte contient tous les segments.
+         */
+        fun lowerBoundKm(p: TrackPoint, scale: Double): Double {
+            val dy = maxOf(0.0, south - p.latitude, p.latitude - north) * Geo.KM_PER_DEGREE
+            // Comme eastKm, par le plus court côté : une trace qui passe l'antiméridien n'est pas écartée à tort.
+            val dLon = when {
+                east - west > 180 -> 0.0
+                p.longitude in west..east -> 0.0
+                else -> minOf(degreesBetween(p.longitude, west), degreesBetween(p.longitude, east))
             }
-            best
+            return hypot(dLon * Geo.KM_PER_DEGREE * scale, dy)
         }
-        if (distance <= maxKm) NearbyPin(pin, distance) else null
-    }.sortedWith(compareBy({ it.distanceKm }, { it.pin.name }))
+    }
+
+    private fun degreesBetween(a: Double, b: Double): Double = abs(((b - a) % 360 + 540) % 360 - 180)
+
+    /** Les morceaux d'un tronçon ; deux morceaux voisins partagent un point, pour ne perdre aucun segment. */
+    private fun chunks(segment: List<TrackPoint>): List<Chunk> = if (segment.size < 2) {
+        emptyList()
+    } else {
+        (0 until segment.size - 1 step CHUNK).map { start -> Chunk(segment.subList(start, minOf(start + CHUNK, segment.size - 1) + 1)) }
+    }
+
+    /**
+     * Chaque resto avec sa distance au tracé, du plus proche au plus éloigné, jusqu'à [maxKm] ; ni fermé ni en travaux.
+     * Les morceaux de trace trop loin pour faire mieux sont écartés par leur boîte (AJI-95) : même résultat, sans
+     * comparer chaque resto à chaque point.
+     */
+    fun nearby(track: GpxTrack, pins: List<Pin>, maxKm: Double): List<NearbyPin> {
+        val chunks = track.segments.flatMap(::chunks)
+        return pins.filter { it.available }.mapNotNull { pin ->
+            val place = TrackPoint(pin.latitude, pin.longitude)
+            val scale = Geo.scaleAt(place)
+            var best = Double.MAX_VALUE
+            for (chunk in chunks) {
+                val bound = chunk.lowerBoundKm(place, scale)
+                if (bound > maxKm || bound >= best) continue
+                for (i in 1 until chunk.points.size) {
+                    best = minOf(best, Geo.distanceToSegmentKm(place, chunk.points[i - 1], chunk.points[i], scale))
+                }
+            }
+            if (best <= maxKm) NearbyPin(pin, best) else null
+        }.sortedWith(compareBy({ it.distanceKm }, { it.pin.name }))
+    }
 }
