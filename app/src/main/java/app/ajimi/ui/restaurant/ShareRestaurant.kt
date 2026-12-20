@@ -48,11 +48,16 @@ object ShareRestaurant {
 
     /** L'image va avec le lien en texte : sur une image, il ne se clique pas. */
     suspend fun sendImage(context: Context, share: RestaurantShare, colors: ShareColors) {
+        sendPng(context, share.name, share.link?.let { "${share.name}\n$it" }) { render(context, share, colors) }
+    }
+
+    /** Écrit l'image dans le cache partagé (en effaçant la précédente) et l'envoie par n'importe quelle appli. */
+    suspend fun sendPng(context: Context, title: String, text: String?, render: () -> Bitmap) {
         val uri = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, DIR).apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
             val file = File(dir, "ajimi-${System.currentTimeMillis()}.png")
-            val bitmap = render(context, share, colors)
+            val bitmap = render()
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
             FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
@@ -62,35 +67,42 @@ object ShareRestaurant {
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .apply {
-                clipData = ClipData.newRawUri(share.name, uri)
-                share.link?.let { putExtra(Intent.EXTRA_TEXT, "${share.name}\n$it") }
+                clipData = ClipData.newRawUri(title, uri)
+                text?.let { putExtra(Intent.EXTRA_TEXT, it) }
             }
         context.startActivity(Intent.createChooser(send, context.getString(R.string.share_chooser)))
     }
 
     /** Une carte de visite du resto : nom, détails, adresse, note du carnet, plats à prendre. */
-    fun render(context: Context, share: RestaurantShare, colors: ShareColors): Bitmap {
-        val inner = (WIDTH - 2 * MARGIN - 2 * PADDING).toInt()
-        fun paint(size: Float, color: Int, bold: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size
-            this.color = color
-            typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    fun render(context: Context, share: RestaurantShare, colors: ShareColors): Bitmap = card(context, colors) {
+        add(Line(share.name, 76f, colors.text, bold = true))
+        if (share.details.isNotEmpty()) add(Line(share.details, 40f, colors.muted, gap = 16f))
+        if (share.address.isNotEmpty()) add(Line(share.address, 40f, colors.text, gap = 28f))
+        share.score?.let { add(Line(context.getString(R.string.share_score, it), 52f, colors.accent, bold = true, gap = 44f)) }
+        if (share.dishes.isNotEmpty()) {
+            add(Line(context.getString(R.string.share_dishes_title), 36f, colors.muted, bold = true, gap = 44f))
+            share.dishes.forEach { add(Line("•  $it", 44f, colors.text, gap = 12f)) }
         }
-        fun layout(text: String, paint: TextPaint) =
-            StaticLayout.Builder.obtain(text, 0, text.length, paint, inner).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
+    }
 
-        // Chaque bloc et l'espace à laisser au-dessus.
-        val blocks = buildList {
-            add(layout(share.name, paint(76f, colors.text, bold = true)) to 0f)
-            if (share.details.isNotEmpty()) add(layout(share.details, paint(40f, colors.muted)) to 16f)
-            if (share.address.isNotEmpty()) add(layout(share.address, paint(40f, colors.text)) to 28f)
-            share.score?.let { add(layout(context.getString(R.string.share_score, it), paint(52f, colors.accent, bold = true)) to 44f) }
-            if (share.dishes.isNotEmpty()) {
-                add(layout(context.getString(R.string.share_dishes_title), paint(36f, colors.muted, bold = true)) to 44f)
-                share.dishes.forEach { add(layout("•  $it", paint(44f, colors.text)) to 12f) }
+    /** Une ligne de la carte : texte, taille, couleur, et l'espace à laisser au-dessus. */
+    data class Line(val text: String, val size: Float, val color: Int, val bold: Boolean = false, val gap: Float = 0f)
+
+    /** Une carte arrondie sur le fond du thème, une ligne d'accent à gauche, le pied « Ajimi » dessous. */
+    fun card(context: Context, colors: ShareColors, lines: MutableList<Line>.() -> Unit): Bitmap {
+        val inner = (WIDTH - 2 * MARGIN - 2 * PADDING).toInt()
+        fun layout(line: Line): StaticLayout {
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = line.size
+                color = line.color
+                typeface = Typeface.create(Typeface.DEFAULT, if (line.bold) Typeface.BOLD else Typeface.NORMAL)
             }
+            return StaticLayout.Builder.obtain(line.text, 0, line.text.length, paint, inner)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
         }
-        val footer = layout(context.getString(R.string.share_footer), paint(30f, colors.muted))
+
+        val blocks = buildList(lines).map { layout(it) to it.gap }
+        val footer = layout(Line(context.getString(R.string.share_footer), 30f, colors.muted))
         val cardHeight = PADDING * 2 + blocks.sumOf { (l, gap) -> (l.height + gap).toDouble() }.toFloat()
         val height = (MARGIN * 2 + cardHeight + 24f + footer.height).toInt()
 

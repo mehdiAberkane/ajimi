@@ -14,6 +14,9 @@ data class StatVisitRow(
     val pricePaidCents: Long?,
 )
 
+/** Un plat d'une visite active d'un resto actif, pour « Notre année ». */
+data class StatDishRow(val dishId: String, val name: String, val restaurantName: String, val dateEpochDay: Long)
+
 /** La moyenne d'un critère pour un resto, tous membres et toutes visites confondus. */
 data class CriterionAverageRow(val restaurantId: String, val targetType: String, val average: Double)
 
@@ -27,6 +30,19 @@ interface VisitDao {
         """,
     )
     fun observeAllForStats(): Flow<List<StatVisitRow>>
+
+    @Query(
+        """
+        SELECT d.id AS dishId, d.name, r.name AS restaurantName, v.dateEpochDay
+        FROM dish d JOIN visit v ON v.id = d.visitId JOIN restaurant r ON r.id = v.restaurantId
+        WHERE d.deletedAt IS NULL AND v.deletedAt IS NULL AND r.deletedAt IS NULL AND d.name != ''
+        """,
+    )
+    fun observeAllDishesForStats(): Flow<List<StatDishRow>>
+
+    /** Toutes les notes actives de plats. */
+    @Query("SELECT * FROM rating WHERE targetType = 'dish' AND deletedAt IS NULL AND score BETWEEN 1 AND 10")
+    fun observeAllDishRatings(): Flow<List<RatingEntity>>
 
     /** Toutes les notes actives de visites (celles de visites supprimées sont écartées par la jointure de l'appelant). */
     @Query("SELECT * FROM rating WHERE targetType = 'visit' AND deletedAt IS NULL AND score BETWEEN 1 AND 10")

@@ -6,6 +6,7 @@ import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantDao
+import app.ajimi.data.local.StatDishRow
 import app.ajimi.data.local.StatRestaurantRow
 import app.ajimi.data.local.StatVisitRow
 import app.ajimi.data.local.VisitDao
@@ -13,10 +14,14 @@ import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.domain.stats.PersonalStats
 import app.ajimi.domain.stats.PersonalStatsCalculator
+import app.ajimi.domain.stats.StatDish
 import app.ajimi.domain.stats.StatRestaurant
 import app.ajimi.domain.stats.StatVisit
+import app.ajimi.domain.stats.YearReview
+import app.ajimi.domain.stats.YearReviewCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -45,6 +50,27 @@ internal fun statsState(
     return StatsState(true, PersonalStatsCalculator.compute(visits, me, today, all), others)
 }
 
+/** « Notre année » : les années qui ont des visites datées, et le bilan de celle choisie (la plus récente par défaut). */
+data class YearReviewState(val years: List<Int> = emptyList(), val review: YearReview? = null)
+
+internal fun yearReviewState(
+    rows: List<StatVisitRow>,
+    visitRatings: List<RatingEntity>,
+    dishes: List<StatDishRow>,
+    dishRatings: List<RatingEntity>,
+    selected: Int?,
+): YearReviewState {
+    val scores = visitRatings.groupBy { it.targetId }.mapValues { (_, list) -> list.associate { it.memberId to it.score } }
+    val visits = rows.map {
+        StatVisit(it.restaurantId, it.restaurantName, it.cuisine, it.dateEpochDay, it.pricePaidCents, scores[it.visitId].orEmpty())
+    }
+    val years = YearReviewCalculator.years(visits)
+    val year = selected?.takeIf { it in years } ?: years.firstOrNull() ?: return YearReviewState()
+    val dishScores = dishRatings.groupBy { it.targetId }.mapValues { (_, list) -> list.map { it.score } }
+    val statDishes = dishes.map { StatDish(it.name, it.restaurantName, it.dateEpochDay, dishScores[it.dishId].orEmpty()) }
+    return YearReviewState(years, YearReviewCalculator.compute(year, visits, statDishes))
+}
+
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     visitDao: VisitDao,
@@ -62,4 +88,20 @@ class StatsViewModel @Inject constructor(
         statsState(rows, ratings, members, (status as? NotebookStatus.Configured)?.memberId, LocalDate.now(), restaurants)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
+
+    private val selectedYear = MutableStateFlow<Int?>(null)
+
+    val year: StateFlow<YearReviewState> = combine(
+        visitDao.observeAllForStats(),
+        visitDao.observeAllVisitRatings(),
+        visitDao.observeAllDishesForStats(),
+        visitDao.observeAllDishRatings(),
+        selectedYear,
+    ) { rows, ratings, dishes, dishRatings, selected -> yearReviewState(rows, ratings, dishes, dishRatings, selected) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YearReviewState())
+
+    fun selectYear(year: Int) {
+        selectedYear.value = year
+    }
 }
