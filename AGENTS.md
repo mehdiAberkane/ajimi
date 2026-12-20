@@ -15,7 +15,7 @@ Le cadrage complet est dans le contexte du tableau Todoom **« Ajimi »** (clé 
 Règles :
 - Dépendances à sens unique : `app` → `domain`, `app` → `sync`. `domain` et `sync` ne dépendent jamais d'`app`.
 - **La base Room est la source de vérité.** L'UI lit la base ; la synchro ne fait que transporter le journal des changements.
-- **La synchro est pensée pour le serveur (option B)**, même si la V1 passe par un dossier partagé : rien hors de `sync/` ne doit savoir qu'il y a des fichiers.
+- **La synchro passe par un transport interchangeable** (dossier partagé ou Firebase) : rien hors de `sync/` ne doit savoir lequel.
 - Identifiants UUIDv7, horloge hybride (HLC), suppressions douces, auteur = membre (pas appareil), `schemaVersion` sur chaque entrée.
 - Toute évolution du schéma Room passe par une migration et un nouveau schéma exporté dans `app/schemas/`, jamais par `fallbackToDestructiveMigration`. `MigrationTest` ouvre la base d'aujourd'hui depuis chaque ancien schéma.
 - Dépendances Gradle vérifiées par empreinte (`gradle/verification-metadata.xml`) : après tout changement de dépendance, PR Dependabot comprise, lancer `tools/verification-metadata.sh` et relire le diff. Il ne doit qu'ajouter ou retirer des versions, jamais changer l'empreinte d'une version déjà notée.

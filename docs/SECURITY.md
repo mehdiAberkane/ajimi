@@ -144,7 +144,6 @@ effacé 30 jours plus tard (AJI-45) :
   une date venue d'un autre téléphone ne peut pas avancer l'effacement. Ça marche aussi sans dossier de synchro ;
 - **du dossier de synchro**, par le premier téléphone dont le délai est passé, et seulement si le journal dit la photo
   supprimée : une photo inconnue du carnet n'y est jamais effacée ;
-- **du serveur**, par la même passe (`DELETE /v1/photos/<sha256>`), quand l'appli saura s'y connecter.
 
 Restent hors de portée : les sauvegardes déjà exportées, l'original dans la galerie, la corbeille ou les anciennes
 versions gardées par l'outil de synchro (Syncthing, Nextcloud), et un téléphone qui ne synchronise plus.
@@ -209,27 +208,13 @@ sans le choix de l'utilisateur** dans les Réglages. Qui peut faire quoi, et la 
   l'inscription dans la liste des téléphones. Un inconnu qui connaîtrait le projet peut créer des comptes anonymes
   vides et envoyer des demandes, toutes refusées.
 
-## Serveur de synchro (AJI-20)
-
-Le serveur auto-hébergé (`server/`, voir `docs/SERVER.md`) n'est pas encore utilisé par l'appli.
-- **Authentification** : un jeton secret par membre, 32 octets aléatoires ; seule son empreinte SHA-256
-  est en base. Un jeton se retire (`revoke`).
-- **Cloisonnement** : le carnet et le membre sont déduits du jeton, jamais de l'adresse. Une entrée
-  d'un autre carnet ou au nom d'un autre membre est refusée (le dossier partagé, lui, ne peut pas
-  l'empêcher : chaque téléphone le vérifie à la lecture). Les photos sont rangées par carnet.
-- **Bornes** : corps de taille annoncée obligatoire ; lot ≤ 4 Mo et 5 000 entrées ; entrée ≤ 256 Ko ;
-  photo ≤ 20 Mo, SHA-256 vérifié ; pages ≤ 5 000 entrées.
-- **Journaux** : ni requêtes, ni corps, ni identifiants, ni jetons.
-- **Exposition** : HTTP sur `127.0.0.1` par défaut ; TLS par un reverse proxy, limites de débit et
-  sauvegardes avec AJI-37. Le conteneur tourne sans root.
-
 ## Risques restants
 
 - **Le journal est en clair dans le dossier partagé.** Noms, notes, commentaires et photos y sont
   lisibles par quiconque accède au dossier : l'hébergeur s'il s'agit d'un nuage (Nextcloud, Drive…),
   ou un autre appareil synchronisé. À préférer : Syncthing entre les téléphones du carnet, ou un dossier
-  chiffré. Le serveur auto-hébergé (AJI-20, option B) devra chiffrer et authentifier.
+  chiffré. Firebase, lui, chiffre tout sur le téléphone.
 - **Qui peut écrire dans le dossier peut se faire passer pour un membre** : rien n'est signé
   cryptographiquement en V1. Les validations ci-dessus limitent les dégâts (tailles, forme,
-  chacun ses notes) mais ne remplacent pas une authentification, prévue avec l'option B.
+  chacun ses notes) mais ne remplacent pas une authentification : Firebase en a une, le dossier non.
 - **Décodage d'images reçues** : confié au décodeur d'Android, avec bornes de taille et de dimensions.

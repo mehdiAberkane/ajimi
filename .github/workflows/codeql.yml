@@ -54,7 +54,7 @@ jobs:
         run: >-
           ./gradlew --console=plain --no-daemon --no-build-cache --no-configuration-cache
           -Pkotlin.compiler.execution.strategy=in-process
-          :domain:compileKotlin :sync:compileKotlin :server:compileKotlin
+          :domain:compileKotlin :sync:compileKotlin
           :app:compileDebugKotlin :app:compileReleaseKotlin
 
       - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
@@ -67,8 +67,8 @@ jobs:
         env:
           DB: ${{ runner.temp }}/codeql_databases/java
         run: |
-          expected=$(find app/src/main domain/src/main sync/src/main server/src/main -name '*.kt' | wc -l)
-          analyzed=$(unzip -Z1 "$DB/src.zip" | grep -cE '/(app|domain|sync|server)/src/main/.*\.kt$' || true)
+          expected=$(find app/src/main domain/src/main sync/src/main -name '*.kt' | wc -l)
+          analyzed=$(unzip -Z1 "$DB/src.zip" | grep -cE '/(app|domain|sync)/src/main/.*\.kt$' || true)
           echo "Fichiers Kotlin : $analyzed analysés sur $expected"
           test "$expected" -gt 0
           test "$analyzed" -eq "$expected"

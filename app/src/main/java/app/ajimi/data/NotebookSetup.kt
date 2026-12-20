@@ -18,7 +18,7 @@ import javax.inject.Singleton
  * Création d'un carnet, ou arrivée dans un carnet existant, par invitation.
  *
  * Le membre reçoit un identifiant tiré au hasard, qui ne dit rien du téléphone ni de la personne :
- * ni contacts, ni compte Google. Il deviendra son compte sur le serveur (option B).
+ * ni contacts, ni compte Google.
  */
 @Singleton
 class NotebookSetup @Inject constructor(

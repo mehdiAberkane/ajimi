@@ -28,17 +28,13 @@ gagne, champ par champ). Deux transports au choix, dans les Réglages :
 - **Firebase**, sur le projet du propriétaire du carnet : comptes anonymes, contenu chiffré sur le téléphone, accès
   réglé par des règles Firestore testées ([docs/FIREBASE.md](docs/FIREBASE.md)).
 
-Le module `server/` est un serveur de synchro auto-hébergé, testé mais pas encore utilisé par l'appli
-([docs/SERVER.md](docs/SERVER.md)).
-
 ## Organisation
 
 | Module | Rôle |
 |---|---|
 | `app/` | Application Android : UI Compose, base Room (source de vérité), injection Hilt. |
 | `domain/` | Kotlin pur : modèles, règles et cas d'usage. Ne dépend ni d'Android ni de Room. |
-| `sync/` | Kotlin pur : journal, chiffrement, transports (dossier, Firebase, serveur). |
-| `server/` | Serveur de synchro auto-hébergé (Ktor), pas encore branché sur l'appli. |
+| `sync/` | Kotlin pur : journal, chiffrement, transports (dossier, Firebase). |
 | `firebase/` | Règles d'accès Firestore. |
 | `tools/` | Scripts de CI : émulateur Firestore, couverture, inventaire des dépendances. |
 

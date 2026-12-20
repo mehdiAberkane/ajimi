@@ -23,7 +23,7 @@ subprojects {
 tasks.register("coverage") {
     group = "verification"
     description = "Écrit les rapports de couverture des tests unitaires de chaque module."
-    dependsOn(":domain:jacocoTestReport", ":sync:jacocoTestReport", ":server:jacocoTestReport", ":app:createDebugUnitTestCoverageReport")
+    dependsOn(":domain:jacocoTestReport", ":sync:jacocoTestReport", ":app:createDebugUnitTestCoverageReport")
 }
 
 // Contrôle du formatage du Kotlin (AJI-63), par ktlint : le jar autonome de Maven Central. Réglages : .editorconfig.
