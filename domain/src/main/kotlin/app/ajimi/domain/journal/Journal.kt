@@ -27,6 +27,9 @@ enum class EntityType(val wire: String) {
 
     /** Les choix d'un membre pour ce soir (AJI-103). Une version plus ancienne de l'app les garde pour plus tard. */
     TONIGHT_VOTE("tonight_vote"),
+
+    /** Un plat à goûter la prochaine fois dans un resto (AJI-98). */
+    DISH_WISH("dish_wish"),
     ;
 
     companion object {

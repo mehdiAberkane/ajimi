@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ajimi.data.DishRepository
+import app.ajimi.data.DishWishRepository
 import app.ajimi.data.DishWithRatings
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.PhotoRepository
@@ -14,6 +15,7 @@ import app.ajimi.data.ThemeListRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.VisitWithRatings
 import app.ajimi.data.local.DishEntity
+import app.ajimi.data.local.DishWishEntity
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.PhotoEntity
@@ -139,6 +141,7 @@ class RestaurantDetailViewModel @Inject constructor(
     observeNotebookStatus: ObserveNotebookStatus,
     places: PlacesAccess,
     private val themeLists: ThemeListRepository,
+    private val dishWishes: DishWishRepository,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<RestaurantRoute>().id
 
@@ -189,6 +192,19 @@ class RestaurantDetailViewModel @Inject constructor(
     val lists: StateFlow<RestaurantListsState> = combine(themeLists.observeLists(), themeLists.observeMemberships()) { all, byRestaurant ->
         RestaurantListsState(all, byRestaurant[id].orEmpty().map { it.listId }.toSet())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantListsState())
+
+    /** Les plats à goûter la prochaine fois (AJI-98). */
+    val wishes: StateFlow<List<DishWishEntity>> = dishWishes.observe(
+        id,
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun addWish(name: String) {
+        viewModelScope.launch { dishWishes.add(id, name) }
+    }
+
+    fun removeWish(wishId: String) {
+        viewModelScope.launch { dishWishes.remove(wishId) }
+    }
 
     fun setLists(listIds: Set<String>) {
         viewModelScope.launch { themeLists.setLists(id, listIds) }

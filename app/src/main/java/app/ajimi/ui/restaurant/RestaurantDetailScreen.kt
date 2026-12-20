@@ -81,6 +81,7 @@ fun RestaurantDetailScreen(
 
     val google by viewModel.google.collectAsStateWithLifecycle()
     val lists by viewModel.lists.collectAsStateWithLifecycle()
+    val wishes by viewModel.wishes.collectAsStateWithLifecycle()
     when (val current = state) {
         RestaurantDetailState.Loading -> Unit
         RestaurantDetailState.Gone -> LaunchedEffect(Unit) { onGone() }
@@ -96,6 +97,7 @@ fun RestaurantDetailScreen(
                 item(key = "google") { GoogleInfoCard(google) }
                 if (current.recommended.isNotEmpty()) item(key = "recommended") { RecommendedSection(current.recommended) }
                 if (current.tastedDishes.isNotEmpty()) item(key = "tasted") { TastedDishesSection(current.tastedDishes) }
+                item(key = "wishes") { DishWishesSection(wishes, viewModel::addWish, viewModel::removeWish) }
                 item(key = "actions") {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

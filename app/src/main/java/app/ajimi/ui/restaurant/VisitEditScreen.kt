@@ -43,6 +43,7 @@ import app.ajimi.ui.components.ScoreRow
 fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val knownPeople by viewModel.knownPeople.collectAsStateWithLifecycle()
+    val wishes by viewModel.wishes.collectAsStateWithLifecycle()
     if (!state.loaded) return
     var pickingDate by rememberSaveable { mutableStateOf(false) }
 
@@ -53,6 +54,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        DishWishReminder(wishes)
         Text(stringResource(R.string.visit_date), style = MaterialTheme.typography.labelLarge)
         OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
             Text(visitDay(state.draft.dateEpochDay))

@@ -28,6 +28,7 @@ class DishRepository @Inject constructor(
     private val dao: DishDao,
     private val session: NotebookSession,
     private val ratings: RatingWriter,
+    private val wishes: DishWishRepository,
 ) {
     fun observeForRestaurant(restaurantId: String): Flow<List<DishWithRatings>> =
         combine(dao.observeForRestaurant(restaurantId), dao.observeDishRatings(restaurantId), ::dishesWithRatings)
@@ -36,13 +37,17 @@ class DishRepository @Inject constructor(
 
     suspend fun myScore(id: String): Int? = ratings.mine(RatingEntity.TARGET_DISH, id)
 
-    /** Crée un plat ([id] nul) dans une visite, ou modifie le sien. @return son id. */
-    suspend fun save(id: String?, visitId: String, fields: DishFields, now: Long = System.currentTimeMillis()): String {
+    /**
+     * Crée un plat ([id] nul) dans une visite, ou modifie le sien. Un plat qu'on avait envie de goûter dans ce resto
+     * n'est plus une envie (AJI-98). @return son id.
+     */
+    suspend fun save(id: String?, visitId: String, fields: DishFields, now: Long = System.currentTimeMillis()): String = session.together {
         val before = id?.let { dao.get(it) }
         val base = before ?: DishEntity(id = UuidV7.generate(now), visitId = visitId, createdAt = now)
         val after = base.copy(name = fields.name, comment = fields.comment)
         session.save(EntityType.DISH, after.id, before, after, DishEntity.serializer())
-        return after.id
+        wishes.tasted(after.visitId, after.name, now)
+        after.id
     }
 
     suspend fun rate(id: String, score: Int?) = ratings.rate(RatingEntity.TARGET_DISH, id, score)

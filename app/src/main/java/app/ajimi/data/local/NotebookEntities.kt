@@ -155,6 +155,17 @@ data class CuisineEntity(@PrimaryKey val id: String, val name: String = "", val 
 @Entity(tableName = "theme_list")
 data class ThemeListEntity(@PrimaryKey val id: String, val name: String = "", val createdAt: Long = 0, val deletedAt: Long? = null)
 
+/** Un plat à goûter la prochaine fois dans un resto (AJI-98). Id déduit de (resto, nom) : voir DishWishes.idFor. */
+@Serializable
+@Entity(tableName = "dish_wish", indices = [Index("restaurantId")])
+data class DishWishEntity(
+    @PrimaryKey val id: String,
+    val restaurantId: String = "",
+    val name: String = "",
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+)
+
 /** Les choix d'un membre pour une soirée (AJI-103) : au plus 3 restos. Id déduit de (soirée, membre). */
 @Serializable
 @Entity(tableName = "tonight_vote", indices = [Index("evening")])

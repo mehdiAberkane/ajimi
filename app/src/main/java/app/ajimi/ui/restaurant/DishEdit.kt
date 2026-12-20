@@ -30,14 +30,19 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ajimi.R
 import app.ajimi.data.DishRepository
+import app.ajimi.data.DishWishRepository
+import app.ajimi.data.local.DishWishEntity
 import app.ajimi.domain.dish.DishError
 import app.ajimi.domain.dish.DishForm
 import app.ajimi.ui.components.ScoreRow
 import app.ajimi.ui.navigation.DishEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -53,9 +58,17 @@ data class DishEditState(
 )
 
 @HiltViewModel
-class DishEditViewModel @Inject constructor(savedStateHandle: SavedStateHandle, private val repository: DishRepository) : ViewModel() {
+class DishEditViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: DishRepository,
+    dishWishes: DishWishRepository,
+) : ViewModel() {
     private val route = savedStateHandle.toRoute<DishEditRoute>()
     val isNew = route.dishId == null
+
+    /** Les envies du resto, à reprendre en un geste pour un nouveau plat (AJI-98). */
+    val wishes: StateFlow<List<DishWishEntity>> = (if (isNew) dishWishes.observeForVisit(route.visitId) else flowOf(emptyList()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val mutable = MutableStateFlow(DishEditState(loaded = isNew))
     val state: StateFlow<DishEditState> = mutable.asStateFlow()
@@ -105,6 +118,7 @@ class DishEditViewModel @Inject constructor(savedStateHandle: SavedStateHandle, 
 @Composable
 fun DishEditScreen(onDone: () -> Unit, viewModel: DishEditViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val wishes by viewModel.wishes.collectAsStateWithLifecycle()
     if (!state.loaded) return
     var deleting by rememberSaveable { mutableStateOf(false) }
 
@@ -115,6 +129,7 @@ fun DishEditScreen(onDone: () -> Unit, viewModel: DishEditViewModel = hiltViewMo
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        DishWishSuggestions(wishes, onPick = viewModel::name)
         OutlinedTextField(
             value = state.name,
             onValueChange = viewModel::name,
