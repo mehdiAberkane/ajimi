@@ -102,3 +102,47 @@ class RoadTripTest {
         assertEquals(listOf("fidji"), found.map { it.pin.id })
     }
 }
+
+/** Écarter les morceaux de trace par leur boîte (AJI-95) ne change aucun résultat. */
+class RoadTripPruningTest {
+    private fun bruteForce(track: GpxTrack, pins: List<Pin>, maxKm: Double): List<NearbyPin> =
+        pins.filter { it.available }.mapNotNull { pin ->
+            val place = TrackPoint(pin.latitude, pin.longitude)
+            val scale = Geo.scaleAt(place)
+            val distance = track.segments.minOf { segment ->
+                var best = Double.MAX_VALUE
+                for (i in 1 until segment.size) best = minOf(best, Geo.distanceToSegmentKm(place, segment[i - 1], segment[i], scale))
+                best
+            }
+            if (distance <= maxKm) NearbyPin(pin, distance) else null
+        }.sortedWith(compareBy({ it.distanceKm }, { it.pin.name }))
+
+    @Test
+    fun `same result as comparing every pin to every point, also across the antimeridian`() {
+        val random = kotlin.random.Random(42)
+        for ((lat0, lon0) in listOf(45.0 to 5.0, -33.0 to 179.6, 64.0 to -20.0)) {
+            var lat = lat0
+            var lon = lon0
+            val segments = List(3) {
+                List(1 + random.nextInt(400)) {
+                    lat += random.nextDouble(-0.01, 0.01)
+                    lon = ((lon + random.nextDouble(-0.005, 0.02) + 540) % 360) - 180
+                    TrackPoint(lat, lon)
+                }
+            }
+            val track = GpxTrack(segments)
+            val pins = List(300) { i ->
+                val near = segments.flatten().random(random)
+                val lonPin = ((near.longitude + random.nextDouble(-0.4, 0.4) + 540) % 360) - 180
+                Pin("p$i", "Resto $i", near.latitude + random.nextDouble(-0.3, 0.3), lonPin, PinKind.TO_TRY, available = i % 17 != 0)
+            }
+            for (radius in RoadTrip.RADII_KM) {
+                assertEquals(
+                    bruteForce(track, pins, radius.toDouble()),
+                    RoadTrip.nearby(track, pins, radius.toDouble()),
+                    "$lat0,$lon0 $radius km",
+                )
+            }
+        }
+    }
+}

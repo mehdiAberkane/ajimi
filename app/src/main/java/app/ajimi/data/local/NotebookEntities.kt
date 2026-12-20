@@ -181,7 +181,8 @@ data class ThemeListItemEntity(
 data class FieldClockEntity(val entityType: String, val entityId: String, val field: String, val hlc: String)
 
 /** Le journal local : les changements faits ici (à envoyer) et ceux reçus des autres membres. */
-@Entity(tableName = "journal", indices = [Index("pushed"), Index("hlc")])
+// AJI-95 : « applied, hlc » sert la relecture des entrées en attente, faite à chaque synchro.
+@Entity(tableName = "journal", indices = [Index("pushed"), Index("hlc"), Index("applied", "hlc")])
 data class JournalEntryEntity(
     @PrimaryKey val id: String,
     val notebookId: String,

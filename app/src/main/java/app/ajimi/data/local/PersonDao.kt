@@ -16,8 +16,15 @@ data class RestaurantPerson(val restaurantId: String, val personId: String)
 /** Une visite faite avec une personne, avec le resto. */
 data class PersonVisit(val visitId: String, val restaurantId: String, val restaurantName: String, val dateEpochDay: Long)
 
+/** Le nom d'une personne, sans ses chiffres. */
+data class PersonNameRow(val id: String, val name: String)
+
 @Dao
 interface PersonDao {
+    /** Les noms des personnes, sans compter leurs visites : pour retrouver une personne par son nom (AJI-95). */
+    @Query("SELECT id, name FROM person WHERE deletedAt IS NULL")
+    suspend fun activeNames(): List<PersonNameRow>
+
     @Query(
         """
         SELECT p.id, p.name,
