@@ -172,6 +172,30 @@ class FirebaseNotebookTest {
     }
 
     @Test
+    fun `erasing also takes the parts of a photo marked removed but left in place`() = runTest {
+        open()
+        val a = Phone()
+        assertTrue(a.notebook.found(owner))
+        val photo = "notebooks/$id/photos/" + "%064x".format(7)
+        val parts = (0 until 5).map { Write("$photo/parts/$it", mapOf("data" to byteArrayOf(1))) }
+        // Comme un membre qui l'aurait marquée retirée sans effacer ses morceaux, ce que les règles laissent faire.
+        assertEquals(
+            200,
+            emulator.console.commit(
+                *(
+                    parts +
+                        Write(photo, mapOf("size" to 4_500_000, "removed" to true, "changedAt" to ServerTime))
+                    ).toTypedArray(),
+            ),
+        )
+
+        a.notebook.close()
+        a.notebook.erase()
+        assertEquals(emptyList(), emulator.console.below("notebooks/$id"))
+        assertEquals(404, emulator.console.get("$photo/parts/4"))
+    }
+
+    @Test
     fun `the owner removes a member with all their phones, once and for good`() = runTest {
         open()
         val a = Phone()

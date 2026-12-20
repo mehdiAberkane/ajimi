@@ -142,9 +142,10 @@ class FirebaseNotebook internal constructor(
         // Plus personne n'écrit pendant qu'on efface. Les invitations d'un téléphone retiré ne valent plus rien.
         devices().filter { it.uid != me }.forEach { remove(it.uid) }
         eraseAll("invites", emptyList()) { listOf(it.path) }
-        eraseAll("photos", listOf("size", "removed")) { photo ->
-            val parts = if (photo.flag("removed") == true) 0 else FirebaseSyncBackend.partCount(photo.int("size") ?: 0)
-            (0 until parts).map { "${photo.path}/parts/$it" } + photo.path
+        // Tous les morceaux possibles, même d'une photo marquée retirée : les règles laissent la marquer sans effacer ses
+        // morceaux, et une fois le carnet parti plus rien ne permettrait de les effacer (AJI-85).
+        eraseAll("photos", emptyList()) { photo ->
+            (0 until FirebaseSyncBackend.partCount(FirebaseSyncBackend.MAX_PHOTO_BYTES)).map { "${photo.path}/parts/$it" } + photo.path
         }
         eraseAll("journal", emptyList()) { listOf(it.path) }
         eraseAll("removed", emptyList()) { listOf(it.path) }
