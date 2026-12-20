@@ -67,11 +67,25 @@ class VisitRepository @Inject constructor(
 
     suspend fun get(id: String): VisitEntity? = dao.get(id)
 
-    /** Crée une visite ([id] nul) ou modifie la sienne. @return son id. */
-    suspend fun save(id: String?, restaurantId: String, fields: VisitFields, now: Long = System.currentTimeMillis()): String {
+    /**
+     * Crée une visite ([id] nul) ou en modifie une. [inProgress] : vrai pour la garder « en cours » (AJI-99), faux pour
+     * la terminer, `null` pour ne pas y toucher. @return son id.
+     */
+    suspend fun save(
+        id: String?,
+        restaurantId: String,
+        fields: VisitFields,
+        inProgress: Boolean? = null,
+        now: Long = System.currentTimeMillis(),
+    ): String {
         val before = id?.let { dao.get(it) }
         val base = before ?: VisitEntity(id = UuidV7.generate(now), restaurantId = restaurantId, createdAt = now)
-        val after = base.copy(dateEpochDay = fields.dateEpochDay, pricePaidCents = fields.pricePaidCents, comment = fields.comment)
+        val after = base.copy(
+            dateEpochDay = fields.dateEpochDay,
+            pricePaidCents = fields.pricePaidCents,
+            comment = fields.comment,
+            inProgress = inProgress ?: base.inProgress,
+        )
         session.save(EntityType.VISIT, after.id, before, after, VisitEntity.serializer())
         return after.id
     }

@@ -306,6 +306,8 @@ class JournalApplierTest {
             EntityType.VISIT to buildJsonObject { put("dateEpochDay", FieldBounds.FIRST_DAY - 1) },
             EntityType.VISIT to buildJsonObject { put("pricePaidCents", -5) },
             EntityType.VISIT to buildJsonObject { put("comment", "x".repeat(2001)) },
+            EntityType.VISIT to buildJsonObject { put("inProgress", "oui") },
+            EntityType.VISIT to buildJsonObject { put("inProgress", 1) },
             EntityType.DISH to buildJsonObject { put("name", "x".repeat(81)) },
             EntityType.PERSON to buildJsonObject { put("name", "x".repeat(41)) },
             EntityType.VISIT_PERSON to buildJsonObject { put("visitId", "x".repeat(201)) },
