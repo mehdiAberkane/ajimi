@@ -363,6 +363,7 @@ class SyncRunner @Inject constructor(
             mutableStatus.value = SyncStatus.Done(report, absent(transport), photos.refused, report.newer + photos.newer)
             // Après le journal et les photos : la notification ne doit pas faire échouer la synchro.
             runCatching { changeNotifier.notify(report, notebook.memberId) }
+            tidy(transport, System.currentTimeMillis())
             true
         } catch (e: IOException) {
             mutableStatus.value = SyncStatus.Failed(e.toSyncFailure(if (onFirebase) SyncFailure.NETWORK else SyncFailure.FOLDER))
@@ -372,6 +373,30 @@ class SyncRunner @Inject constructor(
             mutableStatus.value = SyncStatus.Failed(SyncFailure.FOLDER)
             false
         }
+    }
+
+    /**
+     * Le ménage du journal (AJI-110), après une synchro réussie, sans jamais la faire échouer : les entrées remplacées
+     * sont oubliées ici une fois par semaine ; le propriétaire compacte le journal en ligne une fois par jour.
+     */
+    private suspend fun tidy(transport: SyncTransport, now: Long) {
+        if (isDue(MetaKey.JOURNAL_TIDIED, TIDY_EVERY_MILLIS, now)) {
+            db.journalDao().forgetReplaced()
+            meta.set(MetaKey.JOURNAL_TIDIED, now.toString())
+        }
+        val compaction = transport.compaction ?: return
+        if (!isDue(MetaKey.SYNC_COMPACTION_CHECK, COMPACT_EVERY_MILLIS, now)) return
+        try {
+            compaction.run { db.journalDao().stillCounting().map { EnvelopeCodec.encode(it.toEntry()) } }
+            meta.set(MetaKey.SYNC_COMPACTION_CHECK, now.toString())
+        } catch (_: IOException) {
+            // On réessaiera à la prochaine synchro.
+        }
+    }
+
+    private suspend fun isDue(key: MetaKey, every: Long, now: Long): Boolean {
+        val last = meta.observe(key).first()?.toLongOrNull() ?: return true
+        return now - last !in 0 until every
     }
 
     /** Les membres du carnet que ce transport ne connaît pas : leurs changements n'arrivent pas, ni les nôtres chez eux. */
@@ -413,3 +438,6 @@ class SyncRunner @Inject constructor(
         override suspend fun save(cursor: SyncCursor) = meta.set(MetaKey.SYNC_CURSOR, cursor.value)
     }
 }
+
+private const val TIDY_EVERY_MILLIS = 7L * 24 * 60 * 60 * 1000
+private const val COMPACT_EVERY_MILLIS = 24L * 60 * 60 * 1000

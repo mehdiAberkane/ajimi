@@ -657,6 +657,119 @@ class FirestoreRulesTest {
         assertEquals(DENIED, second.client.commit(Write("openings/$notebook", null)))
     }
 
+    // --- Instantané du journal (AJI-110) ---
+
+    private fun snapshotWrites(id: String, until: Instant, by: Phone, parts: Int = 1, extra: Map<String, Any?> = emptyMap()) = arrayOf(
+        Write("$root/snapshots/$id", mapOf("deviceId" to by.uid, "parts" to parts, "coversUntil" to until, "madeAt" to ServerTime)),
+        Write(root, mapOf("snapshot" to id, "compactedUntil" to until) + extra, merge = true),
+    )
+
+    private fun Phone.part(snapshot: String, n: String = "0", size: Int = 10): Int =
+        client.commit(Write("$root/snapshots/$snapshot/parts/$n", mapOf("data" to ByteArray(size) { 7 })))
+
+    @Test
+    fun `only the owner publishes a snapshot, together with the notebook pointing at it`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        val until = Instant.now().minusSeconds(60)
+        val first = uuidV7()
+
+        assertEquals(DENIED, guest.part(first), "morceau d'un membre")
+        assertEquals(DENIED, owner.part(first, n = "20"), "morceau de trop")
+        assertEquals(DENIED, owner.part(first, size = 1_000_001), "morceau trop gros")
+        assertEquals(DENIED, owner.part("pas-un-uuid"), "nom invalide")
+        assertEquals(OK, owner.part(first))
+        assertEquals(OK, owner.part(first, n = "19"))
+
+        val (meta, pointer) = snapshotWrites(first, until, owner)
+        assertEquals(DENIED, owner.client.commit(meta), "sans que le carnet pointe vers lui")
+        assertEquals(DENIED, owner.client.commit(pointer), "un carnet qui pointe vers un instantané absent")
+        assertEquals(DENIED, guest.client.commit(*snapshotWrites(first, until, guest)), "publié par un membre")
+        assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, Instant.now().plusSeconds(3600), owner)), "couvre l'avenir")
+        assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, until, owner, parts = 21)), "trop de morceaux")
+        assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, until, guest)), "au nom d'un autre téléphone")
+        assertEquals(
+            DENIED,
+            owner.client.commit(*snapshotWrites(first, until, owner, extra = mapOf("ownerId" to guest.memberId))),
+            "avec un autre champ du carnet",
+        )
+        assertEquals(
+            DENIED,
+            owner.client.commit(meta, pointer.copy(fields = mapOf("snapshot" to first, "compactedUntil" to until.minusSeconds(1)))),
+            "le carnet et l'instantané ne disent pas la même chose",
+        )
+        assertEquals(
+            DENIED,
+            owner.client.commit(meta.copy(fields = meta.fields!! + ("madeAt" to until)), pointer),
+            "fait à une autre heure que maintenant",
+        )
+        assertEquals(OK, owner.client.commit(meta, pointer))
+
+        assertEquals(OK, guest.client.get("$root/snapshots/$first"))
+        assertEquals(OK, guest.client.get("$root/snapshots/$first/parts/0"))
+        assertEquals(DENIED, Phone().client.get("$root/snapshots/$first"), "lu par un inconnu")
+        assertEquals(DENIED, owner.part(first, n = "1"), "morceau ajouté après la publication")
+        assertEquals(
+            DENIED,
+            owner.client.commit(Write("$root/snapshots/$first/parts/0", mapOf("data" to byteArrayOf(1)))),
+            "morceau remplacé",
+        )
+        assertEquals(DENIED, owner.client.commit(Write("$root/snapshots/$first", mapOf("parts" to 2), merge = true)), "modifié")
+        assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, until.plusSeconds(1), owner)), "republié")
+        assertEquals(DENIED, owner.client.commit(Write("$root/snapshots/$first", null)), "l'instantané en cours effacé")
+
+        val second = uuidV7()
+        assertEquals(DENIED, owner.client.commit(*snapshotWrites(second, until, owner)), "ne va pas plus loin")
+        assertEquals(DENIED, owner.client.commit(*snapshotWrites(second, until.minusSeconds(30), owner)), "revient en arrière")
+        assertEquals(OK, owner.client.commit(*snapshotWrites(second, until.plusSeconds(30), owner)))
+        assertEquals(DENIED, guest.client.commit(Write("$root/snapshots/$first/parts/0", null)), "effacé par un membre")
+        assertEquals(DENIED, guest.client.commit(Write("$root/snapshots/$first", null)), "effacé par un membre")
+        assertEquals(OK, owner.client.commit(Write("$root/snapshots/$first/parts/0", null), Write("$root/snapshots/$first", null)))
+        assertEquals(DENIED, owner.client.commit(Write("$root/snapshots/$second", null)), "l'instantané en cours effacé")
+
+        assertEquals(OK, owner.client.commit(Write(root, mapOf("closedAt" to ServerTime), merge = true)))
+        assertEquals(DENIED, owner.client.commit(*snapshotWrites(uuidV7(), until.plusSeconds(50), owner)), "carnet fermé")
+    }
+
+    @Test
+    fun `a phone says how far it has read, for itself only and only forward`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        fun Phone.seen(at: Instant, of: Phone = this, extra: Map<String, Any?> = emptyMap()) =
+            client.commit(Write(of.device, mapOf("seenUntil" to at) + extra, merge = true))
+        val now = Instant.now()
+
+        assertEquals(DENIED, guest.seen(now.plusSeconds(3600)), "dans l'avenir")
+        assertEquals(DENIED, guest.seen(now.minusSeconds(60), extra = mapOf("revokedAt" to ServerTime)), "en se retirant en même temps")
+        assertEquals(DENIED, guest.seen(now.minusSeconds(60), extra = mapOf("memberId" to owner.memberId)), "en changeant de membre")
+        assertEquals(DENIED, owner.seen(now.minusSeconds(60), of = guest), "pour un autre téléphone, même du propriétaire")
+        assertEquals(DENIED, guest.client.commit(Write(guest.device, mapOf("seenUntil" to "hier"), merge = true)), "pas une heure")
+        assertEquals(OK, guest.seen(now.minusSeconds(60)))
+        assertEquals(DENIED, guest.seen(now.minusSeconds(120)), "en arrière")
+        assertEquals(DENIED, guest.seen(now.minusSeconds(60)), "sur place")
+        assertEquals(OK, guest.seen(now.minusSeconds(30)))
+        assertEquals(OK, owner.revoke(guest))
+        assertEquals(DENIED, guest.seen(now.minusSeconds(10)), "téléphone retiré")
+    }
+
+    @Test
+    fun `the owner erases only the entries a snapshot covers`() {
+        val owner = owner()
+        val guest = owner.welcomes(Phone())
+        val old = uuidV7()
+        assertEquals(OK, guest.write(old))
+        assertEquals(DENIED, owner.client.commit(Write("$root/journal/$old", null)), "sans instantané")
+        Thread.sleep(1500)
+        val snapshot = uuidV7()
+        assertEquals(OK, owner.client.commit(*snapshotWrites(snapshot, Instant.now().minusMillis(500), owner)))
+        val recent = uuidV7()
+        assertEquals(OK, guest.write(recent))
+
+        assertEquals(DENIED, guest.client.commit(Write("$root/journal/$old", null)), "par un membre, même son auteur")
+        assertEquals(DENIED, owner.client.commit(Write("$root/journal/$recent", null)), "arrivée après l'instantané")
+        assertEquals(OK, owner.client.commit(Write("$root/journal/$old", null)))
+    }
+
     private companion object {
         const val OK = 200
         const val DENIED = 403

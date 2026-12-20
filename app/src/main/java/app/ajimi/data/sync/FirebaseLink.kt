@@ -229,7 +229,17 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
             ownEntriesOnly = !link.owner,
             members = { members(link, notebook.notebookId) },
             onlineBytes = backend::photoBytes,
+            compaction = if (link.owner) Compaction { entries -> compact(backend, entries) } else null,
         )
+    }
+
+    /**
+     * Un instantané jusqu'où tous les téléphones ont lu, puis l'effacement en ligne de ce qu'il couvre, un peu à
+     * chaque fois pour ménager le quota gratuit (AJI-110).
+     */
+    private suspend fun compact(backend: FirebaseSyncBackend, entries: suspend () -> List<SyncEnvelope>) {
+        backend.compactionPoint()?.let { point -> backend.publishSnapshot(entries(), point) }
+        repeat(PURGE_ROUNDS) { if (backend.purgeCovered(PURGE_PAGE) < PURGE_PAGE) return }
     }
 
     /** Les membres qui ont un téléphone en ligne, relus au plus une fois par jour (AJI-95) : une lecture par téléphone. */
@@ -337,3 +347,7 @@ class FileTextStore(private val file: File) : TextStore {
 
 /** Combien de temps la liste des membres en ligne reste bonne (AJI-95). */
 private const val MEMBERS_MAX_AGE_MILLIS = 24L * 60 * 60 * 1000
+
+/** Au plus 2 000 entrées effacées en ligne par jour : autant de lectures et d'effacements, loin des quotas gratuits. */
+private const val PURGE_PAGE = 500
+private const val PURGE_ROUNDS = 4

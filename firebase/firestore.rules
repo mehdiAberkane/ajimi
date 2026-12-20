@@ -5,11 +5,15 @@ rules_version = '2';
 // vérifiées par FirestoreRulesTest (tools/firestore-emulator.sh ./gradlew :sync:firestoreTest).
 //
 //   openings/{carnet}                  posé à la main dans la console : ce carnet a le droit d'être créé
-//   notebooks/{carnet}                 ownerId (membre), createdAt ; closedAt quand le propriétaire l'efface (AJI-81)
-//   notebooks/{carnet}/devices/{uid}   un compte anonyme = un téléphone ; memberId, invite, joinedAt, revokedAt
+//   notebooks/{carnet}                 ownerId (membre), createdAt ; closedAt quand le propriétaire l'efface (AJI-81) ;
+//                                      snapshot, compactedUntil : l'instantané du journal en cours (AJI-110)
+//   notebooks/{carnet}/devices/{uid}   un compte anonyme = un téléphone ; memberId, invite, joinedAt, revokedAt ;
+//                                      seenUntil : il a lu tout le journal arrivé avant (AJI-110)
 //   notebooks/{carnet}/invites/{code}  memberId, createdBy (compte), expiresAt, usedBy (compte)
 //   notebooks/{carnet}/removed/{membre} removedAt : ce membre est retiré, avec tous ses téléphones (AJI-83)
 //   notebooks/{carnet}/journal/{id}    authorId (membre), deviceId (compte), hlc, schemaVersion, body, receivedAt
+//   notebooks/{carnet}/snapshots/{id}  deviceId (compte), parts, coversUntil, madeAt (AJI-110)
+//   notebooks/{carnet}/snapshots/{id}/parts/{0 à 19}   data : l'instantané chiffré, en morceaux
 //   notebooks/{carnet}/photos/{nom}    deviceId (compte), size, removed, changedAt
 //   notebooks/{carnet}/photos/{nom}/parts/{0 à 4}   data : le contenu chiffré, en morceaux (AJI-71)
 service cloud.firestore {
@@ -71,6 +75,28 @@ service cloud.firestore {
         return isMember() && me().memberId == get(notebookPath()).data.ownerId;
       }
 
+      function snapshotPath(id) {
+        return /databases/$(database)/documents/notebooks/$(notebookId)/snapshots/$(id);
+      }
+
+      // Seul l'instantané en cours est gardé : on n'efface que les autres.
+      function isOldSnapshot(id) {
+        return isOwner() && get(notebookPath()).data.get('snapshot', null) != id;
+      }
+
+      // Passer à un nouvel instantané, publié dans la même écriture, qui couvre plus loin que le précédent (AJI-110).
+      function compacts() {
+        let after = request.resource.data;
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['snapshot', 'compactedUntil'])
+          && !('closedAt' in resource.data)
+          && isUuidV7(after.snapshot)
+          && after.compactedUntil is timestamp
+          && after.compactedUntil <= request.time
+          && after.compactedUntil > resource.data.get('compactedUntil', timestamp.value(0))
+          && !exists(snapshotPath(after.snapshot))
+          && getAfter(snapshotPath(after.snapshot)).data.coversUntil == after.compactedUntil;
+      }
+
       allow get: if isMember();
 
       // Réservé aux carnets attendus : sinon, n'importe qui pourrait remplir la base et épuiser le quota gratuit.
@@ -82,11 +108,11 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && getAfter(devicePath(request.auth.uid)).data.memberId == request.resource.data.ownerId;
 
-      // Fermer le carnet, pour de bon.
-      allow update: if isOwner()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closedAt'])
+      // Fermer le carnet, pour de bon ; ou changer d'instantané.
+      allow update: if isOwner() && (compacts() || (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closedAt'])
         && !('closedAt' in resource.data)
-        && request.resource.data.closedAt == request.time;
+        && request.resource.data.closedAt == request.time));
 
       allow delete: if mayErase(notebookId);
 
@@ -126,12 +152,21 @@ service cloud.firestore {
           && request.resource.data.revokedAt == null
           && (founds() || joins());
 
+        // Ce téléphone a tout lu jusque-là : seulement le sien, et seulement plus loin (AJI-110).
+        function marksSeen() {
+          return request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenUntil'])
+            && request.resource.data.seenUntil is timestamp
+            && request.resource.data.seenUntil <= request.time
+            && request.resource.data.seenUntil > resource.data.get('seenUntil', timestamp.value(0));
+        }
+
         // Retirer un téléphone, pour de bon : les siens, ou n'importe lequel pour le propriétaire.
-        allow update: if isMember()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
+        allow update: if isMember() && (marksSeen() || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revokedAt'])
           && resource.data.revokedAt == null
           && request.resource.data.revokedAt == request.time
-          && (resource.data.memberId == me().memberId || isOwner());
+          && (resource.data.memberId == me().memberId || isOwner())));
 
         allow delete: if mayErase(notebookId);
       }
@@ -188,8 +223,10 @@ service cloud.firestore {
 
         allow read: if isMember();
 
-        // Pas de modification : une entrée écrite reste telle quelle, jusqu'à l'effacement de tout le carnet.
-        allow delete: if mayErase(notebookId);
+        // Pas de modification : une entrée écrite reste telle quelle, jusqu'à l'effacement de tout le carnet, ou à ce
+        // qu'un instantané la couvre : tous les téléphones l'ont alors lue (AJI-110).
+        allow delete: if mayErase(notebookId)
+          || (isOwner() && resource.data.receivedAt < get(notebookPath()).data.compactedUntil);
 
         allow create: if isMember()
           && isUuidV7(entryId)
@@ -208,6 +245,40 @@ service cloud.firestore {
           // Le téléphone accepte 64 Ki caractères, de 3 octets au plus chacun en UTF-8 ; et 1 Kio pour le chiffrement.
           && request.resource.data.body.size() <= 197632
           && request.resource.data.receivedAt == request.time;
+      }
+
+      match /snapshots/{snapshotId} {
+        allow read: if isMember();
+
+        // Publié une fois, avec le passage du carnet à lui (compacts) ; jamais modifié.
+        allow create: if isOwner()
+          && isUuidV7(snapshotId)
+          && hasExactly(request.resource.data, ['deviceId', 'parts', 'coversUntil', 'madeAt'])
+          && request.resource.data.deviceId == request.auth.uid
+          && request.resource.data.parts is int
+          && request.resource.data.parts >= 1
+          && request.resource.data.parts <= 20
+          && request.resource.data.coversUntil is timestamp
+          && request.resource.data.madeAt == request.time
+          && getAfter(notebookPath()).data.snapshot == snapshotId;
+
+        allow delete: if mayErase(notebookId) || isOldSnapshot(snapshotId);
+
+        match /parts/{part} {
+          allow read: if isMember();
+
+          // Avant la publication seulement : un instantané publié ne change plus.
+          allow create: if isOwner()
+            && isUuidV7(snapshotId)
+            && part.matches('^(1?[0-9])$')
+            && hasExactly(request.resource.data, ['data'])
+            && request.resource.data.data is bytes
+            && request.resource.data.data.size() >= 1
+            && request.resource.data.data.size() <= 1000000
+            && !exists(snapshotPath(snapshotId));
+
+          allow delete: if mayErase(notebookId) || isOldSnapshot(snapshotId);
+        }
       }
 
       match /photos/{name} {

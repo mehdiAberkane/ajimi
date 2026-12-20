@@ -52,6 +52,35 @@ interface JournalDao {
     @Query("UPDATE journal SET pushed = 1 WHERE id IN (:ids)")
     suspend fun markPushed(ids: List<String>)
 
+    /**
+     * Les entrées qui comptent encore (AJI-110) : celles qui donnent sa valeur actuelle à au moins un champ, celles
+     * d'une entité sans aucun champ, celles pas encore appliquées ou pas encore envoyées. Les rejouer seules redonne le
+     * même carnet : chaque champ garde la valeur de l'entrée la plus récente, et celle-là est gardée.
+     */
+    @Query(
+        """
+        SELECT * FROM journal j WHERE j.applied = 0 OR j.pushed = 0
+            OR EXISTS (SELECT 1 FROM field_clock c WHERE c.entityType = j.entityType AND c.entityId = j.entityId AND c.hlc = j.hlc)
+            OR NOT EXISTS (SELECT 1 FROM field_clock c WHERE c.entityType = j.entityType AND c.entityId = j.entityId)
+        ORDER BY j.hlc
+        """,
+    )
+    suspend fun stillCounting(): List<JournalEntryEntity>
+
+    /**
+     * Oublie les entrées qui ne comptent plus ([stillCounting]) : remplacées, appliquées et envoyées. La dernière
+     * insérée reste toujours : le rang d'insertion ne doit jamais reculer ([pushedMark]). @return combien.
+     */
+    @Query(
+        """
+        DELETE FROM journal WHERE applied = 1 AND pushed = 1
+            AND rowid < (SELECT MAX(rowid) FROM journal)
+            AND NOT EXISTS (SELECT 1 FROM field_clock c WHERE c.entityType = journal.entityType AND c.entityId = journal.entityId AND c.hlc = journal.hlc)
+            AND EXISTS (SELECT 1 FROM field_clock c WHERE c.entityType = journal.entityType AND c.entityId = journal.entityId)
+        """,
+    )
+    suspend fun forgetReplaced(): Int
+
     @Query("SELECT * FROM journal WHERE applied = 0 ORDER BY hlc")
     suspend fun deferred(): List<JournalEntryEntity>
 

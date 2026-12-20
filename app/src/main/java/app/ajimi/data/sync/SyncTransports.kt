@@ -8,6 +8,7 @@ import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.FirebaseInvitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.sync.SyncBackend
+import app.ajimi.sync.SyncEnvelope
 import app.ajimi.sync.folder.FolderSyncBackend
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
@@ -23,7 +24,15 @@ class SyncTransport(
     val ownEntriesOnly: Boolean,
     val members: (suspend () -> Set<String>)?,
     val onlineBytes: (suspend () -> Long)? = null,
+    /** Compacte le journal en ligne (AJI-110) avec les entrées qui comptent encore ; `null` si ce n'est pas à ce téléphone. */
+    val compaction: Compaction? = null,
 )
+
+/** La compaction du journal en ligne, par le propriétaire (AJI-110). */
+fun interface Compaction {
+    /** @param entries les entrées locales qui comptent encore, lues seulement s'il y a lieu de compacter. */
+    suspend fun run(entries: suspend () -> List<SyncEnvelope>)
+}
 
 /** Le transport choisi sur ce téléphone. */
 interface SyncTransports {
