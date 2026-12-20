@@ -43,6 +43,8 @@ data class VisitEditState(
     val receipt: ReceiptState = ReceiptState.None,
     val errors: Set<VisitError> = emptySet(),
     val busy: Boolean = false,
+    /** La visite modifiée est « en cours » (AJI-99) : on peut la terminer ou la garder ainsi. */
+    val inProgress: Boolean = false,
 )
 
 /** Le ticket de caisse photographié pour préremplir le prix. */
@@ -120,7 +122,9 @@ class VisitEditViewModel @Inject constructor(
                 val visit = repository.get(id)
                 val draft = visit?.let { VisitDraft(it.dateEpochDay, Money.input(it.pricePaidCents), it.comment) }
                 val people = persons.peopleForVisit(id).map { it.name }
-                mutable.update { it.copy(loaded = true, draft = draft ?: it.draft, people = people) }
+                mutable.update {
+                    it.copy(loaded = true, draft = draft ?: it.draft, people = people, inProgress = visit?.inProgress == true)
+                }
             }
         }
     }
@@ -162,7 +166,11 @@ class VisitEditViewModel @Inject constructor(
 
     fun removePerson(name: String) = mutable.update { state -> state.copy(people = state.people - name) }
 
-    fun save(onSaved: () -> Unit) {
+    /**
+     * Enregistre la visite. [inProgress] : vrai pour la garder « en cours » et la compléter plus tard (AJI-99), faux pour
+     * la terminer. Une visite déjà terminée le reste.
+     */
+    fun save(onSaved: () -> Unit, inProgress: Boolean = false) {
         val current = mutable.value
         if (current.busy || !current.loaded) return
         when (val result = VisitForm.validate(current.draft, today())) {
@@ -170,7 +178,8 @@ class VisitEditViewModel @Inject constructor(
             is VisitForm.Result.Valid -> {
                 mutable.update { it.copy(busy = true) }
                 viewModelScope.launch {
-                    val id = repository.save(route.visitId, route.restaurantId, result.fields)
+                    val keep = if (isNew || current.inProgress) inProgress else null
+                    val id = repository.save(route.visitId, route.restaurantId, result.fields, keep)
                     val personIds = current.people.mapNotNull { persons.findOrCreate(it) }.toSet()
                     persons.setVisitPeople(id, personIds)
                     if (isNew) {

@@ -57,6 +57,8 @@ data class VisitEntity(
     val comment: String = "",
     val createdAt: Long = 0,
     val deletedAt: Long? = null,
+    /** Commencée à table, à compléter plus tard, par n'importe quel membre (AJI-99). */
+    @ColumnInfo(defaultValue = "0") val inProgress: Boolean = false,
 )
 
 @Serializable

@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import java.time.LocalDate
@@ -80,6 +81,11 @@ object FieldBounds {
         }
     }
 
+    /** Vrai ou faux. */
+    private object Flag : Rule {
+        override fun accepts(value: JsonElement) = value is JsonPrimitive && !value.isString && value.booleanOrNull != null
+    }
+
     /** Une liste d'au plus [maxItems] textes. */
     private class Texts(val maxItems: Int, val item: Text) : Rule {
         override fun accepts(value: JsonElement) = value is JsonArray && value.size <= maxItems && value.all(item::accepts)
@@ -121,6 +127,7 @@ object FieldBounds {
             "dateEpochDay" to Whole(FIRST_DAY..LAST_DAY, also = setOf(VisitDate.UNKNOWN)),
             "pricePaidCents" to Whole(0..Money.MAX_CENTS, nullable = true),
             "comment" to Text(VisitForm.COMMENT_MAX),
+            "inProgress" to Flag,
         ),
         EntityType.DISH to mapOf(
             "visitId" to id,
