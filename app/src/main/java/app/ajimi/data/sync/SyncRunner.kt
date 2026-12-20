@@ -144,17 +144,23 @@ class SyncRunner @Inject constructor(
     fun lastSuccess(): Flow<String?> = meta.observe(MetaKey.SYNC_LAST_SUCCESS)
     fun onlineBytes(): Flow<Long?> = meta.observe(MetaKey.SYNC_ONLINE_BYTES).map { it?.toLongOrNull() }
 
-    /** Garde l'accès au dossier choisi après redémarrage, et repart de zéro pour le curseur. */
+    /** Garde l'accès au dossier choisi après redémarrage. Un dossier déjà utilisé reprend où on l'avait laissé (AJI-93). */
     suspend fun setFolder(uri: Uri): Unit = withContext(work) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val previous = meta.observe(MetaKey.SYNC_FOLDER).first()?.toUri()
         if (previous != null) runCatching { context.contentResolver.releasePersistableUriPermission(previous, flags) }
         context.contentResolver.takePersistableUriPermission(uri, flags)
+        if (previous == uri) return@withContext
         db.withTransaction {
-            meta.set(MetaKey.SYNC_FOLDER, uri.toString())
-            meta.set(MetaKey.SYNC_CURSOR, null)
-            // Un autre dossier n'a pas ce que l'ancien avait déjà reçu.
-            if (previous != uri) db.journalDao().markAllPending()
+            if (onFirebase().first()) {
+                // Le dossier attend : Firebase garde son curseur, le dossier sera repris par useFolder.
+                meta.set(MetaKey.SYNC_FOLDER, uri.toString())
+            } else {
+                val points = leave()
+                meta.set(MetaKey.SYNC_FOLDER, uri.toString())
+                // Un autre dossier n'a pas ce que l'ancien avait déjà reçu, sauf si on y revient (AJI-93).
+                arrive(ResumePoints.folder(uri.toString()), points, resume = true)
+            }
         }
     }
 
@@ -183,7 +189,7 @@ class SyncRunner @Inject constructor(
     private suspend fun backToFirebaseLocked(): Boolean = mutex.withLock {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
         if (!transports.isLinkedToFirebase(notebook.notebookId)) return false
-        switchTo(ConfiguredSyncTransports.FIREBASE)
+        switchTo(ConfiguredSyncTransports.FIREBASE, resume = true)
         true
     }
 
@@ -267,26 +273,61 @@ class SyncRunner @Inject constructor(
         } catch (e: IOException) {
             return e.toSyncFailure(SyncFailure.NETWORK)
         }
-        switchTo(null)
+        switchTo(null, resume = true, forget = ResumePoints.FIREBASE)
         null
     }
 
     /** Revient au dossier partagé, qui reçoit alors tout ce qui a été fait entre-temps. Le carnet reste sur Firebase. */
     suspend fun useFolder() = withContext(work) { useFolderLocked() }
 
-    private suspend fun useFolderLocked() = mutex.withLock { switchTo(null) }
+    private suspend fun useFolderLocked() = mutex.withLock { switchTo(null, resume = true) }
 
-    /** D'un bloc : sinon, une coupure laisserait le nouveau transport avec le curseur de l'ancien. */
-    private suspend fun switchTo(transport: String?) {
+    /**
+     * D'un bloc : sinon, une coupure laisserait le nouveau transport avec le curseur de l'ancien.
+     * [resume] : on revient à un transport déjà utilisé, qui reprend là où on l'avait quitté (AJI-93). Sinon (carnet en
+     * ligne créé, rejoint ou retrouvé), il part de zéro. [forget] : un transport qui n'existe plus (carnet effacé).
+     */
+    private suspend fun switchTo(transport: String?, resume: Boolean = false, forget: String? = null) {
         db.withTransaction {
+            val points = leave() - setOfNotNull(forget)
             meta.set(MetaKey.SYNC_TRANSPORT, transport)
-            meta.set(MetaKey.SYNC_CURSOR, null)
             meta.set(MetaKey.SYNC_LAST_SUCCESS, null)
             meta.set(MetaKey.SYNC_ONLINE_BYTES, null)
-            // Le nouveau n'a rien reçu de ce que l'ancien a déjà. Renvoyer une entrée qu'il aurait est sans effet.
-            db.journalDao().markAllPending()
+            arrive(keyOf(transport), points, resume)
         }
         mutableStatus.value = SyncStatus.Idle
+    }
+
+    /** Ce que le transport actuel accepte de ce téléphone, connu à la dernière synchro ; `null` avant. */
+    @Volatile
+    private var ownEntriesOnly: Boolean? = null
+
+    private suspend fun keyOf(transport: String?): String? = when (transport) {
+        ConfiguredSyncTransports.FIREBASE -> ResumePoints.FIREBASE
+        else -> meta.observe(MetaKey.SYNC_FOLDER).first()?.let(ResumePoints::folder)
+    }
+
+    /** Note où reprendre le transport qu'on quitte. @return tous les points de reprise. */
+    private suspend fun leave(): Map<String, ResumePoint> {
+        val points = ResumePoints.decode(meta.observe(MetaKey.SYNC_RESUME).first())
+        val key = keyOf(meta.observe(MetaKey.SYNC_TRANSPORT).first()) ?: return points
+        // Un membre (pas le propriétaire) n'envoie à Firebase que ses propres entrées : celles des autres y restent « à
+        // envoyer » et ne comptent pas. Sans synchro depuis le démarrage, on ne le sait pas : on compte tout, par prudence.
+        val author = if (key == ResumePoints.FIREBASE && ownEntriesOnly == true) {
+            (observeStatus().first() as? NotebookStatus.Configured)?.memberId
+        } else {
+            null
+        }
+        return points + (key to ResumePoint(meta.observe(MetaKey.SYNC_CURSOR).first(), db.journalDao().pushedMark(author)))
+    }
+
+    /** Reprend [key] à son point noté si [resume], sinon de zéro : il n'a rien reçu, tout lui est renvoyé. */
+    private suspend fun arrive(key: String?, points: Map<String, ResumePoint>, resume: Boolean) {
+        val point = key?.takeIf { resume }?.let(points::get)
+        meta.set(MetaKey.SYNC_CURSOR, point?.cursor)
+        // Renvoyer une entrée qu'il aurait déjà est sans effet, juste du travail en plus.
+        if (point == null) db.journalDao().markAllPending() else db.journalDao().markPendingAfter(point.mark)
+        meta.set(MetaKey.SYNC_RESUME, ResumePoints.encode(points - setOfNotNull(key)))
     }
 
     /** @return faux si la synchro n'a pas pu se faire (pas de carnet, pas de transport, transport inaccessible). */
@@ -308,6 +349,7 @@ class SyncRunner @Inject constructor(
                 return false
             }
             mutableStatus.value = SyncStatus.Running
+            ownEntriesOnly = transport.ownEntriesOnly
             val backend = transport.backend
             val parts = session.parts()
             val outbox = RoomOutbox(author = notebook.memberId.takeIf { transport.ownEntriesOnly })

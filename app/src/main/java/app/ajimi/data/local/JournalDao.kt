@@ -30,6 +30,25 @@ interface JournalDao {
     @Query("UPDATE journal SET pushed = 0")
     suspend fun markAllPending()
 
+    /**
+     * Le repère de ce que le transport actuel a déjà reçu (AJI-93) : toutes les entrées jusqu'à ce rang d'insertion
+     * sont envoyées. Les entrées ne sont jamais réinsérées : le rang (rowid) suit l'ordre d'arrivée.
+     * [author] : le transport ne reçoit de ce téléphone que les entrées de ce membre (Firebase) ; les autres ne comptent pas.
+     */
+    @Query(
+        """
+        SELECT COALESCE(
+            (SELECT MIN(rowid) - 1 FROM journal WHERE pushed = 0 AND (:author IS NULL OR authorId = :author)),
+            (SELECT COALESCE(MAX(rowid), 0) FROM journal)
+        )
+        """,
+    )
+    suspend fun pushedMark(author: String?): Long
+
+    /** Au retour vers un transport : il a déjà ce qui précède [mark], le reste est à lui envoyer. */
+    @Query("UPDATE journal SET pushed = CASE WHEN rowid <= :mark THEN 1 ELSE 0 END")
+    suspend fun markPendingAfter(mark: Long)
+
     @Query("UPDATE journal SET pushed = 1 WHERE id IN (:ids)")
     suspend fun markPushed(ids: List<String>)
 

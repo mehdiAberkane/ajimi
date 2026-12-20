@@ -162,6 +162,57 @@ class SyncRunnerTest {
     }
 
     @Test
+    fun `a round trip folder - firebase - folder only resends and rereads what changed meanwhile`() = runTest {
+        phone.meta.set(MetaKey.SYNC_FOLDER, "content://essai/dossier")
+        twoMembers()
+        val folderCursor = phone.meta.observe(MetaKey.SYNC_CURSOR).first()
+        assertNull(runner.useFirebase("projet", "cle"))
+        assertTrue(runner.run())
+        assertEquals(2, firebase.received.size)
+        val firebaseCursor = phone.meta.observe(MetaKey.SYNC_CURSOR).first()
+
+        phone.name(EntityType.RESTAURANT, "r3", "Pendant le dossier")
+        runner.useFolder()
+        assertEquals(folderCursor, phone.meta.observe(MetaKey.SYNC_CURSOR).first(), "le dossier reprend où il en était")
+        assertEquals(listOf("r3"), phone.db.journalDao().pending(100).map { it.entityId }, "seul le nouveau part au dossier")
+        assertTrue(runner.run())
+        assertEquals(5, folder.pull(null).envelopes.size)
+
+        linked = true
+        assertTrue(runner.backToFirebase())
+        assertEquals(firebaseCursor, phone.meta.observe(MetaKey.SYNC_CURSOR).first(), "Firebase reprend où il en était")
+        assertEquals(listOf("r3"), phone.db.journalDao().pendingOf(me, 100).map { it.entityId }, "Firebase n'a pas encore r3")
+        assertTrue(runner.run())
+        assertEquals(3, firebase.received.size, "rien de renvoyé deux fois")
+    }
+
+    @Test
+    fun `before any sync on firebase, leaving it counts every pending entry, to be safe`() = runTest {
+        phone.meta.set(MetaKey.SYNC_FOLDER, "content://essai/dossier")
+        twoMembers()
+        assertNull(runner.useFirebase("projet", "cle"))
+        // Pas de synchro sur Firebase : rien n'y est parti, et le repère ne saute rien.
+        runner.useFolder()
+        linked = true
+        assertTrue(runner.backToFirebase())
+        assertEquals(2, phone.db.journalDao().pendingOf(me, 100).size)
+    }
+
+    @Test
+    fun `a new online notebook and an erased one start from scratch`() = runTest {
+        phone.meta.set(MetaKey.SYNC_FOLDER, "content://essai/dossier")
+        twoMembers()
+        assertNull(runner.useFirebase("projet", "cle"))
+        assertTrue(runner.run())
+        assertNull(runner.eraseOnline())
+        assertNull(ResumePoints.decode(phone.meta.observe(MetaKey.SYNC_RESUME).first())[ResumePoints.FIREBASE], "carnet effacé")
+        assertNull(runner.useFirebase("projet", "cle"))
+        assertNull(phone.meta.observe(MetaKey.SYNC_CURSOR).first())
+        assertEquals(4, phone.db.journalDao().pending(100).size, "tout repart vers le nouveau carnet en ligne")
+        assertEquals(mapOf(), ResumePoints.decode("pas du JSON"))
+    }
+
+    @Test
     fun `a failed switch changes nothing`() = runTest {
         twoMembers()
         val cursor = phone.meta.observe(MetaKey.SYNC_CURSOR).first()
