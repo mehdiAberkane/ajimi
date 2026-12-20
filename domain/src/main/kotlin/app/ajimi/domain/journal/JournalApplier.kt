@@ -141,12 +141,12 @@ class JournalApplier(
     private fun isSane(value: JsonPrimitive) = value.content.length <= MAX_TEXT_LENGTH
 
     /**
-     * Chacun ne modifie que ce qui est à lui : son nom de membre et ses propres notes.
-     * L'id d'une note se termine par l'id de son membre (voir RatingEntity.idFor).
+     * Chacun ne modifie que ce qui est à lui : son nom de membre, ses propres notes et ses votes pour ce soir.
+     * L'id d'une note ou d'un vote se termine par l'id de son membre (voir RatingEntity.idFor, TonightVotes.idFor).
      */
     private fun respectsOwnership(entry: JournalEntry): Boolean = when (knownType(entry.entityType)) {
         EntityType.MEMBER -> entry.entityId == entry.authorId
-        EntityType.RATING -> entry.entityId.endsWith(":" + entry.authorId) &&
+        EntityType.RATING, EntityType.TONIGHT_VOTE -> entry.entityId.endsWith(":" + entry.authorId) &&
             (entry.fields[FIELD_MEMBER_ID] as? JsonPrimitive)?.content.let { it == null || it == entry.authorId }
         else -> true
     }

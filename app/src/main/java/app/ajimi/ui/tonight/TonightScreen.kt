@@ -1,5 +1,6 @@
 package app.ajimi.ui.tonight
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,11 +12,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,6 +49,9 @@ import app.ajimi.ui.restaurant.priceLabel
 @Composable
 fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val votes by viewModel.votesState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val onVote: (String) -> Unit = { id -> viewModel.vote(id) { Toast.makeText(context, R.string.vote_full, Toast.LENGTH_SHORT).show() } }
     if (state.total == 0) {
         EmptyState(stringResource(R.string.tonight_empty_title), stringResource(R.string.tonight_empty_body))
         return
@@ -49,6 +59,7 @@ fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltVi
 
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Filters(state, viewModel) }
+        item { Votes(votes, onOpen, onVote) }
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = viewModel::pick, enabled = state.results.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
@@ -65,7 +76,12 @@ fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltVi
             ListItem(
                 headlineContent = { Text(c.name) },
                 supportingContent = { details(c).takeIf { it.isNotEmpty() }?.let { Text(it) } },
-                trailingContent = { c.average?.let { Text(stringResource(R.string.average_out_of_ten, Ranking.format(it))) } },
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        c.average?.let { Text(stringResource(R.string.average_out_of_ten, Ranking.format(it))) }
+                        VoteButton(c.id in votes.mine, onClick = { onVote(c.id) })
+                    }
+                },
                 modifier = Modifier.clickable { onOpen(c.id) },
             )
             HorizontalDivider()
@@ -183,6 +199,61 @@ private fun wish(criterion: Criterion): Int = when (criterion) {
     Criterion.MOOD -> R.string.tonight_mood
     Criterion.CALM -> R.string.tonight_calm
     Criterion.VALUE -> R.string.tonight_value
+}
+
+/** Le cœur d'un resto : le mettre de côté pour ce soir, ou le retirer (AJI-103). */
+@Composable
+private fun VoteButton(chosen: Boolean, onClick: () -> Unit) {
+    IconToggleButton(checked = chosen, onCheckedChange = { onClick() }) {
+        Icon(
+            if (chosen) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            contentDescription = stringResource(if (chosen) R.string.vote_remove else R.string.vote_add),
+            tint = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Les choix de chacun pour ce soir, les communs en avant ; rien tant que personne n'a voté. */
+@Composable
+private fun Votes(votes: VotesState, onOpen: (String) -> Unit, onVote: (String) -> Unit) {
+    if (votes.tally.isEmpty()) return
+    val you = stringResource(R.string.vote_you)
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.vote_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.vote_explain),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            votes.tally.forEach { v ->
+                val colors = if (v.common) {
+                    CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                } else {
+                    CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                }
+                Card(onClick = { onOpen(v.restaurantId) }, colors = colors, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            Text(v.name, style = MaterialTheme.typography.titleSmall)
+                            if (v.common) {
+                                Text(
+                                    stringResource(R.string.vote_common),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.vote_by, v.voters.joinToString(", ") { it ?: you }),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        VoteButton(v.mine, onClick = { onVote(v.restaurantId) })
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

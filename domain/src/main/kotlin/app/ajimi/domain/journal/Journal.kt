@@ -24,6 +24,9 @@ enum class EntityType(val wire: String) {
     /** Une liste thématique (AJI-100), et un resto rangé dans une liste. Une version plus ancienne les garde pour plus tard. */
     THEME_LIST("theme_list"),
     THEME_LIST_ITEM("theme_list_item"),
+
+    /** Les choix d'un membre pour ce soir (AJI-103). Une version plus ancienne de l'app les garde pour plus tard. */
+    TONIGHT_VOTE("tonight_vote"),
     ;
 
     companion object {

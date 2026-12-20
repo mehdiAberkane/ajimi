@@ -119,4 +119,9 @@ interface EntityDao {
     suspend fun themeListItem(id: String): ThemeListItemEntity?
 
     @Upsert suspend fun upsert(entity: ThemeListItemEntity)
+
+    @Query("SELECT * FROM tonight_vote WHERE id = :id")
+    suspend fun tonightVote(id: String): TonightVoteEntity?
+
+    @Upsert suspend fun upsert(entity: TonightVoteEntity)
 }

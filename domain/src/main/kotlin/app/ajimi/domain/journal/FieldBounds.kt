@@ -14,6 +14,7 @@ import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
+import app.ajimi.domain.tonight.TonightVotes
 import app.ajimi.domain.visit.Money
 import app.ajimi.domain.visit.Score
 import app.ajimi.domain.visit.VisitDate
@@ -159,6 +160,11 @@ object FieldBounds {
         EntityType.CUISINE to mapOf("name" to Text(Cuisines.MAX_LENGTH)),
         EntityType.THEME_LIST to mapOf("name" to Text(ThemeLists.MAX_LENGTH)),
         EntityType.THEME_LIST_ITEM to mapOf("listId" to id, "restaurantId" to id),
+        EntityType.TONIGHT_VOTE to mapOf(
+            "memberId" to id,
+            "evening" to day,
+            "restaurantIds" to Texts(TonightVotes.MAX_PICKS, id),
+        ),
     ).mapValues { (_, fields) -> common + fields }
 
     /**
