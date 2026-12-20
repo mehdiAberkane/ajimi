@@ -132,6 +132,7 @@ class RestaurantListViewModel @Inject constructor(
                 it.restaurant.cuisine
         }
     }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     @OptIn(ExperimentalCoroutinesApi::class)

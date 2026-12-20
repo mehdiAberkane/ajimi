@@ -10,8 +10,14 @@ import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.restaurant.RestaurantFields
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +37,19 @@ data class RestaurantLists(val toTry: List<RestaurantSummary> = emptyList(), val
 
 @Singleton
 class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, private val session: NotebookSession) {
-    fun observeLists(): Flow<RestaurantLists> = dao.observeSummaries().map(RestaurantLists::from)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Une seule lecture partagée par les écrans ouverts en même temps (listes, carte, « Ce soir ? »), triée hors du fil
+     * principal (AJI-94). Sans personne à l'écoute, elle s'arrête et oublie sa dernière valeur : une lecture ponctuelle
+     * (`first()`) repart toujours de la base.
+     */
+    private val lists: Flow<RestaurantLists> = dao.observeSummaries()
+        .map(RestaurantLists::from)
+        .flowOn(Dispatchers.Default)
+        .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
+
+    fun observeLists(): Flow<RestaurantLists> = lists
 
     /** Plats et commentaires, pour la recherche. */
     fun observeSearchTexts(): Flow<List<SearchTextRow>> = dao.observeSearchTexts()
