@@ -305,7 +305,8 @@ class FirebaseSyncBackendTest {
         a.backend.putPhoto(sha, bytes)
         val stored = firestore.console.fields("$root/journal/${entry.id}")
         val body = java.util.Base64.getDecoder().decode(stored.value("body", "bytesValue"))
-        assertFalse("Lu" in body.decodeToString())
+        // Le nom entier : deux octets chiffrés au hasard peuvent former « Lu » (une fois sur quelques centaines).
+        assertFalse("Chez Lu" in body.decodeToString())
         assertEquals(404, firestore.console.get("$root/photos/$sha"))
         assertTrue(b.backend(NotebookKey.generate()).pull(null).let { it.envelopes.isEmpty() && it.rejected == 1 }, "autre clé")
     }
