@@ -140,6 +140,17 @@ Mesuré en décembre 2026 sur dix photographies (1600 × 900 une fois réduites,
 moyenne**. Une photo 4:3 a un tiers de pixels en plus : compter 270 Ko, soit environ 3 000 photos avant l'alerte et 3 900
 avant la limite. Les photos n'étaient pas des plats : à revérifier sur un vrai carnet.
 
+## Compaction du journal (AJI-110)
+
+Un nouveau téléphone ne relit pas tout l'historique.
+
+- **Où en est chaque téléphone** : après une lecture complète, chaque téléphone écrit `seenUntil` sur sa fiche (`devices/<uid>`), au plus toutes les six heures. Cela veut dire : « j'ai lu tout ce qui est arrivé avant ».
+- **Instantané** : une fois par jour, le téléphone du propriétaire regarde le plus petit `seenUntil` des téléphones actifs. Si un téléphone n'en a jamais écrit (par exemple une ancienne version de l'app), rien ne se fait. L'instantané contient les entrées du journal local qui comptent encore : celles qui donnent sa valeur actuelle à au moins un champ, plus celles pas encore appliquées ou pas encore envoyées. Il est compressé, chiffré avec la clé du carnet, puis rangé dans `snapshots/<id>/parts/<n>` (20 morceaux de 1 Mo au plus). La fiche `snapshots/<id>` et le pointeur du carnet (`snapshot`, `compactedUntil`) sont écrits ensemble. L'instantané précédent est ensuite effacé.
+- **Lecture** : un téléphone sans position, ou dont la position est avant `compactedUntil`, lit l'instantané (3 lectures pour un petit carnet), puis les entrées arrivées après. Sinon, il lit comme avant. Cela ajoute une lecture du carnet au début de chaque synchro.
+- **Effacement en ligne** : les règles laissent le propriétaire effacer les entrées arrivées avant `compactedUntil`. Il en efface au plus 2 000 par jour.
+- **Sur le téléphone** : une fois par semaine, les entrées remplacées, déjà appliquées et déjà envoyées sont oubliées. La dernière insérée reste toujours, car le rang d'insertion sert de repère au retour vers un transport (AJI-93).
+- **Mise en route** : tant que les règles qui permettent tout cela ne sont pas publiées, ces écritures sont refusées sans gêner la synchro.
+
 ## Tester
 
 ```bash

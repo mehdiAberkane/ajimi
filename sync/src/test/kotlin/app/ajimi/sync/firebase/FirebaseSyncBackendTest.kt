@@ -20,6 +20,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -128,6 +129,89 @@ class FirebaseSyncBackendTest {
         assertEquals(3, a.backend.pull(SyncCursor("member-a/000.json")).envelopes.size, "curseur d'un autre transport")
     }
 
+    // --- Instantané (AJI-110) ---
+
+    /** Toute une série de lectures, page par page, depuis [cursor]. */
+    private suspend fun Phone.pullAll(cursor: SyncCursor? = null): Pair<List<SyncEnvelope>, SyncCursor?> {
+        val all = mutableListOf<SyncEnvelope>()
+        var position = cursor
+        do {
+            val page = backend.pull(position, max = 500)
+            all += page.envelopes
+            position = page.cursor
+        } while (page.more)
+        return all to position
+    }
+
+    @Test
+    fun `a new phone reads the snapshot, then only what came after, in a few reads whatever the history`() = runTest {
+        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        // Une longue histoire, arrivée il y a une heure : le même resto renommé 1 500 fois, et un autre jamais touché.
+        val hourAgo = Instant.now().minusSeconds(3600)
+        val history = List(1500) { a.entry("Nom $it", at = hourAgo.plusMillis(it.toLong())) }
+        history.chunked(300).forEach { batch ->
+            val writes = batch.map { entry ->
+                Write(
+                    "$root/journal/${entry.id}",
+                    mapOf(
+                        "authorId" to entry.authorId,
+                        "deviceId" to a.uid,
+                        "hlc" to entry.hlc,
+                        "schemaVersion" to 1,
+                        "body" to seal(entry),
+                        "receivedAt" to hourAgo,
+                    ),
+                )
+            }
+            assertEquals(200, firestore.console.commit(*writes.toTypedArray()))
+        }
+        assertNull(a.backend.compactionPoint(), "personne n'a encore dit où il en est")
+        val (readByB, _) = b.pullAll()
+        assertEquals(1500, readByB.size)
+        assertNull(a.backend.compactionPoint(), "le propriétaire n'a pas encore tout lu")
+        a.pullAll()
+        val point = assertNotNull(a.backend.compactionPoint())
+        assertTrue(point > hourAgo, "tout le monde a lu l'histoire")
+
+        // Ce qui compte encore : le dernier nom. Le reste est remplacé.
+        val kept = listOf(history.last())
+        assertTrue(a.backend.publishSnapshot(kept, point))
+        assertFalse(b.backend.publishSnapshot(kept, point.plusSeconds(1)), "seul le propriétaire publie")
+        assertNull(a.backend.compactionPoint(), "rien de plus à couvrir")
+        val recent = a.entry("Après l'instantané")
+        a.backend.push(listOf(recent))
+
+        assertEquals(500, a.backend.purgeCovered(500))
+        assertEquals(500, a.backend.purgeCovered(500))
+        assertEquals(500, a.backend.purgeCovered(500))
+        assertEquals(0, a.backend.purgeCovered(500), "il ne reste que l'entrée d'après")
+        assertEquals(1, firestore.console.below(root).count { "/journal/" in it })
+
+        val c = Phone()
+        c.requests.clear()
+        val (readByC, cursor) = c.pullAll()
+        assertEquals(kept + recent, readByC)
+        assertTrue(c.requests.size <= 6, "${c.requests} : instantané, morceaux, entrées récentes, où il en est")
+        // Le téléphone qui le suit ne relit pas l'instantané.
+        val next = a.entry("Encore après")
+        a.backend.push(listOf(next))
+        assertEquals(listOf(next), c.pullAll(cursor).first)
+        assertEquals(listOf(history.last(), recent, next), b.pullAll().first, "depuis le début : l'instantané et ce qui suit")
+        assertTrue(c.backend.proves { it == history.last() }, "un téléphone qui connaît l'instantané reconnaît le carnet")
+        assertTrue(c.backend.opensJournal())
+    }
+
+    @Test
+    fun `a phone that never said how far it read holds the compaction back`() = runTest {
+        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        a.pullAll()
+        b.pullAll()
+        val point = assertNotNull(a.backend.compactionPoint())
+        Phone()
+        assertNull(a.backend.compactionPoint(), "un nouveau, ou une ancienne version de l'app")
+        assertFalse(a.backend.publishSnapshot(emptyList(), point.plusSeconds(3600)), "pas au-delà de maintenant")
+    }
+
     @Test
     fun `a pull cut into pages resumes after the last document, reading each one once`() = runTest {
         val sent = List(250) { a.entry("Resto $it") }
@@ -228,7 +312,8 @@ class FirebaseSyncBackendTest {
         assertTrue(a.requests.size <= 15, "${a.requests.size} demandes")
         val pulled = b.backend.pull(null)
         assertEquals(entries.map { it.id }.sorted(), pulled.envelopes.map { it.id }.sorted())
-        assertEquals(24, b.requests.size)
+        // Plus l'instantané éventuel, lu au début, et « tout lu jusque-là », dit à la fin (AJI-110).
+        assertEquals(26, b.requests.size)
     }
 
     @Test
@@ -264,16 +349,17 @@ class FirebaseSyncBackendTest {
         val again = b.backend.pull(first.cursor)
         assertEquals(emptyList(), again.envelopes)
         assertEquals(1, again.newer)
-        assertFalse("batchGet" in b.requests)
+        assertEquals(1, b.requests.count { it == "batchGet" }, "seulement l'instantané éventuel")
 
         // Une app plus récente relit ce qu'une plus ancienne a mis de côté : ici une entrée qu'elle sait lire.
         val readable = a.entry("Gardée par une vieille version")
         a.backend.push(listOf(readable))
         val older = SyncCursor(again.cursor.value.replace("!${NotebookCipher.FORMAT_VERSION} ", "!0 ") + "\n!0 ${readable.id}")
+        b.requests.clear()
         val updated = b.backend.pull(older)
         assertEquals(listOf(readable), updated.envelopes)
         assertEquals(1, updated.newer, "l'entrée de version 2 reste de côté")
-        assertTrue("batchGet" in b.requests)
+        assertEquals(2, b.requests.count { it == "batchGet" }, "l'instantané éventuel, puis les entrées mises de côté")
         assertEquals(0, b.backend.pull(updated.cursor).envelopes.size)
     }
 

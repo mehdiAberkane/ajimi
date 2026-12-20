@@ -147,6 +147,9 @@ class FirebaseNotebook internal constructor(
         eraseAll("photos", emptyList()) { photo ->
             (0 until FirebaseSyncBackend.partCount(FirebaseSyncBackend.MAX_PHOTO_BYTES)).map { "${photo.path}/parts/$it" } + photo.path
         }
+        eraseAll("snapshots", emptyList()) { snapshot ->
+            (0 until Snapshots.MAX_PARTS).map { "${snapshot.path}/parts/$it" } + snapshot.path
+        }
         eraseAll("journal", emptyList()) { listOf(it.path) }
         eraseAll("removed", emptyList()) { listOf(it.path) }
         eraseAll("devices", emptyList()) { if (it.id == me) emptyList() else listOf(it.path) }

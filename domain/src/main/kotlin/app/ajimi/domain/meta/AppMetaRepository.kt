@@ -24,6 +24,12 @@ enum class MetaKey(val storageKey: String) {
 
     /** Où reprendre chaque transport quitté (AJI-93) : son curseur et ce qu'il a déjà reçu. Voir ResumePoints. */
     SYNC_RESUME("sync_resume"),
+
+    /** Dernier rangement du journal local (AJI-110) : les entrées remplacées depuis, déjà envoyées, sont oubliées. */
+    JOURNAL_TIDIED("journal_tidied"),
+
+    /** Dernière fois que le propriétaire a regardé s'il pouvait compacter le journal en ligne (AJI-110). */
+    SYNC_COMPACTION_CHECK("sync_compaction_check"),
 }
 
 /** Accès aux réglages de [MetaKey], implémenté par la couche données. */

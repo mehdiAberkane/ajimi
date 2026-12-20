@@ -48,6 +48,12 @@ class NotebookCipher(key: NotebookKey, private val notebookId: String) {
         return open(entryKey, sealed, context(header))?.let { header.copy(body = it.decodeToString()) }
     }
 
+    /** Un instantané du journal (AJI-110), chiffré : [id] le lie à son document, il ne peut pas être échangé. */
+    fun sealSnapshot(id: String, plain: ByteArray): ByteArray = seal(entryKey, plain, context("snapshot", notebookId, id))
+
+    /** @return `null` si l'instantané est abîmé, falsifié, ou d'un autre carnet. */
+    fun openSnapshot(id: String, sealed: ByteArray): ByteArray? = open(entryKey, sealed, context("snapshot", notebookId, id))
+
     /**
      * Le nom d'une photo sur le transport. Son empreinte SHA-256 ne convient pas : qui possède déjà l'image
      * pourrait vérifier qu'elle est dans le carnet.

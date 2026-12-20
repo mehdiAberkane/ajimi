@@ -56,6 +56,7 @@ class FirebaseSyncBackend internal constructor(
     }
 
     private val root = "notebooks/$notebookId"
+    private val snapshots = Snapshots(root, notebookId, cipher, account, firestore)
 
     // --- Journal ---
 
@@ -132,6 +133,8 @@ class FirebaseSyncBackend internal constructor(
     override suspend fun pull(since: SyncCursor?, max: Int): PullResult {
         val previous = since?.let { Position.parse(it.value) }
         val resume = previous?.resume
+        // Au début d'une lecture : ce qui est avant l'instantané a pu être effacé en ligne (AJI-110).
+        if (resume == null) fromSnapshot(previous)?.let { return it }
         val recent = mutableListOf<Pair<String, Instant>>()
         val received = mutableListOf<SyncEnvelope>()
         var rejected = 0
@@ -166,7 +169,8 @@ class FirebaseSyncBackend internal constructor(
         val readAt = series?.readAt ?: read.readAt
         val carried = series?.seen.orEmpty()
         val seen = carried + recent.filter { (_, at) -> at > readAt - OVERLAP }.map { it.first }
-        val position = Position(readAt, seen, later, NotebookCipher.FORMAT_VERSION, read.last.takeIf { read.more })
+        val seenMark = if (read.more) previous?.seenMark else markSeen(readAt - OVERLAP, previous?.seenMark)
+        val position = Position(readAt, seen, later, NotebookCipher.FORMAT_VERSION, read.last.takeIf { read.more }, seenMark)
         return PullResult(
             received.distinctBy { it.id }.sortedBy { it.hlc },
             SyncCursor(position.encode()),
@@ -177,16 +181,62 @@ class FirebaseSyncBackend internal constructor(
     }
 
     /**
+     * L'instantané en cours, si ce téléphone n'a pas encore lu tout ce qu'il couvre : nouveau téléphone, ou revenu d'une
+     * sauvegarde ancienne. La lecture reprend ensuite après lui. `null` s'il n'y en a pas, ou s'il est trop récent pour
+     * cette version de l'app : elle lit alors le journal, comme avant.
+     */
+    private suspend fun fromSnapshot(previous: Position?): PullResult? {
+        val current = snapshots.current() ?: return null
+        if (previous != null && previous.readAt - OVERLAP >= current.coversUntil) return null
+        val envelopes = try {
+            snapshots.read(current)
+        } catch (_: NewerSnapshotException) {
+            return null
+        }
+        // La suite reprend juste après ce qu'il couvre.
+        val position = Position(current.coversUntil + OVERLAP, emptySet(), seenMark = previous?.seenMark)
+        return PullResult(envelopes.sortedBy { it.hlc }, SyncCursor(position.encode()), more = true)
+    }
+
+    /**
+     * Dit au carnet que ce téléphone a tout lu jusqu'à [until] : le propriétaire peut alors compacter jusque-là. Pas plus
+     * d'une fois toutes les [SEEN_STEP], pour ne pas user le quota d'écritures. Refusé (règles d'une version
+     * précédente), on n'insiste pas avant la prochaine fois.
+     * @return ce qui a été dit, ou [said] si rien ne l'a été.
+     */
+    private suspend fun markSeen(until: Instant, said: Instant?): Instant? {
+        if (said != null && until < said + SEEN_STEP) return said
+        firestore.commit(listOf(UpdateDocument("$root/devices/${account.uid()}", mapOf("seenUntil" to until))))
+        return until
+    }
+
+    // --- Compaction (AJI-110), par le propriétaire ---
+
+    /** Jusqu'où un nouvel instantané peut aller, ou `null` s'il est trop tôt (voir [Snapshots.nextPoint]). */
+    suspend fun compactionPoint(): Instant? = snapshots.nextPoint()
+
+    /** Publie l'instantané de [entries], couvrant jusqu'à [until]. @return faux si c'est refusé. */
+    suspend fun publishSnapshot(entries: List<SyncEnvelope>, until: Instant): Boolean = snapshots.publish(entries, until)
+
+    /** Efface en ligne jusqu'à [max] entrées couvertes par l'instantané. @return combien. */
+    suspend fun purgeCovered(max: Int): Int = snapshots.purge(max)
+
+    /**
      * La clé ouvre au moins une des premières entrées en ligne, et c'est une entrée que [isKnown] connaît déjà, à
      * l'identique. Sans cela, un carnet en ligne peut avoir été monté de toutes pièces avec une clé choisie par un autre.
      */
-    suspend fun proves(isKnown: suspend (SyncEnvelope) -> Boolean): Boolean =
-        firestore.first(root, "journal", "receivedAt", count = PROOF_ENTRIES).any { document ->
-            open(document)?.let { isKnown(it) } == true
-        }
+    suspend fun proves(isKnown: suspend (SyncEnvelope) -> Boolean): Boolean {
+        val first = firestore.first(root, "journal", "receivedAt", count = PROOF_ENTRIES)
+        if (first.any { document -> open(document)?.let { isKnown(it) } == true }) return true
+        // Les premières entrées ont pu être effacées, couvertes par l'instantané (AJI-110) : il les remplace ici.
+        val current = snapshots.current() ?: return false
+        return runCatching { snapshots.read(current) }.getOrNull().orEmpty().any { isKnown(it) }
+    }
 
     /** Vrai si la clé ouvre le journal en ligne, ou s'il est vide. Plusieurs essais : une entrée peut être abîmée. */
     suspend fun opensJournal(): Boolean {
+        val current = snapshots.current()
+        if (current != null) return runCatching { snapshots.read(current) }.isSuccess
         val entries = firestore.first(root, "journal", "receivedAt", count = 5)
         return entries.isEmpty() || entries.any { open(it) != null }
     }
@@ -214,21 +264,26 @@ class FirebaseSyncBackend internal constructor(
         val laterFormat: Int = 0,
         /** Le dernier document d'une lecture coupée : la suite reprend après lui. */
         val resume: Firestore.Resume? = null,
+        /** Ce que ce téléphone a dit au carnet avoir tout lu (AJI-110). */
+        val seenMark: Instant? = null,
     ) {
         fun encode(): String = (
             listOf(readAt.toString()) + seen + later.map { "$LATER$laterFormat $it" } +
-                listOfNotNull(resume?.let { "$RESUME${it.time} ${it.path}" })
+                listOfNotNull(resume?.let { "$RESUME${it.time} ${it.path}" }, seenMark?.let { "$SEEN$it" })
             ).joinToString("\n")
 
         companion object {
             private const val LATER = "!"
             private const val RESUME = ">"
+            private const val SEEN = "~"
 
             /** `null` pour le curseur d'un autre transport : on relit tout, les doublons sont ignorés plus loin. */
             fun parse(text: String): Position? {
                 val lines = text.split('\n')
                 val readAt = runCatching { Instant.parse(lines.first()) }.getOrNull() ?: return null
-                val (resumes, rest) = lines.drop(1).partition { it.startsWith(RESUME) }
+                val (marks, others) = lines.drop(1).partition { it.startsWith(SEEN) }
+                val seenMark = marks.firstOrNull()?.let { runCatching { Instant.parse(it.removePrefix(SEEN)) }.getOrNull() }
+                val (resumes, rest) = others.partition { it.startsWith(RESUME) }
                 val (marked, seen) = rest.partition { it.startsWith(LATER) }
                 val later = marked.mapNotNull { line ->
                     val (format, id) = line.removePrefix(LATER).split(' ', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
@@ -239,7 +294,16 @@ class FirebaseSyncBackend internal constructor(
                 }?.let { (time, path) ->
                     runCatching { Firestore.Resume(Instant.parse(time), path) }.getOrNull()
                 }
-                return Position(readAt, seen.toSet(), later.map { it.second }.toSet(), later.minOfOrNull { it.first } ?: 0, resume)
+                return Position(
+                    readAt,
+                    seen.toSet(),
+                    later.map {
+                        it.second
+                    }.toSet(),
+                    later.minOfOrNull { it.first } ?: 0,
+                    resume,
+                    seenMark,
+                )
             }
         }
     }
@@ -347,6 +411,9 @@ class FirebaseSyncBackend internal constructor(
         const val PART_BYTES = 1_000_000
         const val MAX_PHOTO_BYTES = 5 * PART_BYTES
         private val MAX_AHEAD = Duration.ofHours(24)
+
+        /** Un téléphone dit où il en est au plus toutes les six heures. */
+        val SEEN_STEP: Duration = Duration.ofHours(6)
 
         private const val MAX_BATCH = 200
 

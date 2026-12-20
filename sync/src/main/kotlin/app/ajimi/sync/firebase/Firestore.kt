@@ -136,6 +136,31 @@ internal class Firestore(
         read("$base/$parent:runQuery", query(collection, field, after = null, count, last = null))
             .mapNotNull { (it["document"] as? JsonObject)?.let(::document) }
 
+    /** Jusqu'à [count] documents de [parent]/[collection] dont l'heure [field] est avant [before], sans leur contenu. */
+    suspend fun oldest(parent: String, collection: String, field: String, before: Instant, count: Int): List<Document> {
+        val body = buildJsonObject {
+            putJsonObject("structuredQuery") {
+                putJsonObject("select") { putJsonArray("fields") { addJsonObject { put("fieldPath", field) } } }
+                putJsonArray("from") { addJsonObject { put("collectionId", collection) } }
+                putJsonObject("where") {
+                    putJsonObject("fieldFilter") {
+                        putJsonObject("field") { put("fieldPath", field) }
+                        put("op", "LESS_THAN")
+                        putJsonObject("value") { put("timestampValue", before.toString()) }
+                    }
+                }
+                putJsonArray("orderBy") {
+                    addJsonObject {
+                        putJsonObject("field") { put("fieldPath", field) }
+                        put("direction", "ASCENDING")
+                    }
+                }
+                put("limit", count)
+            }
+        }
+        return read("$base/$parent:runQuery", body).mapNotNull { (it["document"] as? JsonObject)?.let(::document) }
+    }
+
     /** Les [count] premiers documents de [parent]/[collection] par leur nom, avec seulement [fields] : sans index à entretenir. */
     suspend fun some(parent: String, collection: String, fields: List<String>, count: Int): List<Document> {
         val body = buildJsonObject {
