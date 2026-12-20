@@ -94,6 +94,9 @@ class VisitRepository @Inject constructor(
         session.patch(EntityType.VISIT, id, mapOf(JournalEntry.FIELD_DELETED_AT to JsonPrimitive(now)))
     }
 
+    /** Plusieurs écritures d'une visite (fiche, personnes, notes) : toutes ou aucune, en une transaction (AJI-92). */
+    suspend fun <R> together(block: suspend () -> R): R = session.together(block)
+
     /** Ma note pour une visite ; `null` la retire. */
     suspend fun rate(visitId: String, score: Int?) = ratings.rate(RatingEntity.TARGET_VISIT, visitId, score)
 

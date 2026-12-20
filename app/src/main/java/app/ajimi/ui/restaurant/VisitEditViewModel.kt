@@ -18,6 +18,7 @@ import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.navigation.VisitEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -179,12 +181,17 @@ class VisitEditViewModel @Inject constructor(
                 mutable.update { it.copy(busy = true) }
                 viewModelScope.launch {
                     val keep = if (isNew || current.inProgress) inProgress else null
-                    val id = repository.save(route.visitId, route.restaurantId, result.fields, keep)
-                    val personIds = current.people.mapNotNull { persons.findOrCreate(it) }.toSet()
-                    persons.setVisitPeople(id, personIds)
-                    if (isNew) {
-                        if (current.score != null) repository.rate(id, current.score)
-                        current.criteria.forEach { (criterion, score) -> repository.rate(id, criterion, score) }
+                    // Une seule transaction (AJI-92) : quitter l'écran au milieu ne laisse pas une visite sans ses notes.
+                    withContext(NonCancellable) {
+                        repository.together {
+                            val id = repository.save(route.visitId, route.restaurantId, result.fields, keep)
+                            val personIds = current.people.mapNotNull { persons.findOrCreate(it) }.toSet()
+                            persons.setVisitPeople(id, personIds)
+                            if (isNew) {
+                                if (current.score != null) repository.rate(id, current.score)
+                                current.criteria.forEach { (criterion, score) -> repository.rate(id, criterion, score) }
+                            }
+                        }
                     }
                     mutable.update { it.copy(busy = false) }
                     onSaved()
