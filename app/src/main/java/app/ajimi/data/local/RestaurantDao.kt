@@ -17,15 +17,24 @@ data class RestaurantSummary(
 
 @Dao
 interface RestaurantDao {
+    /**
+     * Toutes les fiches avec leurs chiffres. Deux agrégats joints une fois chacun (AJI-94) plutôt que trois sous-requêtes
+     * par resto. La fiche entière reste lue : la recherche porte aussi sur la note et les tags.
+     */
     @Query(
         """
-        SELECT r.*,
-            (SELECT COUNT(*) FROM visit v WHERE v.restaurantId = r.id AND v.deletedAt IS NULL) AS visitCount,
-            (SELECT AVG(rt.score) FROM rating rt JOIN visit v ON rt.targetId = v.id
-                WHERE v.restaurantId = r.id AND v.deletedAt IS NULL AND rt.deletedAt IS NULL
-                AND rt.targetType = 'visit' AND rt.score BETWEEN 1 AND 10) AS averageScore,
-            (SELECT MAX(v.dateEpochDay) FROM visit v WHERE v.restaurantId = r.id AND v.deletedAt IS NULL) AS lastVisitEpochDay
+        SELECT r.*, COALESCE(v.visitCount, 0) AS visitCount, s.averageScore, v.lastVisitEpochDay
         FROM restaurant r
+        LEFT JOIN (
+            SELECT restaurantId, COUNT(*) AS visitCount, MAX(dateEpochDay) AS lastVisitEpochDay
+            FROM visit WHERE deletedAt IS NULL GROUP BY restaurantId
+        ) v ON v.restaurantId = r.id
+        LEFT JOIN (
+            SELECT vi.restaurantId, AVG(rt.score) AS averageScore
+            FROM rating rt JOIN visit vi ON rt.targetId = vi.id
+            WHERE vi.deletedAt IS NULL AND rt.deletedAt IS NULL AND rt.targetType = 'visit' AND rt.score BETWEEN 1 AND 10
+            GROUP BY vi.restaurantId
+        ) s ON s.restaurantId = r.id
         WHERE r.deletedAt IS NULL
         ORDER BY r.createdAt DESC
         """,

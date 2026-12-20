@@ -24,10 +24,12 @@ import app.ajimi.domain.tonight.Vote
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.restaurant.Memberships
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -112,7 +114,7 @@ class TonightViewModel @Inject constructor(
         visits.observeCriterionAverages(),
         themeLists.observeMemberships(),
         ::candidates,
-    )
+    ).flowOn(Dispatchers.Default) // les horaires de chaque resto sont analysés ici (AJI-94)
 
     val state: StateFlow<TonightState> = combine(
         all,
@@ -133,7 +135,7 @@ class TonightViewModel @Inject constructor(
             total = all.size,
             picked = results.firstOrNull { it.id == picked },
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TonightState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TonightState())
 
     /** Les votes de ce soir (AJI-103) : la soirée est fixée à l'ouverture de l'écran, elle court jusqu'à 6 h. */
     val votesState: StateFlow<VotesState> = combine(
@@ -144,7 +146,7 @@ class TonightViewModel @Inject constructor(
     ) { list, candidates, members, status ->
         val me = (status as? NotebookStatus.Configured)?.memberId
         votesState(list, candidates, members.associate { it.id to it.name }, me)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VotesState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VotesState())
 
     /** Ajoute ou retire mon vote ; [onFull] si j'ai déjà mes 3 choix. */
     fun vote(restaurantId: String, onFull: () -> Unit) {
