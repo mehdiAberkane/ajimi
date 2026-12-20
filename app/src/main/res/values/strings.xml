@@ -350,6 +350,12 @@
     <string name="remove_person">Retirer %1$s</string>
     <string name="rename">Renommer</string>
     <string name="lists_title">Listes</string>
+    <string name="wish_title">À goûter la prochaine fois</string>
+    <string name="wish_empty">Un plat repéré sur la carte, conseillé par quelqu\'un ? Note-le ici : il vous sera rappelé à la prochaine visite, et s\'en ira tout seul une fois goûté.</string>
+    <string name="wish_add_label">Un plat à goûter</string>
+    <string name="wish_add">Ajouter</string>
+    <string name="wish_remove">Retirer %1$s</string>
+    <string name="wish_reminder">À goûter cette fois</string>
     <string name="vote_title">Nos choix pour ce soir</string>
     <string name="vote_explain">Chacun met de côté jusqu\'à 3 restos avec le cœur ; après la synchro, les choix communs ressortent. Les votes repartent à zéro le lendemain à 6 h.</string>
     <string name="vote_you">toi</string>

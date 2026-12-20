@@ -9,6 +9,7 @@ import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.BackupDao
 import app.ajimi.data.local.CuisineDao
 import app.ajimi.data.local.DishDao
+import app.ajimi.data.local.DishWishDao
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.OutingDao
 import app.ajimi.data.local.PersonDao
@@ -79,6 +80,9 @@ object DatabaseModule {
 
     @Provides
     fun tonightVoteDao(db: AjimiDatabase): TonightVoteDao = db.tonightVoteDao()
+
+    @Provides
+    fun dishWishDao(db: AjimiDatabase): DishWishDao = db.dishWishDao()
 
     @Provides
     @Singleton

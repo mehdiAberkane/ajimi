@@ -6,8 +6,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.ajimi.data.DishWishRepository
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.VisitRepository
+import app.ajimi.data.local.DishWishEntity
 import app.ajimi.data.receipt.ReceiptReader
 import app.ajimi.domain.person.PersonName
 import app.ajimi.domain.receipt.ReceiptReading
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -75,9 +78,14 @@ class VisitEditViewModel @Inject constructor(
     private val repository: VisitRepository,
     private val persons: PersonRepository,
     private val receipts: ReceiptReader,
+    dishWishes: DishWishRepository,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<VisitEditRoute>()
     val isNew = route.visitId == null
+
+    /** Ce qu'on s'était promis de goûter ici, rappelé en tête d'une nouvelle visite (AJI-98). */
+    val wishes: StateFlow<List<DishWishEntity>> = (if (isNew) dishWishes.observe(route.restaurantId) else flowOf(emptyList()))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val mutable = MutableStateFlow(VisitEditState(loaded = isNew))
     val state: StateFlow<VisitEditState> = mutable.asStateFlow()

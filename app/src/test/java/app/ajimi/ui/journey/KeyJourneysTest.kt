@@ -67,7 +67,8 @@ class KeyJourneysTest {
             onAllNodesWithText("8").onFirst().performScrollTo().performClick()
             onNodeWithText("Enregistrer").performScrollTo().performClick()
 
-            waitUntilShown("Le Bistrot Inventé")
+            // De retour sur la fiche, restée défilée jusqu'aux visites : le nom du resto est plus haut, hors de l'écran.
+            waitUntilShown("Ajouter une visite")
             activity.onBackPressedDispatcher.onBackPressed()
             waitUntilShown("Testés")
             // Avec une visite, le resto a quitté « À tester »…
