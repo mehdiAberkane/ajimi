@@ -21,6 +21,9 @@ enum class MetaKey(val storageKey: String) {
 
     /** La place prise en ligne par les photos, en octets, à la dernière synchro. Absent avec le dossier. */
     SYNC_ONLINE_BYTES("sync_online_bytes"),
+
+    /** Où reprendre chaque transport quitté (AJI-93) : son curseur et ce qu'il a déjà reçu. Voir ResumePoints. */
+    SYNC_RESUME("sync_resume"),
 }
 
 /** Accès aux réglages de [MetaKey], implémenté par la couche données. */
