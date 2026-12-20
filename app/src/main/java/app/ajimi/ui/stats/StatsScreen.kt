@@ -39,6 +39,7 @@ import app.ajimi.ui.components.EmptyState
 @Composable
 fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val year by viewModel.year.collectAsStateWithLifecycle()
     val stats = state.stats ?: return
     if (stats.isEmpty) {
         EmptyState(stringResource(R.string.stats_title), stringResource(R.string.stats_empty))
@@ -50,6 +51,7 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        YearReviewCard(year, viewModel::selectYear, onOpen)
         Overview(stats.overview)
         Section(R.string.stats_budget) {
             BudgetLine(R.string.stats_this_month, stats.thisMonth)

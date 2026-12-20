@@ -562,6 +562,26 @@
         <item quantity="many">%1$d visites notées sur tous les critères</item>
         <item quantity="other">%1$d visites notées sur tous les critères</item>
     </plurals>
+    <string name="year_title">Notre année %1$d</string>
+    <plurals name="year_restaurants">
+        <item quantity="one">%1$d resto</item>
+        <item quantity="many">%1$d restos</item>
+        <item quantity="other">%1$d restos</item>
+    </plurals>
+    <plurals name="year_discoveries">
+        <item quantity="one">dont %1$d découverte</item>
+        <item quantity="many">dont %1$d découvertes</item>
+        <item quantity="other">dont %1$d découvertes</item>
+    </plurals>
+    <string name="year_summary">%1$s · %2$s, %3$s</string>
+    <string name="year_busiest">Mois le plus gourmand : %1$s (%2$s)</string>
+    <string name="year_cuisine">Cuisine préférée : %1$s</string>
+    <string name="year_budget">Budget : %1$s · %2$s par visite</string>
+    <string name="year_top">Top 5 de l\'année</string>
+    <string name="year_top_line">%1$d. %2$s — %3$s/10</string>
+    <string name="year_dish">Plat de l\'année</string>
+    <string name="year_dish_line">%1$s chez %2$s — %3$s/10</string>
+    <string name="year_share">Partager en image</string>
     <string name="stats_title">Statistiques</string>
     <string name="stats_explain">Le carnet en chiffres : restos, notes, budget, cuisines, top 10.</string>
     <string name="stats_empty">Pas encore de visite : les statistiques arriveront avec les premières.</string>
