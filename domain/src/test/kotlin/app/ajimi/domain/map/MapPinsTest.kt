@@ -23,6 +23,38 @@ class MapPinsTest {
         assertEquals(mapOf("a" to PinKind.TO_TRY, "b" to PinKind.TRIED, "c" to PinKind.LOVED, "d" to PinKind.TRIED), pins)
     }
 
+    private val link = "https://www.google.com/maps/place/Chez+Invente/data=!4m2!3m1!1s0x47e66e2964e34e2d:0x8ddca9ee380ef7e0"
+
+    @Test
+    fun `without a real position, the Maps link places the pin, marked approximate`() {
+        val map = MapPins.of(
+            listOf(
+                place("real", 45.0, 5.0).copy(sourceUrl = link),
+                place("link", null, null).copy(sourceUrl = link),
+                place("other link", null, null).copy(sourceUrl = "https://maps.app.goo.gl/abc"),
+                place("none", null, null),
+            ),
+        )
+        val pins = map.pins.associateBy { it.id }
+        assertEquals(setOf("real", "link"), pins.keys)
+        assertEquals(Triple(45.0, 5.0, false), pins.getValue("real").let { Triple(it.latitude, it.longitude, it.approximate) })
+        val near = pins.getValue("link")
+        assertTrue(near.approximate)
+        assertTrue(near.latitude in 48.0..49.5 && near.longitude in 1.5..3.0, "en Île-de-France : ${near.latitude}, ${near.longitude}")
+        assertEquals(2, map.withoutPosition, "seuls ceux qu'on ne sait pas placer du tout")
+    }
+
+    @Test
+    fun `about 1 900 pins read from their links stay quick`() {
+        val places = List(1_900) { place("r$it", null, null).copy(sourceUrl = link) }
+        MapPins.of(places)
+        val start = System.nanoTime()
+        val map = MapPins.of(places)
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertEquals(1_900, map.pins.size)
+        assertTrue(ms < 200, "$ms ms")
+    }
+
     @Test
     fun `places without a usable position are counted, not pinned`() {
         val map = MapPins.of(

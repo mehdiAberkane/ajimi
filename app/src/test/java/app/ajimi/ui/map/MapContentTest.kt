@@ -36,6 +36,17 @@ class MapContentTest {
     }
 
     @Test
+    fun `an imported resto with only its Maps link is on the map, as approximate`() {
+        val link = "https://www.google.com/maps/place/X/data=!4m2!3m1!1s0x47e66e2964e34e2d:0x8ddca9ee380ef7e0"
+        val imported = RestaurantSummary(RestaurantEntity("Im", name = "Im", sourceUrl = link), 0, null, null)
+        val view = mapContent(RestaurantLists(toTry = listOf(imported, resto("Ko", at = null)), tried = emptyList()), MapFilter(), null)
+        assertEquals(listOf("Im"), view.pins.pins.map { it.id })
+        assertTrue(view.pins.pins.single().approximate)
+        assertEquals(1, view.pins.withoutPosition)
+        assertTrue(view.anyPin, "la carte s'ouvre même si seuls des liens donnent une position")
+    }
+
+    @Test
     fun `a cuisine keeps only its pins, and counts those off the map too`() {
         val japanese = mapContent(lists, MapFilter(fields = RestaurantFilter().toggle(FilterField.CUISINE, "japonais")), null)
         assertEquals(setOf("Lu", "Bo"), japanese.ids())

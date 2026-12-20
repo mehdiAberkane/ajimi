@@ -91,6 +91,9 @@
     <string name="map_tried_one">Testé</string>
     <string name="map_to_try_one">À tester</string>
     <string name="map_not_on_map">%1$s · pas sur la carte</string>
+    <string name="map_hit_approximate">%1$s · position approximative</string>
+    <string name="map_focus_approximate">Position approximative, lue dans son lien Google Maps</string>
+    <string name="map_approximate">Position approximative (lien Google Maps)</string>
     <string name="map_open">Ouvrir la fiche</string>
     <string name="map_tried">Testé</string>
     <string name="map_here">Vous, à peu près</string>
@@ -103,6 +106,7 @@
     <string name="trip_none">Aucun resto près du tracé</string>
     <string name="trip_radius">%1$d km</string>
     <string name="trip_distance">%1$.1f km</string>
+    <string name="trip_distance_approximate">≈ %1$.1f km</string>
     <plurals name="trip_found">
         <item quantity="one">%d resto près du tracé</item>
         <item quantity="many">%d restos près du tracé</item>

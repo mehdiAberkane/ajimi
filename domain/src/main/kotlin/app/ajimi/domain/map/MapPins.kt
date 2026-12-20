@@ -1,5 +1,6 @@
 package app.ajimi.domain.map
 
+import app.ajimi.domain.geo.MapsLinkPosition
 import kotlin.math.floor
 
 /** Ce que la carte sait d'un resto. */
@@ -14,6 +15,8 @@ data class MapPlace(
     val tags: List<String> = emptyList(),
     /** Ni fermé, ni en travaux. */
     val available: Boolean = true,
+    /** Le lien Google Maps d'où le resto a été importé : il donne une position approximative (AJI-109). */
+    val sourceUrl: String = "",
 )
 
 enum class PinKind {
@@ -35,6 +38,8 @@ data class Pin(
     val kind: PinKind,
     val tags: List<String> = emptyList(),
     val available: Boolean = true,
+    /** Placée à la position lue dans le lien Google Maps, faute de vraie position (AJI-109). */
+    val approximate: Boolean = false,
 )
 
 /** Un rectangle de la carte. */
@@ -86,12 +91,37 @@ data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
             )
         }
 
+        /**
+         * Chaque resto à sa vraie position ; sans elle, à celle de son lien Google Maps, marquée approximative. Calculée
+         * à chaque fois, jamais enregistrée ni synchronisée (AJI-109, comme AJI-15).
+         */
         fun of(places: List<MapPlace>): MapPins {
-            val (located, missing) = places.partition { hasPosition(it.latitude, it.longitude) }
-            val pins = located.map {
-                Pin(it.id, it.name, it.latitude!!, it.longitude!!, kind(it.visitCount, it.average), it.tags, it.available)
+            var missing = 0
+            val pins = places.mapNotNull { place ->
+                val (position, approximate) = position(place.latitude, place.longitude, place.sourceUrl) ?: run {
+                    missing++
+                    return@mapNotNull null
+                }
+                Pin(
+                    place.id,
+                    place.name,
+                    position.first,
+                    position.second,
+                    kind(place.visitCount, place.average),
+                    place.tags,
+                    place.available,
+                    approximate,
+                )
             }
-            return MapPins(pins, missing.size)
+            return MapPins(pins, missing)
+        }
+
+        /** La position retenue (latitude, longitude), et si elle n'est qu'approximative ; `null` si on ne sait pas placer le resto. */
+        fun position(latitude: Double?, longitude: Double?, sourceUrl: String): Pair<Pair<Double, Double>, Boolean>? {
+            if (hasPosition(latitude, longitude)) return (latitude!! to longitude!!) to false
+            if (sourceUrl.isEmpty()) return null
+            val link = MapsLinkPosition.of(sourceUrl) ?: return null
+            return (link.latitude to link.longitude).takeIf { hasPosition(it.first, it.second) }?.let { it to true }
         }
 
         fun kind(visitCount: Int, average: Double?): PinKind = when {
