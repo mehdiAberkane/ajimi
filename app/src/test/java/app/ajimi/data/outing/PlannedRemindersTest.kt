@@ -7,6 +7,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class PlannedRemindersTest {
     private val zone = ZoneId.of("Europe/Paris")
@@ -48,5 +49,35 @@ class PlannedRemindersTest {
         )
         val tooFar = OutingRow(OutingEntity(id = "y", dateEpochDay = Long.MIN_VALUE, reminderMinutes = 60), null)
         assertEquals(listOf("a"), plannedReminders(listOf(forged, tooFar, row("a", 60)), zone, now).map { it.outingId })
+    }
+}
+
+/** Seuls les rappels qui changent sont reposés (AJI-91). */
+class ReminderChangesTest {
+    private val zone = ZoneId.of("Europe/Paris")
+    private val day = LocalDate.of(2030, 6, 14).toEpochDay()
+    private val now = ZonedDateTime.of(2030, 6, 14, 12, 0, 0, 0, zone).toInstant()
+
+    private fun planned(vararg rows: Pair<String, String?>) = plannedReminders(
+        rows.map { (id, resto) ->
+            OutingRow(OutingEntity(id = id, title = "Sortie", dateEpochDay = day, minuteOfDay = 20 * 60, reminderMinutes = 60), resto)
+        },
+        zone,
+        now,
+    )
+
+    @Test
+    fun `nothing moves when nothing changed, and only the changed reminder is posed again`() {
+        val before = planned("a" to "Takara", "b" to null)
+        val posed = before.associate { it.outingId to it.fingerprint() }
+        assertTrue(reminderChanges(posed, before).isEmpty)
+
+        val renamed = reminderChanges(posed, planned("a" to "Takara Ramen", "b" to null))
+        assertEquals(listOf("a"), renamed.schedule.map { it.outingId })
+        assertEquals(emptySet(), renamed.cancel)
+
+        val removed = reminderChanges(posed, planned("a" to "Takara", "c" to null))
+        assertEquals(setOf("b"), removed.cancel)
+        assertEquals(listOf("c"), removed.schedule.map { it.outingId })
     }
 }

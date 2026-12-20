@@ -3,6 +3,7 @@ package app.ajimi.data.achievement
 import app.ajimi.data.local.AchievementDao
 import app.ajimi.data.local.AchievementDishRow
 import app.ajimi.data.local.AchievementVisitRow
+import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RatingEntity
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -65,7 +67,14 @@ class AchievementRepository @Inject constructor(
     private val dao: AchievementDao,
     private val members: MemberDao,
     private val observeNotebookStatus: ObserveNotebookStatus,
+    private val db: AjimiDatabase,
 ) {
+    /**
+     * Un signal à chaque écriture dans une table dont dépendent les succès, sans rien relire (AJI-91) : émet aussi au
+     * début.
+     */
+    fun changes(): Flow<Unit> = db.invalidationTracker.createFlow(*TABLES).map { }
+
     fun observe(): Flow<NotebookProgress> = combine(
         combine(dao.observeVisits(), dao.observeDishes(), dao.observeRatings(), ::achievementVisits),
         members.observeActive(),
@@ -73,4 +82,8 @@ class AchievementRepository @Inject constructor(
     ) { visits, active, status ->
         notebookProgress(visits, active, (status as? NotebookStatus.Configured)?.memberId)
     }.flowOn(Dispatchers.Default)
+
+    private companion object {
+        val TABLES = arrayOf("visit", "restaurant", "dish", "rating", "member", "app_meta")
+    }
 }

@@ -19,12 +19,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -54,12 +56,14 @@ class AchievementNotifier @Inject constructor(
         mutableEnabled.value = value
     }
 
+    @OptIn(FlowPreview::class)
     fun start() {
         if (!started.compareAndSet(false, true)) return
         scope.launch {
-            achievements.observe().collectLatest { progress ->
-                // Une visite s'enregistre en plusieurs écritures (notes, critères) : on attend la dernière.
-                delay(SETTLE_MILLIS)
+            // Les tables ne sont relues qu'une fois le calme revenu (AJI-91) : une synchro de 200 entrées, un import,
+            // ne coûtent qu'un calcul, à la fin.
+            achievements.changes().debounce(SETTLE_MILLIS).collectLatest {
+                val progress = achievements.observe().first()
                 val me = progress.me ?: return@collectLatest
                 check(me.id, progress.notebook + me.progress)
             }
