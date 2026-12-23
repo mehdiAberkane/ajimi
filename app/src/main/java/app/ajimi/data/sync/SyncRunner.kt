@@ -337,6 +337,7 @@ class SyncRunner @Inject constructor(
 
     private suspend fun runLocked(): Boolean {
         val notebook = observeStatus().first() as? NotebookStatus.Configured ?: return false
+        repairOnce()
         replayDeferred()
         // Sans attendre le dossier : une photo supprimée quitte ce téléphone même s'il n'y a pas de synchro.
         val photoIndex = RoomPhotoIndex()
@@ -408,6 +409,16 @@ class SyncRunner @Inject constructor(
     private suspend fun absent(transport: SyncTransport): List<String> {
         val present = transport.members?.invoke() ?: return emptyList()
         return db.memberDao().observeActive().first().filter { it.id !in present }.map { it.name }
+    }
+
+    /** Les champs reçus par une version qui ne les connaissait pas encore, et les a perdus (AJI-112). */
+    private suspend fun repairOnce() {
+        if (meta.observe(MetaKey.JOURNAL_REPAIRED).first() != null) return
+        val applier = session.parts().applier
+        db.journalDao().stillCounting().chunked(SyncEngine.BATCH_SIZE).forEach { batch ->
+            applier.inTransaction { batch.forEach { applier.repair(it.toEntry()) } }
+        }
+        meta.set(MetaKey.JOURNAL_REPAIRED, "1")
     }
 
     /**

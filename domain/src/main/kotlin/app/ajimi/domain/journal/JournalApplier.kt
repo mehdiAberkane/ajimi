@@ -19,7 +19,7 @@ interface JournalPersistence {
     /**
      * Garde l'entrée dans le journal local.
      * @param pushed vrai si elle vient d'un autre membre ou a déjà été envoyée.
-     * @param applied faux si elle attend une version plus récente de l'app pour être appliquée.
+     * @param applied faux si elle attend une version plus récente de l'app pour être appliquée, en tout ou en partie.
      */
     suspend fun recordEntry(entry: JournalEntry, pushed: Boolean, applied: Boolean)
 
@@ -50,6 +50,8 @@ class JournalApplier(
     private val notebookId: String,
     /** Les types d'entité que cette version de l'app sait appliquer. */
     private val knownType: (String) -> EntityType? = EntityType::fromWire,
+    /** Les champs que cette version de l'app sait enregistrer. */
+    private val knownField: (EntityType, String) -> Boolean = FieldBounds::knows,
     /** L'heure de ce téléphone, en millisecondes. */
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -68,11 +70,13 @@ class JournalApplier(
                 persistence.recordEntry(entry, pushed = fromRemote, applied = false)
                 ApplyOutcome.DEFERRED
             }
-            !merge(entry, type) -> ApplyOutcome.REJECTED
-            else -> {
+            !hasUnknownFields(entry, type) -> if (merge(entry, type)) {
                 persistence.recordEntry(entry, pushed = fromRemote, applied = true)
                 ApplyOutcome.APPLIED
+            } else {
+                ApplyOutcome.REJECTED
             }
+            else -> applyKnownFields(entry, type, fromRemote)
         }
     }
 
@@ -85,6 +89,7 @@ class JournalApplier(
         val type = knownType(entry.entityType)
         when {
             type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION || isAhead(entry) -> ApplyOutcome.DEFERRED
+            hasUnknownFields(entry, type) -> ApplyOutcome.DEFERRED
             !isWellFormed(entry) || !merge(entry, type) -> {
                 persistence.markApplied(entry.id)
                 ApplyOutcome.REJECTED
@@ -94,6 +99,34 @@ class JournalApplier(
                 ApplyOutcome.APPLIED
             }
         }
+    }
+
+    private fun hasUnknownFields(entry: JournalEntry, type: EntityType) = entry.fields.keys.any { !knownField(type, it) }
+
+    /**
+     * Une entrée d'une version plus récente, avec un champ ajouté depuis (AJI-112) : ce qu'on connaît s'applique tout de
+     * suite, et l'entrée reste à rejouer après une mise à jour, pour retrouver le reste. La rejouer ne change rien à ce
+     * qui est déjà appliqué.
+     */
+    private suspend fun applyKnownFields(entry: JournalEntry, type: EntityType, fromRemote: Boolean): ApplyOutcome {
+        val known = JsonObject(entry.fields.filterKeys { knownField(type, it) })
+        if (known.isNotEmpty() && !merge(entry.copy(fields = known), type)) return ApplyOutcome.REJECTED
+        persistence.recordEntry(entry, pushed = fromRemote, applied = false)
+        return if (known.isEmpty()) ApplyOutcome.DEFERRED else ApplyOutcome.APPLIED
+    }
+
+    /**
+     * Rattrape un champ perdu par une version d'avant AJI-112 : elle notait l'entrée appliquée et l'heure du champ, sans
+     * savoir garder sa valeur. Celle-ci est remise si [entry] est toujours le dernier changement de ce champ.
+     */
+    suspend fun repair(entry: JournalEntry) = persistence.transaction {
+        val type = knownType(entry.entityType) ?: return@transaction
+        val state = persistence.loadState(type, entry.entityId) ?: return@transaction
+        val clocks = persistence.loadClocks(type, entry.entityId)
+        val lost = entry.fields.filter { (field, value) ->
+            field != JournalEntry.FIELD_ID && knownField(type, field) && clocks[field] == entry.hlc && state[field] != value
+        }
+        if (lost.isNotEmpty() && isWellFormed(entry)) persistence.saveState(type, entry.entityId, JsonObject(state + lost))
     }
 
     /** Vrai si l'horloge de l'entrée dépasse l'heure de ce téléphone de plus de [MAX_AHEAD_MILLIS]. */

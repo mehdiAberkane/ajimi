@@ -25,6 +25,9 @@ enum class MetaKey(val storageKey: String) {
     /** Où reprendre chaque transport quitté (AJI-93) : son curseur et ce qu'il a déjà reçu. Voir ResumePoints. */
     SYNC_RESUME("sync_resume"),
 
+    /** Les champs perdus par une version trop ancienne ont été rattrapés, une fois pour toutes (AJI-112). */
+    JOURNAL_REPAIRED("journal_repaired"),
+
     /** Dernier rangement du journal local (AJI-110) : les entrées remplacées depuis, déjà envoyées, sont oubliées. */
     JOURNAL_TIDIED("journal_tidied"),
 
