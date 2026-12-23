@@ -10,6 +10,7 @@ import app.ajimi.sync.crypto.NewerCipherFormatException
 import app.ajimi.sync.crypto.NotebookCipher
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -182,17 +183,14 @@ class FirebaseSyncBackend internal constructor(
 
     /**
      * L'instantané en cours, si ce téléphone n'a pas encore lu tout ce qu'il couvre : nouveau téléphone, ou revenu d'une
-     * sauvegarde ancienne. La lecture reprend ensuite après lui. `null` s'il n'y en a pas, ou s'il est trop récent pour
-     * cette version de l'app : elle lit alors le journal, comme avant.
+     * sauvegarde ancienne. La lecture reprend ensuite après lui. `null` s'il n'y en a pas.
+     * @throws NewerCipherFormatException s'il vient d'une version plus récente de l'app. Lire le journal à la place
+     * donnerait un carnet incomplet : ce que l'instantané couvre a pu y être effacé (AJI-114).
      */
     private suspend fun fromSnapshot(previous: Position?): PullResult? {
         val current = snapshots.current() ?: return null
         if (previous != null && previous.readAt - OVERLAP >= current.coversUntil) return null
-        val envelopes = try {
-            snapshots.read(current)
-        } catch (_: NewerSnapshotException) {
-            return null
-        }
+        val envelopes = snapshots.read(current)
         // La suite reprend juste après ce qu'il couvre.
         val position = Position(current.coversUntil + OVERLAP, emptySet(), seenMark = previous?.seenMark)
         return PullResult(envelopes.sortedBy { it.hlc }, SyncCursor(position.encode()), more = true)
@@ -230,15 +228,24 @@ class FirebaseSyncBackend internal constructor(
         if (first.any { document -> open(document)?.let { isKnown(it) } == true }) return true
         // Les premières entrées ont pu être effacées, couvertes par l'instantané (AJI-110) : il les remplace ici.
         val current = snapshots.current() ?: return false
-        return runCatching { snapshots.read(current) }.getOrNull().orEmpty().any { isKnown(it) }
+        return readOrNull(current).orEmpty().any { isKnown(it) }
     }
 
     /** Vrai si la clé ouvre le journal en ligne, ou s'il est vide. Plusieurs essais : une entrée peut être abîmée. */
     suspend fun opensJournal(): Boolean {
         val current = snapshots.current()
-        if (current != null) return runCatching { snapshots.read(current) }.isSuccess
+        if (current != null) return readOrNull(current) != null
         val entries = firestore.first(root, "journal", "receivedAt", count = 5)
         return entries.isEmpty() || entries.any { open(it) != null }
+    }
+
+    /** `null` s'il ne s'ouvre pas ; trop récent, il demande une mise à jour : ce n'est pas la clé qui est en cause. */
+    private suspend fun readOrNull(current: Snapshots.Current): List<SyncEnvelope>? = try {
+        snapshots.read(current)
+    } catch (e: NewerCipherFormatException) {
+        throw e
+    } catch (_: IOException) {
+        null
     }
 
     private fun open(document: Document): SyncEnvelope? {

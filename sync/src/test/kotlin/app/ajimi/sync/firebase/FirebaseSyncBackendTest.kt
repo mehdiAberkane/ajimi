@@ -11,9 +11,11 @@ import app.ajimi.sync.crypto.NotebookKey
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import java.util.zip.GZIPOutputStream
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -130,6 +132,34 @@ class FirebaseSyncBackendTest {
     }
 
     // --- Instantané (AJI-110) ---
+
+    @Test
+    fun `a snapshot from a newer version stops the sync until the update, and moves nothing`() = runTest {
+        a.backend.push(listOf(a.entry("Chez Lu")))
+        val known = b.backend.pull(null).cursor
+        val id = uuidV7()
+        // Un format à venir, dont même les entrées ont une autre forme.
+        val plain = ByteArrayOutputStream()
+        GZIPOutputStream(plain).use { it.write("""{"format":2,"entries":{"tout":"autrement"}}""".encodeToByteArray()) }
+        val until = Instant.now().minusSeconds(1)
+        val sealed = NotebookCipher(key, notebook).sealSnapshot(id, plain.toByteArray())
+        assertEquals(
+            200,
+            firestore.console.commit(
+                Write("$root/snapshots/$id/parts/0", mapOf("data" to sealed)),
+                Write("$root/snapshots/$id", mapOf("deviceId" to a.uid, "parts" to 1, "coversUntil" to until, "madeAt" to ServerTime)),
+                Write(root, mapOf("snapshot" to id, "compactedUntil" to until), merge = true),
+            ),
+        )
+        val fresh = Phone()
+        val writes = { fresh.requests.count { it == "commit" } }
+        assertFailsWith<NewerCipherFormatException> { fresh.backend.pull(null) }
+        assertFailsWith<NewerCipherFormatException> { b.backend.pull(known) }
+        assertEquals(0, writes(), "rien n'est dit lu")
+        // Pas « mauvaise clé » : c'est une mise à jour qu'il faut.
+        assertFailsWith<NewerCipherFormatException> { fresh.backend.opensJournal() }
+        assertFailsWith<NewerCipherFormatException> { fresh.backend.proves { false } }
+    }
 
     /** Toute une série de lectures, page par page, depuis [cursor]. */
     private suspend fun Phone.pullAll(cursor: SyncCursor? = null): Pair<List<SyncEnvelope>, SyncCursor?> {
