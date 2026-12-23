@@ -35,6 +35,29 @@ data class RestaurantLists(val toTry: List<RestaurantSummary> = emptyList(), val
     }
 }
 
+internal fun RestaurantEntity.with(fields: RestaurantFields) = copy(
+    name = fields.name,
+    address = fields.address,
+    district = fields.district,
+    cuisine = fields.cuisine,
+    priceLevel = fields.priceLevel,
+    tags = fields.tags,
+    recommendedBy = fields.recommendedBy,
+    note = fields.note,
+    sourceUrl = fields.sourceUrl,
+    latitude = fields.latitude,
+    longitude = fields.longitude,
+    openingHours = fields.openingHours,
+    placeStatus = fields.status.wire,
+    phone = fields.phone,
+    bookingUrl = fields.bookingUrl,
+)
+
+internal fun RestaurantEntity.fields() = RestaurantFields(
+    name, address, district, cuisine, priceLevel, tags, recommendedBy, note,
+    sourceUrl, latitude, longitude, openingHours, status, phone, bookingUrl,
+)
+
 @Singleton
 class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, private val session: NotebookSession) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -62,23 +85,7 @@ class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, p
     suspend fun save(id: String?, fields: RestaurantFields, now: Long = System.currentTimeMillis()): String {
         val before = id?.let { dao.get(it) }
         val base = before ?: RestaurantEntity(id = UuidV7.generate(now), createdAt = now)
-        val after = base.copy(
-            name = fields.name,
-            address = fields.address,
-            district = fields.district,
-            cuisine = fields.cuisine,
-            priceLevel = fields.priceLevel,
-            tags = fields.tags,
-            recommendedBy = fields.recommendedBy,
-            note = fields.note,
-            sourceUrl = fields.sourceUrl,
-            latitude = fields.latitude,
-            longitude = fields.longitude,
-            openingHours = fields.openingHours,
-            placeStatus = fields.status.wire,
-            phone = fields.phone,
-            bookingUrl = fields.bookingUrl,
-        )
+        val after = base.with(fields)
         session.save(EntityType.RESTAURANT, after.id, before, after, RestaurantEntity.serializer())
         return after.id
     }

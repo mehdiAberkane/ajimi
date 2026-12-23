@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.room.withTransaction
 import app.ajimi.data.CuisineRepository
+import app.ajimi.data.DuplicateRepository
 import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.journal.RoomJournalPersistence.Companion.toEntry
 import app.ajimi.data.local.AjimiDatabase
@@ -127,6 +128,7 @@ class SyncRunner @Inject constructor(
     private val photoFiles: LocalPhotoFiles,
     private val changeNotifier: ChangeNotifier,
     private val cuisines: CuisineRepository,
+    private val duplicates: DuplicateRepository,
     private val transports: SyncTransports,
 ) {
     private val mutex = Mutex()
@@ -345,6 +347,7 @@ class SyncRunner @Inject constructor(
             val transport = transports.current(notebook)
             if (transport == null) {
                 cuisines.tidy()
+                duplicates.follow()
                 mutableStatus.value = SyncStatus.NoTransport
                 return false
             }
@@ -354,8 +357,10 @@ class SyncRunner @Inject constructor(
             val parts = session.parts()
             val outbox = RoomOutbox(author = notebook.memberId.takeIf { transport.ownEntriesOnly })
             val report = SyncEngine(backend, parts.applier, parts.clock, outbox, MetaCursors()).run()
-            // Après avoir reçu les changements des autres, pour ne pas réécrire un type qu'ils viennent de changer.
+            // Après avoir reçu les changements des autres, pour ne pas réécrire un type qu'ils viennent de changer,
+            // et pour que leurs visites suivent une fiche fusionnée ici (AJI-57).
             cuisines.tidy()
+            duplicates.follow()
             // Les photos après le journal : on sait alors lesquelles les autres membres ont ajoutées.
             val photos = PhotoSync(backend, photoFiles, photoIndex, cleanup).run(System.currentTimeMillis())
             meta.set(MetaKey.SYNC_LAST_SUCCESS, System.currentTimeMillis().toString())

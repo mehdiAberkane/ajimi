@@ -727,6 +727,34 @@
         <item quantity="other">%1$d visites</item>
     </plurals>
 
+    <!-- Fiches en double -->
+    <string name="duplicates_title">Fiches en double</string>
+    <string name="duplicates_explain">Repère les restos présents deux fois, et réunit leurs fiches si tu le demandes.</string>
+    <string name="duplicates_look">Chercher les fiches en double</string>
+    <string name="duplicates_none">Aucune fiche ne semble en double.</string>
+    <plurals name="duplicates_count">
+        <item quantity="one">%1$d paire à vérifier. Touche un resto pour ouvrir sa fiche.</item>
+        <item quantity="many">%1$d paires à vérifier. Touche un resto pour ouvrir sa fiche.</item>
+        <item quantity="other">%1$d paires à vérifier. Touche un resto pour ouvrir sa fiche.</item>
+    </plurals>
+    <string name="duplicates_same_place">Même lieu sur Google Maps</string>
+    <string name="duplicates_same_name_nearby">Même nom, au même endroit à peu près</string>
+    <string name="duplicates_close_name_nearby">Nom proche, au même endroit</string>
+    <string name="duplicates_same_name">Même nom, mais pas de position pour comparer : peut-être deux adresses différentes</string>
+    <string name="duplicates_never_visited">Jamais testé</string>
+    <string name="duplicates_merge">Fusionner…</string>
+    <string name="duplicates_distinct">Pas les mêmes</string>
+    <string name="duplicates_merge_title">Quelle fiche garder ?</string>
+    <string name="duplicates_merge_body">Elle reçoit les visites, plats, photos, sorties et listes de l\'autre, et ce qui lui manque (adresse, note…). L\'autre fiche disparaît, sur tous les téléphones. On ne peut pas revenir en arrière.</string>
+    <string name="duplicates_note_cut">Les deux notes réunies sont trop longues : la fin sera coupée.</string>
+    <string name="duplicates_merge_confirm">Fusionner</string>
+    <string name="duplicates_failed">La fusion n\'a pas pu se faire : rien n\'a changé.</string>
+    <plurals name="duplicates_again">
+        <item quantity="one">Proposer à nouveau la paire écartée</item>
+        <item quantity="many">Proposer à nouveau les %1$d paires écartées</item>
+        <item quantity="other">Proposer à nouveau les %1$d paires écartées</item>
+    </plurals>
+
     <!-- Import des listes Google Maps (Takeout) -->
     <string name="takeout_title">Importer depuis Google Maps</string>
     <string name="takeout_explain">Récupère les restos de tes listes Google Maps enregistrées.</string>

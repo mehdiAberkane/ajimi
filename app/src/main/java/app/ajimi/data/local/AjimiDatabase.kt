@@ -32,9 +32,10 @@ import androidx.room.migration.AutoMigrationSpec
         ThemeListItemEntity::class,
         TonightVoteEntity::class,
         DishWishEntity::class,
+        RestaurantVerdictEntity::class,
         CuisineEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -50,6 +51,7 @@ import androidx.room.migration.AutoMigrationSpec
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 14, to = 15),
     ],
 )
 @TypeConverters(Converters::class)
@@ -70,6 +72,7 @@ abstract class AjimiDatabase : RoomDatabase() {
     abstract fun themeListDao(): ThemeListDao
     abstract fun tonightVoteDao(): TonightVoteDao
     abstract fun dishWishDao(): DishWishDao
+    abstract fun duplicateDao(): DuplicateDao
 
     /** La liste des photos envoyées : la synchro regarde maintenant ce que le dossier contient vraiment (AJI-45). */
     @DeleteTable(tableName = "photo_upload")

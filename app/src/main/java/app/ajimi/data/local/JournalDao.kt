@@ -177,4 +177,9 @@ interface EntityDao {
     suspend fun dishWish(id: String): DishWishEntity?
 
     @Upsert suspend fun upsert(entity: DishWishEntity)
+
+    @Query("SELECT * FROM restaurant_verdict WHERE id = :id")
+    suspend fun restaurantVerdict(id: String): RestaurantVerdictEntity?
+
+    @Upsert suspend fun upsert(entity: RestaurantVerdictEntity)
 }
