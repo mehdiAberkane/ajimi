@@ -229,7 +229,7 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
             ownEntriesOnly = !link.owner,
             members = { members(link, notebook.notebookId) },
             onlineBytes = backend::photoBytes,
-            compaction = if (link.owner) Compaction { entries -> compact(backend, entries) } else null,
+            compaction = if (link.owner) Compaction { refused, entries -> compact(backend, refused, entries) } else null,
         )
     }
 
@@ -237,8 +237,8 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
      * Un instantané jusqu'où tous les téléphones ont lu, puis l'effacement en ligne de ce qu'il couvre, un peu à
      * chaque fois pour ménager le quota gratuit (AJI-110).
      */
-    private suspend fun compact(backend: FirebaseSyncBackend, entries: suspend () -> List<SyncEnvelope>) {
-        backend.compactionPoint()?.let { point -> backend.publishSnapshot(entries(), point) }
+    private suspend fun compact(backend: FirebaseSyncBackend, refused: Set<String>, entries: suspend () -> List<SyncEnvelope>) {
+        backend.compactionPoint()?.let { point -> backend.publishSnapshot(entries(), point, refused) }
         repeat(PURGE_ROUNDS) { if (backend.purgeCovered(PURGE_PAGE) < PURGE_PAGE) return }
     }
 

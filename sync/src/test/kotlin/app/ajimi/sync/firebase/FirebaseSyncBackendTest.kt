@@ -161,6 +161,40 @@ class FirebaseSyncBackendTest {
         assertFailsWith<NewerCipherFormatException> { fresh.backend.proves { false } }
     }
 
+    @Test
+    fun `an entry the owner refused stays in every snapshot, and one it cannot read yet stops the compaction`() = runTest {
+        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        val daysAgo = Instant.now().minusSeconds(3 * 86_400)
+        suspend fun online(entry: SyncEnvelope, at: Instant, body: ByteArray = seal(entry)) = assertEquals(200, raw(b, entry, body, at))
+        val kept = b.entry("Compte encore")
+        val refused = b.entry("Trop long pour le propriétaire")
+        val replaced = b.entry("Remplacée")
+        listOf(kept, refused, replaced).forEach { online(it, daysAgo) }
+        a.pullAll()
+        b.pullAll()
+        assertTrue(a.backend.publishSnapshot(listOf(kept), daysAgo.plusSeconds(60), setOf(refused.id, "disparue")))
+        a.backend.purgeCovered(100)
+        assertEquals(0, firestore.console.below(root).count { "/journal/" in it })
+        assertEquals(setOf(kept, refused), Phone().pullAll().first.toSet())
+
+        // L'instantané suivant la reprend du précédent : elle n'est plus dans le journal.
+        assertTrue(a.backend.publishSnapshot(listOf(kept), daysAgo.plusSeconds(120), setOf(refused.id)))
+        assertEquals(setOf(kept, refused), Phone().pullAll().first.toSet())
+    }
+
+    @Test
+    fun `a phone does not claim to have read an entry it set aside`() = runTest {
+        val newer = b.entry()
+        assertEquals(200, raw(b, newer, seal(newer).also { it[0] = 2 }))
+        val pulled = a.backend.pull(null)
+        assertEquals(1, pulled.newer)
+        val again = a.backend.pull(pulled.cursor)
+        assertEquals(1, again.newer)
+        b.backend.pull(null)
+        assertNull(a.backend.compactionPoint(), "rien ne sera effacé avant la mise à jour")
+        assertFalse("commit" in a.requests)
+    }
+
     /** Toute une série de lectures, page par page, depuis [cursor]. */
     private suspend fun Phone.pullAll(cursor: SyncCursor? = null): Pair<List<SyncEnvelope>, SyncCursor?> {
         val all = mutableListOf<SyncEnvelope>()

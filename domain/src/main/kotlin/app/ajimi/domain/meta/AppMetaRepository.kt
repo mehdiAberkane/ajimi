@@ -39,6 +39,9 @@ enum class MetaKey(val storageKey: String) {
 
     /** Dernière fois que le propriétaire a regardé s'il pouvait compacter le journal en ligne (AJI-110). */
     SYNC_COMPACTION_CHECK("sync_compaction_check"),
+
+    /** Les entrées reçues et refusées par le téléphone du propriétaire, une par ligne (AJI-113). */
+    SYNC_REFUSED("sync_refused"),
 }
 
 /** Accès aux réglages de [MetaKey], implémenté par la couche données. */

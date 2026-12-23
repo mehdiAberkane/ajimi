@@ -170,7 +170,8 @@ class FirebaseSyncBackend internal constructor(
         val readAt = series?.readAt ?: read.readAt
         val carried = series?.seen.orEmpty()
         val seen = carried + recent.filter { (_, at) -> at > readAt - OVERLAP }.map { it.first }
-        val seenMark = if (read.more) previous?.seenMark else markSeen(readAt - OVERLAP, previous?.seenMark)
+        // Une entrée mise de côté n'est pas lue : elle doit rester en ligne jusqu'à la mise à jour de ce téléphone (AJI-113).
+        val seenMark = if (read.more || newer > 0) previous?.seenMark else markSeen(readAt - OVERLAP, previous?.seenMark)
         val position = Position(readAt, seen, later, NotebookCipher.FORMAT_VERSION, read.last.takeIf { read.more }, seenMark)
         return PullResult(
             received.distinctBy { it.id }.sortedBy { it.hlc },
@@ -213,8 +214,20 @@ class FirebaseSyncBackend internal constructor(
     /** Jusqu'où un nouvel instantané peut aller, ou `null` s'il est trop tôt (voir [Snapshots.nextPoint]). */
     suspend fun compactionPoint(): Instant? = snapshots.nextPoint()
 
-    /** Publie l'instantané de [entries], couvrant jusqu'à [until]. @return faux si c'est refusé. */
-    suspend fun publishSnapshot(entries: List<SyncEnvelope>, until: Instant): Boolean = snapshots.publish(entries, until)
+    /**
+     * Publie l'instantané de [entries], couvrant jusqu'à [until]. @return faux si c'est refusé.
+     * @param refused des entrées que ce téléphone n'a pas acceptées : reprises telles quelles, du journal en ligne ou de
+     *   l'instantané précédent, car un autre téléphone sait peut-être les lire (AJI-113).
+     */
+    suspend fun publishSnapshot(entries: List<SyncEnvelope>, until: Instant, refused: Set<String> = emptySet()): Boolean {
+        val missing = refused - entries.map { it.id }.toSet()
+        if (missing.isEmpty()) return snapshots.publish(entries, until)
+        val carried = snapshots.current()?.let { snapshots.read(it) }.orEmpty().filter { it.id in missing }
+        val online = (missing - carried.map { it.id }.toSet()).chunked(PAGE).flatMap { ids ->
+            firestore.get(ids.map { "$root/journal/$it" }, ENTRY_FIELDS).mapNotNull(::open)
+        }
+        return snapshots.publish(entries + carried + online, until)
+    }
 
     /** Efface en ligne jusqu'à [max] entrées couvertes par l'instantané. @return combien. */
     suspend fun purgeCovered(max: Int): Int = snapshots.purge(max)
