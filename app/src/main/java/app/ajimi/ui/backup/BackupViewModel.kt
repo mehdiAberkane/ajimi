@@ -10,6 +10,7 @@ import app.ajimi.data.backup.BackupExport
 import app.ajimi.data.backup.BackupExporter
 import app.ajimi.data.backup.BackupImporter
 import app.ajimi.data.backup.BackupRestore
+import app.ajimi.domain.backup.RestoreChanges
 import app.ajimi.sync.crypto.PassphraseFile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,9 @@ sealed interface BackupState {
 
     /** [source] est chiffré : il faut sa phrase. */
     data class Locked(val source: Uri, val wrong: Boolean) : BackupState
+
+    /** [source], en clair, change ou supprime des éléments : on montre combien avant de continuer (AJI-123). */
+    data class Confirming(val source: Uri, val changes: RestoreChanges) : BackupState
 
     /** Android a fermé l'app pendant le choix du fichier : la phrase, jamais enregistrée, est perdue. */
     data object PassphraseForgotten : BackupState
@@ -73,13 +77,19 @@ class BackupViewModel @Inject constructor(private val exporter: BackupExporter, 
         mutable.value = BackupState.Idle
     }
 
-    fun restore(source: Uri?, passphrase: String? = null) {
+    fun restore(source: Uri?, passphrase: String? = null, confirmed: Boolean = false) {
         if (source == null || busy) return
         mutable.value = BackupState.Restoring(0)
         viewModelScope.launch {
-            mutable.value = runCatching { importer.restore(source, passphrase) { mutable.value = BackupState.Restoring(it) } }
+            mutable.value = runCatching { importer.restore(source, passphrase, confirmed) { mutable.value = BackupState.Restoring(it) } }
                 .fold(
-                    { if (it is BackupRestore.NeedsPassphrase) BackupState.Locked(source, it.wrong) else BackupState.Restored(it) },
+                    {
+                        when (it) {
+                            is BackupRestore.NeedsPassphrase -> BackupState.Locked(source, it.wrong)
+                            is BackupRestore.NeedsConfirmation -> BackupState.Confirming(source, it.changes)
+                            else -> BackupState.Restored(it)
+                        }
+                    },
                     { BackupState.Failed },
                 )
         }

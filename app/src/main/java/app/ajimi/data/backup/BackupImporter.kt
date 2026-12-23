@@ -9,6 +9,7 @@ import app.ajimi.data.sync.SyncRunner
 import app.ajimi.data.takeout.TakeoutFiles.Companion.readAtMost
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.backup.BackupManifest
+import app.ajimi.domain.backup.RestoreChanges
 import app.ajimi.domain.journal.ApplyOutcome
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.Hlc
@@ -63,6 +64,9 @@ sealed interface BackupRestore {
     data object Damaged : BackupRestore
 
     data object NewerVersion : BackupRestore
+
+    /** En clair, donc peut-être modifiée par un autre, elle changerait ce qui est déjà là : rien n'a encore été fait (AJI-123). */
+    data class NeedsConfirmation(val changes: RestoreChanges) : BackupRestore
 }
 
 /**
@@ -83,23 +87,27 @@ class BackupImporter @Inject constructor(
     private val meta: AppMetaRepository,
     private val sync: SyncRunner,
 ) {
-    /** @param onProgress appelé avec le nombre d'entrées du journal traitées. */
-    suspend fun restore(source: Uri, passphrase: String?, onProgress: (Int) -> Unit): BackupRestore = withContext(Dispatchers.IO) {
-        try {
-            val header = open(source).use(PassphraseFile::readHeader)
-            val lock = header?.let { it.unlock(passphrase ?: return@withContext BackupRestore.NeedsPassphrase(wrong = false)) }
-            if (lock != null) verify(decrypted(source, lock))
-            fun zip() = ZipInputStream(if (lock != null) decrypted(source, lock) else open(source))
-            when (val checked = zip().use { check(it) }) {
-                is Check.No -> checked.result
-                is Check.Ok -> session.quietly { zip().use { read(it, sealed = lock != null, checked, onProgress) } }
+    /**
+     * @param confirmed l'utilisateur a vu ce que la sauvegarde changerait ([BackupRestore.NeedsConfirmation]) et l'accepte.
+     * @param onProgress appelé avec le nombre d'entrées du journal traitées.
+     */
+    suspend fun restore(source: Uri, passphrase: String?, confirmed: Boolean = false, onProgress: (Int) -> Unit): BackupRestore =
+        withContext(Dispatchers.IO) {
+            try {
+                val header = open(source).use(PassphraseFile::readHeader)
+                val lock = header?.let { it.unlock(passphrase ?: return@withContext BackupRestore.NeedsPassphrase(wrong = false)) }
+                if (lock != null) verify(decrypted(source, lock))
+                fun zip() = ZipInputStream(if (lock != null) decrypted(source, lock) else open(source))
+                when (val checked = zip().use { check(it, preview = lock == null && !confirmed) }) {
+                    is Check.No -> checked.result
+                    is Check.Ok -> session.quietly { zip().use { read(it, sealed = lock != null, checked, onProgress) } }
+                }
+            } catch (e: SealedFileException) {
+                if (e.atStart) BackupRestore.NeedsPassphrase(wrong = true) else BackupRestore.Damaged
+            } catch (_: NewerCipherFormatException) {
+                BackupRestore.NewerVersion
             }
-        } catch (e: SealedFileException) {
-            if (e.atStart) BackupRestore.NeedsPassphrase(wrong = true) else BackupRestore.Damaged
-        } catch (_: NewerCipherFormatException) {
-            BackupRestore.NewerVersion
         }
-    }
 
     private fun open(source: Uri): InputStream =
         context.contentResolver.openInputStream(source)?.buffered() ?: throw IOException("Fichier inaccessible")
@@ -120,8 +128,9 @@ class BackupImporter @Inject constructor(
     /**
      * Lit la sauvegarde d'un bout à l'autre sans rien écrire (AJI-122) : coupée, ou d'un autre carnet, elle ne laisse aucune
      * trace. Sur un téléphone sans carnet, il faut aussi que son journal connaisse le membre annoncé.
+     * @param preview demande une confirmation si elle change ou supprime quelque chose dans le carnet de ce téléphone.
      */
-    private suspend fun check(zip: ZipInputStream): Check {
+    private suspend fun check(zip: ZipInputStream, preview: Boolean): Check {
         // Le manifeste vient en premier : on sait de quel carnet il s'agit avant d'appliquer quoi que ce soit.
         val first = runCatching { zip.nextEntry }.getOrNull() ?: return Check.No(BackupRestore.NotABackup)
         if (first.name != Backup.MANIFEST) return Check.No(BackupRestore.NotABackup)
@@ -136,12 +145,15 @@ class BackupImporter @Inject constructor(
                 if (!UuidV7.isValid(manifest.notebookId) || !UuidV7.isValid(memberId)) return Check.No(BackupRestore.NotABackup)
             }
         }
+        val rehearsal = if (preview && status is NotebookStatus.Configured) session.restorePreview(status.notebookId) else null
         var member: JournalEntry? = null
         try {
             contents(zip) { entry ->
                 if (entry.name == Backup.JOURNAL) {
                     lines(zip) { line ->
-                        if (member == null) member = line?.let(Backup::decodeEntry)?.takeIf { it.isMember(manifest) }
+                        val decoded = line?.let(Backup::decodeEntry)
+                        if (member == null) member = decoded?.takeIf { it.isMember(manifest) }
+                        if (decoded != null) rehearsal?.add(decoded)
                     }
                 }
             }
@@ -150,6 +162,7 @@ class BackupImporter @Inject constructor(
         } catch (_: ZipException) {
             return Check.No(BackupRestore.Damaged)
         }
+        rehearsal?.changes()?.takeIf { !it.onlyAdds }?.let { return Check.No(BackupRestore.NeedsConfirmation(it)) }
         if (status is NotebookStatus.Configured) return Check.Ok(manifest, member = null)
         return member?.let { Check.Ok(manifest, it) } ?: Check.No(BackupRestore.Damaged)
     }
