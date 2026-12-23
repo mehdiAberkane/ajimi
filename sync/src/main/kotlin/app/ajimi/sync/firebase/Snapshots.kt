@@ -1,6 +1,7 @@
 package app.ajimi.sync.firebase
 
 import app.ajimi.sync.SyncEnvelope
+import app.ajimi.sync.crypto.NewerCipherFormatException
 import app.ajimi.sync.crypto.NotebookCipher
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -46,6 +47,7 @@ internal class Snapshots(
     /**
      * Les entrées de l'instantané [current].
      * @throws IOException s'il manque un morceau ou s'il ne s'ouvre pas : remplacé entre-temps, on réessaiera.
+     * @throws NewerCipherFormatException s'il vient d'une version plus récente de l'app.
      */
     suspend fun read(current: Current): List<SyncEnvelope> {
         val meta = firestore.get(listOf("$root/snapshots/${current.id}"), fields = listOf("parts")).firstOrNull()
@@ -134,6 +136,9 @@ internal class Snapshots(
     private data class Entry(val id: String, val authorId: String, val hlc: String, val schemaVersion: Int, val body: String)
 
     @Serializable
+    private data class Header(val format: Int)
+
+    @Serializable
     private data class Content(val format: Int, val entries: List<Entry>)
 
     private fun encode(entries: List<SyncEnvelope>): ByteArray {
@@ -149,10 +154,11 @@ internal class Snapshots(
         } catch (_: IOException) {
             throw FirebaseUnavailableException("instantané illisible")
         }
+        // Le format d'abord : le reste d'un format plus récent peut avoir une forme que cette version ne sait pas lire.
+        val format = runCatching { json.decodeFromString(Header.serializer(), text).format }.getOrNull()
+        if (format != null && format > FORMAT) throw NewerCipherFormatException()
         val content = runCatching { json.decodeFromString(Content.serializer(), text) }.getOrNull()
             ?: throw FirebaseUnavailableException("instantané illisible")
-        // Fait par une version plus récente : on lit alors tout le journal, comme avant.
-        if (content.format > FORMAT) throw NewerSnapshotException()
         return content.entries.map { SyncEnvelope(it.id, notebookId, it.authorId, it.hlc, it.schemaVersion, it.body) }
     }
 
@@ -178,6 +184,3 @@ internal class Snapshots(
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
-
-/** L'instantané vient d'une version plus récente de l'app. */
-internal class NewerSnapshotException : IOException("Instantané d'une version plus récente d'Ajimi")
