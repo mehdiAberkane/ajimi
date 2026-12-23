@@ -14,7 +14,8 @@ write=(--console=plain --refresh-dependencies --write-verification-metadata sha2
   :app:dependencies --configuration releaseRuntimeClasspath
 tools/firestore-emulator.sh ./gradlew "${write[@]}" :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest'
 
-# aapt2 a un binaire par système : Gradle n'a noté que celui de cette machine, la CI tourne sous Linux.
+# aapt2 a un binaire par système : Gradle n'a noté que celui de cette machine. La CI tourne sous Linux, le
+# développement sous macOS et Windows : on note les trois.
 # L'empreinte vient du dépôt de Google, comparée à celle qu'il publie à côté.
 python3 - <<'PY'
 import hashlib, re, urllib.request
@@ -22,19 +23,20 @@ path = "gradle/verification-metadata.xml"
 text = open(path, encoding="utf-8").read()
 base = "https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2"
 for version in sorted(set(re.findall(r'name="aapt2" version="([^"]+)"', text))):
-    name = f"aapt2-{version}-linux.jar"
-    if name in text:
-        continue
-    jar = urllib.request.urlopen(f"{base}/{version}/{name}").read()
-    sha = hashlib.sha256(jar).hexdigest()
-    published = urllib.request.urlopen(f"{base}/{version}/{name}.sha256").read().decode().split()[0]
-    if sha != published:
-        raise SystemExit(f"{name} : empreinte {sha} différente de celle publiée {published}")
-    anchor = f'      <component group="com.android.tools.build" name="aapt2" version="{version}">\n'
-    entry = (f'         <artifact name="{name}">\n'
-             f'            <sha256 value="{sha}" origin="dl.google.com (empreinte publiée vérifiée)"/>\n'
-             f'         </artifact>\n')
-    text = text.replace(anchor, anchor + entry, 1)
-    print(f"Ajouté : {name}")
+    for system in ("linux", "osx", "windows"):
+        name = f"aapt2-{version}-{system}.jar"
+        if name in text:
+            continue
+        jar = urllib.request.urlopen(f"{base}/{version}/{name}").read()
+        sha = hashlib.sha256(jar).hexdigest()
+        published = urllib.request.urlopen(f"{base}/{version}/{name}.sha256").read().decode().split()[0]
+        if sha != published:
+            raise SystemExit(f"{name} : empreinte {sha} différente de celle publiée {published}")
+        anchor = f'      <component group="com.android.tools.build" name="aapt2" version="{version}">\n'
+        entry = (f'         <artifact name="{name}">\n'
+                 f'            <sha256 value="{sha}" origin="dl.google.com (empreinte publiée vérifiée)"/>\n'
+                 f'         </artifact>\n')
+        text = text.replace(anchor, anchor + entry, 1)
+        print(f"Ajouté : {name}")
 open(path, "w", encoding="utf-8").write(text)
 PY
