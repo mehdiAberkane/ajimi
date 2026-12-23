@@ -13,6 +13,7 @@ import app.ajimi.data.local.PersonEntity
 import app.ajimi.data.local.PhotoEntity
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.data.local.RestaurantVerdictEntity
 import app.ajimi.data.local.ThemeListEntity
 import app.ajimi.data.local.ThemeListItemEntity
 import app.ajimi.data.local.TonightVoteEntity
@@ -53,6 +54,8 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
         EntityType.THEME_LIST_ITEM to Adapter(ThemeListItemEntity.serializer(), entities::themeListItem, entities::upsert),
         EntityType.TONIGHT_VOTE to Adapter(TonightVoteEntity.serializer(), entities::tonightVote, entities::upsert),
         EntityType.DISH_WISH to Adapter(DishWishEntity.serializer(), entities::dishWish, entities::upsert),
+        EntityType.RESTAURANT_VERDICT to
+            Adapter(RestaurantVerdictEntity.serializer(), entities::restaurantVerdict, entities::upsert),
     )
 
     override suspend fun <R> transaction(block: suspend () -> R): R = db.withTransaction { block() }

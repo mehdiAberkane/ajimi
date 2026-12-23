@@ -40,7 +40,7 @@ private val TAKEOUT_TYPES = arrayOf(
 )
 
 @Composable
-fun TakeoutImportScreen(viewModel: TakeoutImportViewModel = hiltViewModel()) {
+fun TakeoutImportScreen(onDuplicates: () -> Unit, viewModel: TakeoutImportViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         viewModel.onFilesChosen(uris)
@@ -91,6 +91,9 @@ fun TakeoutImportScreen(viewModel: TakeoutImportViewModel = hiltViewModel()) {
             }
             is TakeoutImportState.Done -> {
                 Text(stringResource(R.string.takeout_done))
+                OutlinedButton(onClick = onDuplicates, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.duplicates_look))
+                }
                 Summary(s.plan, R.string.takeout_summary_done)
                 OutlinedButton(onClick = viewModel::restart, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.takeout_again))

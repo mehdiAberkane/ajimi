@@ -52,7 +52,7 @@ class TestNotebook(val notebookId: String, val memberId: String) : AutoCloseable
             context,
             db,
         ),
-        CuisineRepository(db.cuisineDao(), session), transports,
+        CuisineRepository(db.cuisineDao(), session), DuplicateRepository(db.duplicateDao(), db.restaurantDao(), session), transports,
     ).also { runner = it }
 
     suspend fun start() = apply {

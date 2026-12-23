@@ -37,6 +37,7 @@ import app.ajimi.ui.achievement.AchievementsScreen
 import app.ajimi.ui.appearance.AppearanceScreen
 import app.ajimi.ui.backup.BackupScreen
 import app.ajimi.ui.cuisine.CuisinesScreen
+import app.ajimi.ui.duplicate.DuplicatesScreen
 import app.ajimi.ui.lists.ThemeListsScreen
 import app.ajimi.ui.map.MapScreen
 import app.ajimi.ui.navigation.AchievementsRoute
@@ -46,6 +47,7 @@ import app.ajimi.ui.navigation.CalendarRoute
 import app.ajimi.ui.navigation.CuisinesRoute
 import app.ajimi.ui.navigation.DevicesRoute
 import app.ajimi.ui.navigation.DishEditRoute
+import app.ajimi.ui.navigation.DuplicatesRoute
 import app.ajimi.ui.navigation.MapRoute
 import app.ajimi.ui.navigation.NearbyRoute
 import app.ajimi.ui.navigation.OutingEditRoute
@@ -108,6 +110,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(PeopleRoute::class) -> R.string.people_title
         destination.has(CuisinesRoute::class) -> R.string.cuisines_title
         destination.has(ThemeListsRoute::class) -> R.string.lists_title
+        destination.has(DuplicatesRoute::class) -> R.string.duplicates_title
         destination.has(DevicesRoute::class) -> R.string.devices_title
         destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
         destination.has(StatsRoute::class) -> R.string.stats_title
@@ -189,6 +192,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                     onPeople = { navController.navigate(PeopleRoute) },
                     onCuisines = { navController.navigate(CuisinesRoute) },
                     onLists = { navController.navigate(ThemeListsRoute) },
+                    onDuplicates = { navController.navigate(DuplicatesRoute) },
                     onImport = { navController.navigate(TakeoutImportRoute) },
                     onStats = { navController.navigate(StatsRoute) },
                     onAchievements = { navController.navigate(AchievementsRoute) },
@@ -199,7 +203,10 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             }
             composable<AchievementsRoute> { AchievementsScreen() }
             composable<StatsRoute> { StatsScreen(onOpen = open) }
-            composable<TakeoutImportRoute> { TakeoutImportScreen() }
+            composable<TakeoutImportRoute> {
+                TakeoutImportScreen(onDuplicates = { navController.navigate(DuplicatesRoute) })
+            }
+            composable<DuplicatesRoute> { DuplicatesScreen(onOpen = open) }
             composable<BackupRoute> { BackupScreen() }
             composable<AppearanceRoute> { AppearanceScreen() }
             composable<CuisinesRoute> { CuisinesScreen() }

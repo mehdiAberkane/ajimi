@@ -166,6 +166,21 @@ data class DishWishEntity(
     val deletedAt: Long? = null,
 )
 
+/**
+ * Ce qu'on a décidé de deux fiches qui se ressemblent (AJI-57). [same] : [firstId] a été fusionnée dans [secondId] (id :
+ * RestaurantMerges.idFor), et ce qu'on y range encore doit suivre. Sinon : deux restos différents, à ne plus proposer.
+ */
+@Serializable
+@Entity(tableName = "restaurant_verdict")
+data class RestaurantVerdictEntity(
+    @PrimaryKey val id: String,
+    val firstId: String = "",
+    val secondId: String = "",
+    val same: Boolean = false,
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+)
+
 /** Les choix d'un membre pour une soirée (AJI-103) : au plus 3 restos. Id déduit de (soirée, membre). */
 @Serializable
 @Entity(tableName = "tonight_vote", indices = [Index("evening")])

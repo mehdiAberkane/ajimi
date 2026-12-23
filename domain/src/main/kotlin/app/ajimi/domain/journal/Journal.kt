@@ -30,6 +30,9 @@ enum class EntityType(val wire: String) {
 
     /** Un plat à goûter la prochaine fois dans un resto (AJI-98). */
     DISH_WISH("dish_wish"),
+
+    /** « Le même resto » (fusion) ou « pas le même », dit de deux fiches (AJI-57). */
+    RESTAURANT_VERDICT("restaurant_verdict"),
     ;
 
     companion object {

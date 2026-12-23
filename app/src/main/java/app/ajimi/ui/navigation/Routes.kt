@@ -62,6 +62,10 @@ data object CuisinesRoute
 @Serializable
 data object ThemeListsRoute
 
+/** Les fiches en double, à comparer et fusionner (AJI-57). */
+@Serializable
+data object DuplicatesRoute
+
 @Serializable
 data class PersonRoute(val id: String)
 

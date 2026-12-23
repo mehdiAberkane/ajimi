@@ -161,6 +161,7 @@ object FieldBounds {
         EntityType.THEME_LIST to mapOf("name" to Text(ThemeLists.MAX_LENGTH)),
         EntityType.THEME_LIST_ITEM to mapOf("listId" to id, "restaurantId" to id),
         EntityType.DISH_WISH to mapOf("restaurantId" to id, "name" to Text(DishForm.NAME_MAX)),
+        EntityType.RESTAURANT_VERDICT to mapOf("firstId" to id, "secondId" to id, "same" to Flag),
         EntityType.TONIGHT_VOTE to mapOf(
             "memberId" to id,
             "evening" to day,

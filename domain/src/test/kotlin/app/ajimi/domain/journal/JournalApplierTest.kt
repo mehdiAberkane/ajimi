@@ -348,6 +348,8 @@ class JournalApplierTest {
             EntityType.THEME_LIST_ITEM to buildJsonObject { put("restaurantId", "x".repeat(201)) },
             EntityType.DISH_WISH to buildJsonObject { put("name", "x".repeat(81)) },
             EntityType.DISH_WISH to buildJsonObject { put("restaurantId", 3) },
+            EntityType.RESTAURANT_VERDICT to buildJsonObject { put("secondId", "x".repeat(201)) },
+            EntityType.RESTAURANT_VERDICT to buildJsonObject { put("same", "oui") },
         )
         bad.forEach { (type, fields) ->
             assertEquals(ApplyOutcome.REJECTED, applier.apply(remote("member-b", type, "e1", fields), true), "$type $fields")
