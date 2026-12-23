@@ -2,12 +2,14 @@ package app.ajimi.data.journal
 
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.sync.SyncTrigger
+import app.ajimi.domain.journal.ApplyOutcome
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.HlcClock
 import app.ajimi.domain.journal.JournalApplier
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.JournalWriter
+import app.ajimi.domain.journal.applyReceived
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import kotlinx.coroutines.currentCoroutineContext
@@ -60,6 +62,15 @@ class NotebookSession @Inject constructor(
         val applier = JournalApplier(persistence, status.notebookId, now = { wallClock() })
         Parts(clock, applier, JournalWriter(applier, clock, status.notebookId, status.memberId))
             .also { cached = status to it }
+    }
+
+    /**
+     * La première entrée d'un carnet que ce téléphone n'a pas encore, et [adopt] qui en fait le sien : ensemble ou pas du tout.
+     * @return faux si l'entrée est refusée : [adopt] n'a pas été appelé.
+     */
+    suspend fun begin(notebookId: String, entry: JournalEntry, adopt: suspend () -> Unit): Boolean = persistence.transaction {
+        val outcome = JournalApplier(persistence, notebookId, now = { wallClock() }).applyReceived(entry, fromRemote = false)
+        (outcome != ApplyOutcome.REJECTED).also { if (it) adopt() }
     }
 
     suspend fun memberId(): String = (observeStatus().first() as? NotebookStatus.Configured)?.memberId

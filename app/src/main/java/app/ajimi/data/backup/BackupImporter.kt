@@ -8,7 +8,9 @@ import app.ajimi.data.sync.OnlineRestore
 import app.ajimi.data.sync.SyncRunner
 import app.ajimi.data.takeout.TakeoutFiles.Companion.readAtMost
 import app.ajimi.domain.backup.Backup
+import app.ajimi.domain.backup.BackupManifest
 import app.ajimi.domain.journal.ApplyOutcome
+import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
@@ -17,6 +19,7 @@ import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.sync.Sha256
 import app.ajimi.sync.crypto.NewerCipherFormatException
 import app.ajimi.sync.crypto.PassphraseFile
 import app.ajimi.sync.crypto.SealedFileException
@@ -25,8 +28,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import javax.inject.Inject
 
@@ -62,7 +68,7 @@ sealed interface BackupRestore {
 /**
  * Restaure une sauvegarde dans le carnet de ce téléphone : rejoue son journal par le même chemin que la synchro
  * (mêmes contrôles, doublons ignorés), puis remet les photos dont l'empreinte est juste.
- * Une sauvegarde chiffrée est d'abord lue et vérifiée en entier : abîmée, elle ne touche pas au carnet.
+ * La sauvegarde est d'abord lue et vérifiée en entier : abîmée ou coupée, elle ne touche pas au carnet.
  *
  * Sur un téléphone sans carnet, celui de la sauvegarde devient le sien, au nom du membre qui l'a faite (AJI-81). Chiffrée,
  * elle lui rend aussi l'accès au carnet en ligne.
@@ -83,8 +89,11 @@ class BackupImporter @Inject constructor(
             val header = open(source).use(PassphraseFile::readHeader)
             val lock = header?.let { it.unlock(passphrase ?: return@withContext BackupRestore.NeedsPassphrase(wrong = false)) }
             if (lock != null) verify(decrypted(source, lock))
-            val input = if (lock != null) decrypted(source, lock) else open(source)
-            session.quietly { ZipInputStream(input).use { read(it, sealed = lock != null, onProgress) } }
+            fun zip() = ZipInputStream(if (lock != null) decrypted(source, lock) else open(source))
+            when (val checked = zip().use { check(it) }) {
+                is Check.No -> checked.result
+                is Check.Ok -> session.quietly { zip().use { read(it, sealed = lock != null, checked, onProgress) } }
+            }
         } catch (e: SealedFileException) {
             if (e.atStart) BackupRestore.NeedsPassphrase(wrong = true) else BackupRestore.Damaged
         } catch (_: NewerCipherFormatException) {
@@ -102,34 +111,81 @@ class BackupImporter @Inject constructor(
         while (it.read(buffer) >= 0) Unit
     }
 
-    private suspend fun read(zip: ZipInputStream, sealed: Boolean, onProgress: (Int) -> Unit): BackupRestore {
+    private sealed interface Check {
+        /** @param member sur un téléphone sans carnet : l'entrée du membre qui a fait la sauvegarde. */
+        data class Ok(val manifest: BackupManifest, val member: JournalEntry?) : Check
+        data class No(val result: BackupRestore) : Check
+    }
+
+    /**
+     * Lit la sauvegarde d'un bout à l'autre sans rien écrire (AJI-122) : coupée, ou d'un autre carnet, elle ne laisse aucune
+     * trace. Sur un téléphone sans carnet, il faut aussi que son journal connaisse le membre annoncé.
+     */
+    private suspend fun check(zip: ZipInputStream): Check {
         // Le manifeste vient en premier : on sait de quel carnet il s'agit avant d'appliquer quoi que ce soit.
-        val first = runCatching { zip.nextEntry }.getOrNull() ?: return BackupRestore.NotABackup
-        if (first.name != Backup.MANIFEST) return BackupRestore.NotABackup
-        val manifest = zip.readAtMost(Backup.MAX_MANIFEST_BYTES)?.toString(Charsets.UTF_8)?.let(Backup::decodeManifest)
-            ?: return BackupRestore.NotABackup
-        when (val status = observeStatus().first()) {
-            is NotebookStatus.Configured -> if (manifest.notebookId != status.notebookId) return BackupRestore.OtherNotebook
+        val first = runCatching { zip.nextEntry }.getOrNull() ?: return Check.No(BackupRestore.NotABackup)
+        if (first.name != Backup.MANIFEST) return Check.No(BackupRestore.NotABackup)
+        val manifest = runCatching { zip.readAtMost(Backup.MAX_MANIFEST_BYTES) }.getOrNull()
+            ?.toString(Charsets.UTF_8)?.let(Backup::decodeManifest)
+            ?: return Check.No(BackupRestore.NotABackup)
+        val status = observeStatus().first()
+        when (status) {
+            is NotebookStatus.Configured -> if (manifest.notebookId != status.notebookId) return Check.No(BackupRestore.OtherNotebook)
             NotebookStatus.NotConfigured -> {
-                val memberId = manifest.memberId ?: return BackupRestore.UnknownMember
-                if (!UuidV7.isValid(manifest.notebookId) || !UuidV7.isValid(memberId)) return BackupRestore.NotABackup
-                meta.set(MetaKey.MEMBER_ID, memberId)
-                meta.set(MetaKey.NOTEBOOK_ID, manifest.notebookId)
+                val memberId = manifest.memberId ?: return Check.No(BackupRestore.UnknownMember)
+                if (!UuidV7.isValid(manifest.notebookId) || !UuidV7.isValid(memberId)) return Check.No(BackupRestore.NotABackup)
             }
         }
+        var member: JournalEntry? = null
+        try {
+            contents(zip) { entry ->
+                if (entry.name == Backup.JOURNAL) {
+                    lines(zip) { line ->
+                        if (member == null) member = line?.let(Backup::decodeEntry)?.takeIf { it.isMember(manifest) }
+                    }
+                }
+            }
+        } catch (_: EOFException) {
+            return Check.No(BackupRestore.Damaged)
+        } catch (_: ZipException) {
+            return Check.No(BackupRestore.Damaged)
+        }
+        if (status is NotebookStatus.Configured) return Check.Ok(manifest, member = null)
+        return member?.let { Check.Ok(manifest, it) } ?: Check.No(BackupRestore.Damaged)
+    }
 
+    private fun JournalEntry.isMember(manifest: BackupManifest) =
+        entityType == EntityType.MEMBER.wire && entityId == manifest.memberId && notebookId == manifest.notebookId
+
+    /** Les fichiers de l'archive après le manifeste, en nombre borné. Le reste d'un fichier pas lu en entier est sauté. */
+    private suspend fun contents(zip: ZipInputStream, onEntry: suspend (ZipEntry) -> Unit) {
+        var seen = 1
+        while (true) {
+            val entry = zip.nextEntry ?: break
+            if (++seen > Backup.MAX_ZIP_ENTRIES) break
+            if (!entry.isDirectory) onEntry(entry)
+        }
+    }
+
+    /** Le carnet de la sauvegarde devient celui de ce téléphone, avec sa première entrée ou pas du tout. */
+    private suspend fun adopt(manifest: BackupManifest, member: JournalEntry): Boolean = session.begin(manifest.notebookId, member) {
+        meta.set(MetaKey.MEMBER_ID, manifest.memberId)
+        meta.set(MetaKey.NOTEBOOK_ID, manifest.notebookId)
+    }
+
+    private suspend fun read(zip: ZipInputStream, sealed: Boolean, checked: Check.Ok, onProgress: (Int) -> Unit): BackupRestore {
+        val member = checked.member
+        if (member != null && !adopt(checked.manifest, member)) return BackupRestore.Damaged
+        // Le manifeste, déjà lu.
+        zip.nextEntry
         val parts = session.parts()
-        var applied = 0
+        var applied = if (member != null) 1 else 0
         var duplicates = 0
         var rejected = 0
         var photos = 0
         var badPhotos = 0
         var access: String? = null
-        var seen = 1
-        while (true) {
-            val entry = zip.nextEntry ?: break
-            if (++seen > Backup.MAX_ZIP_ENTRIES) break
-            if (entry.isDirectory) continue
+        contents(zip) { entry ->
             when {
                 entry.name == Backup.JOURNAL -> {
                     // Par lots, une transaction chacun (AJI-48). Une restauration coupée garde les lots finis :
@@ -150,7 +206,11 @@ class BackupImporter @Inject constructor(
                     }
                     lines(zip) { line ->
                         val journalEntry = line?.let(Backup::decodeEntry)
-                        if (journalEntry == null) rejected++ else batch += journalEntry
+                        when (journalEntry?.id) {
+                            null -> rejected++
+                            member?.id -> Unit
+                            else -> batch += journalEntry
+                        }
                         if (batch.size >= BATCH_SIZE) flush()
                     }
                     flush()
@@ -158,14 +218,16 @@ class BackupImporter @Inject constructor(
                 // En clair, n'importe qui a pu l'écrire : elle relierait ce téléphone au projet d'un autre.
                 entry.name == Backup.ONLINE -> if (sealed) access = zip.readAtMost(Backup.MAX_ONLINE_BYTES)?.toString(Charsets.UTF_8)
                 else -> {
-                    val sha = Backup.photoHash(entry.name) ?: continue
+                    val sha = Backup.photoHash(entry.name) ?: return@contents
                     val bytes = zip.readAtMost(Backup.MAX_PHOTO_BYTES)
-                    val ok = bytes != null && runCatching { photoFiles.write(sha, bytes) }.isSuccess
+                    // Rangée sous l'empreinte calculée ici : le nom lu dans l'archive est comparé, jamais utilisé comme chemin.
+                    val actual = bytes?.let(Sha256::of)
+                    val ok = actual != null && actual == sha && runCatching { photoFiles.write(actual, bytes) }.isSuccess
                     if (ok) photos++ else badPhotos++
                 }
             }
         }
-        val online = access?.let { sync.recover(manifest.memberId, it) }
+        val online = access?.let { sync.recover(checked.manifest.memberId, it) }
         return BackupRestore.Done(applied, duplicates, rejected, photos, badPhotos, online)
     }
 
