@@ -13,6 +13,7 @@ import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.OutingTime
 import app.ajimi.domain.outing.Reminder
 import app.ajimi.domain.text.TextKey
+import app.ajimi.ui.components.FormDraft
 import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.OutingEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,12 +25,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
 
+@Serializable
 data class RestaurantChoice(val id: String, val name: String)
 
 data class OutingEditState(
@@ -69,6 +72,28 @@ internal fun phoneEvent(draft: OutingDraft, restaurantName: String?, address: St
     )
 }
 
+/** Ce qui est saisi, gardé si Android ferme l'app. */
+@Serializable
+private data class SavedOuting(
+    val restaurant: RestaurantChoice?,
+    val restaurantId: String,
+    val title: String,
+    val day: Long,
+    val minute: Int,
+    val note: String,
+    val reminder: Reminder,
+) {
+    fun toState() = OutingEditState(
+        loaded = true,
+        draft = OutingDraft(restaurantId, title, FieldBounds.day(day), OutingTime.time(minute), note, reminder),
+        restaurant = restaurant,
+    )
+}
+
+private fun saved(state: OutingEditState) = with(state.draft) {
+    SavedOuting(state.restaurant, restaurantId, title, date.toEpochDay(), time.toSecondOfDay() / 60, note, reminder)
+}
+
 @HiltViewModel
 class OutingEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -81,6 +106,11 @@ class OutingEditViewModel @Inject constructor(
     private val mutable = MutableStateFlow(OutingEditState())
     val state: StateFlow<OutingEditState> = mutable.asStateFlow()
 
+    private val form = FormDraft(savedStateHandle, SavedOuting.serializer()) { mutable.value.takeIf { it.loaded }?.let(::saved) }
+
+    /** Il y a une saisie à perdre. */
+    val changed: Boolean get() = form.changed
+
     private var all: List<RestaurantChoice> = emptyList()
 
     init {
@@ -88,8 +118,12 @@ class OutingEditViewModel @Inject constructor(
             all = restaurants.observeLists().first().let { lists ->
                 (lists.toTry + lists.tried).map { RestaurantChoice(it.restaurant.id, it.restaurant.name) }
             }
+            form.restored?.let {
+                mutable.value = it.toState()
+                return@launch
+            }
             val existing = route.id?.let { outings.row(it) }
-            mutable.value = if (existing != null) {
+            val opened = if (existing != null) {
                 val o = existing.outing
                 OutingEditState(
                     loaded = true,
@@ -114,6 +148,8 @@ class OutingEditViewModel @Inject constructor(
                     restaurant = chosen,
                 )
             }
+            form.initial = saved(opened)
+            mutable.value = opened
         }
     }
 

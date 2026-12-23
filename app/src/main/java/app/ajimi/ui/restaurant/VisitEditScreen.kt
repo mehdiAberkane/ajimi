@@ -35,6 +35,7 @@ import app.ajimi.R
 import app.ajimi.domain.visit.VisitDate
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
+import app.ajimi.ui.components.ConfirmLeave
 import app.ajimi.ui.components.CriteriaScores
 import app.ajimi.ui.components.PeoplePicker
 import app.ajimi.ui.components.SaveFailed
@@ -46,6 +47,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
     val knownPeople by viewModel.knownPeople.collectAsStateWithLifecycle()
     val wishes by viewModel.wishes.collectAsStateWithLifecycle()
     if (!state.loaded) return
+    ConfirmLeave(viewModel.changed, onLeave = onSaved)
     var pickingDate by rememberSaveable { mutableStateOf(false) }
 
     Column(

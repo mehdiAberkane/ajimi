@@ -53,6 +53,7 @@ import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.domain.outing.OutingError
 import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.Reminder
+import app.ajimi.ui.components.ConfirmLeave
 import app.ajimi.ui.components.SaveFailed
 import app.ajimi.ui.restaurant.epochDayToUtcMillis
 import app.ajimi.ui.restaurant.formatDay
@@ -64,6 +65,7 @@ import java.time.format.FormatStyle
 fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (!state.loaded) return
+    ConfirmLeave(viewModel.changed, onLeave = onDone)
     val context = LocalContext.current
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }

@@ -1,8 +1,10 @@
 package app.ajimi.domain.restaurant
 
 import app.ajimi.domain.hours.OpeningHours
+import kotlinx.serialization.Serializable
 
 /** Ce que l'utilisateur a saisi dans la fiche d'un resto, tel quel. */
+@Serializable
 data class RestaurantDraft(
     val name: String = "",
     val address: String = "",

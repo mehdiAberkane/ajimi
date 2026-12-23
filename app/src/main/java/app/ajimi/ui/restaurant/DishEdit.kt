@@ -34,6 +34,8 @@ import app.ajimi.data.DishWishRepository
 import app.ajimi.data.local.DishWishEntity
 import app.ajimi.domain.dish.DishError
 import app.ajimi.domain.dish.DishForm
+import app.ajimi.ui.components.ConfirmLeave
+import app.ajimi.ui.components.FormDraft
 import app.ajimi.ui.components.SaveFailed
 import app.ajimi.ui.components.ScoreRow
 import app.ajimi.ui.components.launchSave
@@ -47,6 +49,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import javax.inject.Inject
 
 data class DishEditState(
@@ -61,6 +64,10 @@ data class DishEditState(
     val failed: Boolean = false,
 )
 
+/** Ce qui est saisi, gardé si Android ferme l'app. */
+@Serializable
+private data class SavedDish(val name: String = "", val comment: String = "", val score: Int? = null)
+
 @HiltViewModel
 class DishEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -74,19 +81,36 @@ class DishEditViewModel @Inject constructor(
     val wishes: StateFlow<List<DishWishEntity>> = (if (isNew) dishWishes.observeForVisit(route.visitId) else flowOf(emptyList()))
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val mutable = MutableStateFlow(DishEditState(loaded = isNew))
+    private val mutable = MutableStateFlow(DishEditState())
     val state: StateFlow<DishEditState> = mutable.asStateFlow()
 
+    private val form = FormDraft(savedStateHandle, SavedDish.serializer()) {
+        mutable.value.takeIf { it.loaded }?.let { SavedDish(it.name, it.comment, it.score) }
+    }
+
+    /** Il y a une saisie à perdre. */
+    val changed: Boolean get() = form.changed
+
     init {
-        route.dishId?.let { id ->
-            viewModelScope.launch {
+        val restored = form.restored
+        val id = route.dishId
+        when {
+            restored != null -> show(restored)
+            id == null -> open(SavedDish())
+            else -> viewModelScope.launch {
                 val dish = repository.get(id)
-                val score = repository.myScore(id)
-                mutable.update {
-                    it.copy(loaded = true, name = dish?.name.orEmpty(), comment = dish?.comment.orEmpty(), score = score)
-                }
+                open(SavedDish(dish?.name.orEmpty(), dish?.comment.orEmpty(), repository.myScore(id)))
             }
         }
+    }
+
+    private fun open(dish: SavedDish) {
+        form.initial = dish
+        show(dish)
+    }
+
+    private fun show(dish: SavedDish) = mutable.update {
+        it.copy(loaded = true, name = dish.name, comment = dish.comment, score = dish.score)
     }
 
     fun name(value: String) = mutable.update { it.copy(name = value.take(DishForm.NAME_MAX + 20), errors = emptySet()) }
@@ -124,6 +148,7 @@ fun DishEditScreen(onDone: () -> Unit, viewModel: DishEditViewModel = hiltViewMo
     val state by viewModel.state.collectAsStateWithLifecycle()
     val wishes by viewModel.wishes.collectAsStateWithLifecycle()
     if (!state.loaded) return
+    ConfirmLeave(viewModel.changed, onLeave = onDone)
     var deleting by rememberSaveable { mutableStateOf(false) }
 
     Column(

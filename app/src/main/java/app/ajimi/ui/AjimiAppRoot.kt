@@ -1,5 +1,6 @@
 package app.ajimi.ui
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -84,6 +85,7 @@ import app.ajimi.ui.tonight.TonightScreen
 @Composable
 fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
     val navController = rememberNavController()
+    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val sharedPlace by shareViewModel.place.collectAsStateWithLifecycle()
     LaunchedEffect(sharedPlace) {
         if (sharedPlace != null) navController.navigate(RestaurantEditRoute(fromShare = true)) { launchSingleTop = true }
@@ -130,7 +132,8 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                 title = { Text(stringResource(title)) },
                 navigationIcon = {
                     if (currentTab == null) {
-                        IconButton(onClick = { navController.popBackStack() }) {
+                        // Comme le retour du téléphone : un formulaire peut demander avant de perdre la saisie (AJI-129).
+                        IconButton(onClick = { if (navController.previousBackStackEntry != null) back?.onBackPressed() }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     }
@@ -229,6 +232,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             composable<RestaurantEditRoute> { entry ->
                 val editing = entry.toRoute<RestaurantEditRoute>().id != null
                 RestaurantEditScreen(
+                    onLeave = { navController.popBackStack() },
                     onSaved = { id ->
                         // Après une création, on arrive sur la fiche ; après une modification, on y revient.
                         navController.popBackStack()

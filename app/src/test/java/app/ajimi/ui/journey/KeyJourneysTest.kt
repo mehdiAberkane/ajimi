@@ -98,6 +98,38 @@ class KeyJourneysTest {
         }
     }
 
+    @Test
+    fun leavingAFilledFormAsksFirst() {
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+            waitUntilShown("À tester")
+            onNodeWithContentDescription("Ajouter un resto").performClick()
+            waitUntilShown("Nom")
+            onNodeWithText("Nom").performTextInput("Chez Personne")
+
+            // Le retour du téléphone, puis la flèche : la même question.
+            waitForIdle()
+            activity.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
+            waitUntilShown(LEAVE)
+            onNodeWithText("Continuer la saisie").performClick()
+            waitUntilGone(LEAVE)
+            onNodeWithText("Chez Personne").assertExists()
+            onNodeWithContentDescription("Retour").performClick()
+            waitUntilShown(LEAVE)
+            onNodeWithText("Abandonner").performClick()
+            waitUntilGone("Chez Personne")
+
+            // Rien de saisi : on repart sans question.
+            onNodeWithContentDescription("Ajouter un resto").performClick()
+            waitUntilShown("Nom")
+            onNodeWithContentDescription("Retour").performClick()
+            waitUntilGone("Nom")
+            onNodeWithText(LEAVE).assertDoesNotExist()
+        }
+    }
+
     private fun waitUntilShown(text: String) {
         compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -108,6 +140,7 @@ class KeyJourneysTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val LEAVE = "Abandonner les modifications ?"
         const val NAME_REQUIRED = "Le nom est obligatoire."
     }
 }
