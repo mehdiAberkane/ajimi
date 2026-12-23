@@ -114,7 +114,7 @@ class RoomJournalPersistenceTest {
         assertTrue(persistence.hasEntry(late.id))
         assertFalse(persistence.hasEntry("autre"))
         assertEquals(listOf(early, late), journal.pending(10).map { it.toEntry() })
-        assertEquals(listOf(received), journal.deferred().map { it.toEntry() })
+        assertEquals(listOf(received), journal.entries(journal.deferred()).map { it.toEntry() })
         assertEquals(late.hlc, journal.maxHlc(HlcClock.ceiling(3_000)))
         assertEquals(null, journal.maxHlc(HlcClock.ceiling(-JournalApplier.MAX_AHEAD_MILLIS)), "ni au-delà de la limite")
 

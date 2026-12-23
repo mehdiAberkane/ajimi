@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import app.ajimi.domain.journal.DeferredSize
 
 @Dao
 interface JournalDao {
@@ -81,8 +82,15 @@ interface JournalDao {
     )
     suspend fun forgetReplaced(): Int
 
-    @Query("SELECT * FROM journal WHERE applied = 0 ORDER BY hlc")
-    suspend fun deferred(): List<JournalEntryEntity>
+    /** Les entrées gardées pour plus tard, datées après [after] et jusqu'à [until]. */
+    @Query("SELECT id FROM journal WHERE applied = 0 AND hlc > :after AND hlc <= :until ORDER BY hlc")
+    suspend fun deferred(after: String = "", until: String = "~"): List<String>
+
+    @Query("SELECT * FROM journal WHERE id IN (:ids) ORDER BY hlc")
+    suspend fun entries(ids: List<String>): List<JournalEntryEntity>
+
+    @Query("SELECT COUNT(*) AS count, COALESCE(SUM(LENGTH(fields)), 0) AS chars FROM journal WHERE applied = 0 AND authorId = :authorId")
+    suspend fun deferredBy(authorId: String): DeferredSize
 
     @Query("UPDATE journal SET applied = 1 WHERE id = :id")
     suspend fun markApplied(id: String)

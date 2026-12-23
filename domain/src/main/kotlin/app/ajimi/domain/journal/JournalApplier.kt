@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.DateTimeException
+import java.util.concurrent.ConcurrentHashMap
 
 /** Le stockage dont le journal a besoin ; implémenté par Room dans l'app, en mémoire dans les tests. */
 interface JournalPersistence {
@@ -25,7 +26,13 @@ interface JournalPersistence {
 
     /** Une entrée gardée pour plus tard est réglée : appliquée, ou refusée pour de bon. */
     suspend fun markApplied(id: String)
+
+    /** Ce que les entrées de [authorId] gardées pour plus tard occupent déjà. */
+    suspend fun deferredBy(authorId: String): DeferredSize
 }
+
+/** Des entrées gardées pour plus tard : combien, et leur volume en caractères. */
+data class DeferredSize(val count: Int, val chars: Long)
 
 enum class ApplyOutcome {
     /** Appliquée (ou sans effet, si un changement plus récent l'emportait déjà). */
@@ -56,6 +63,9 @@ class JournalApplier(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
 
+    /** Le même compte que [JournalPersistence.deferredBy], tenu à jour ici pour ne pas le refaire à chaque entrée. */
+    private val deferred = ConcurrentHashMap<String, DeferredSize>()
+
     /** Plusieurs [apply] dans une seule transaction : tout est gardé, ou rien. */
     suspend fun <R> inTransaction(block: suspend () -> R): R = persistence.transaction(block)
 
@@ -67,8 +77,7 @@ class JournalApplier(
             // Datée de plus d'un jour dans le futur : appliquée, elle l'emporterait à vie sur ses champs (AJI-87).
             // Gardée de côté et rejouée à chaque synchro, elle ne prend effet qu'une fois ce jour venu.
             type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION || isAhead(entry) -> {
-                persistence.recordEntry(entry, pushed = fromRemote, applied = false)
-                ApplyOutcome.DEFERRED
+                if (keepForLater(entry, fromRemote)) ApplyOutcome.DEFERRED else ApplyOutcome.REJECTED
             }
             !hasUnknownFields(entry, type) -> if (merge(entry, type)) {
                 persistence.recordEntry(entry, pushed = fromRemote, applied = true)
@@ -91,11 +100,11 @@ class JournalApplier(
             type == null || entry.schemaVersion > JournalEntry.SCHEMA_VERSION || isAhead(entry) -> ApplyOutcome.DEFERRED
             hasUnknownFields(entry, type) -> ApplyOutcome.DEFERRED
             !isWellFormed(entry) || !merge(entry, type) -> {
-                persistence.markApplied(entry.id)
+                settle(entry)
                 ApplyOutcome.REJECTED
             }
             else -> {
-                persistence.markApplied(entry.id)
+                settle(entry)
                 ApplyOutcome.APPLIED
             }
         }
@@ -111,8 +120,32 @@ class JournalApplier(
     private suspend fun applyKnownFields(entry: JournalEntry, type: EntityType, fromRemote: Boolean): ApplyOutcome {
         val known = JsonObject(entry.fields.filterKeys { knownField(type, it) })
         if (known.isNotEmpty() && !merge(entry.copy(fields = known), type)) return ApplyOutcome.REJECTED
+        val kept = keepForLater(entry, fromRemote)
+        if (known.isEmpty()) return if (kept) ApplyOutcome.DEFERRED else ApplyOutcome.REJECTED
+        // Plus de place pour le reste : ce qui est connu reste appliqué.
+        if (!kept) persistence.recordEntry(entry, pushed = fromRemote, applied = true)
+        return ApplyOutcome.APPLIED
+    }
+
+    /**
+     * Garde l'entrée jusqu'à une mise à jour, ou jusqu'au jour dont elle est datée. Rien ne dit ce qu'elle contient : au-delà
+     * d'un plafond par auteur, on refuse, pour qu'un membre ou le dossier ne remplisse pas le téléphone (AJI-115).
+     */
+    private suspend fun keepForLater(entry: JournalEntry, fromRemote: Boolean): Boolean {
+        val size = deferred[entry.authorId] ?: persistence.deferredBy(entry.authorId)
+        val after = DeferredSize(size.count + 1, size.chars + entry.fields.toString().length)
+        if (after.count > MAX_DEFERRED || after.chars > MAX_DEFERRED_CHARS) return false.also { deferred[entry.authorId] = size }
         persistence.recordEntry(entry, pushed = fromRemote, applied = false)
-        return if (known.isEmpty()) ApplyOutcome.DEFERRED else ApplyOutcome.APPLIED
+        deferred[entry.authorId] = after
+        return true
+    }
+
+    /** Après une transaction défaite : ce qu'elle avait compté n'est pas gardé. */
+    internal fun forgetSizes() = deferred.clear()
+
+    private suspend fun settle(entry: JournalEntry) {
+        persistence.markApplied(entry.id)
+        deferred.remove(entry.authorId)
     }
 
     /**
@@ -192,6 +225,10 @@ class JournalApplier(
         /** Comme Firebase et l'horloge : un jour d'avance, pas plus. */
         const val MAX_AHEAD_MILLIS = 24 * 60 * 60 * 1000L
         const val MAX_ID_LENGTH = 200
+
+        /** Par auteur. Largement de quoi attendre une mise à jour : un nouveau type d'entité sur 2 000 restos y tient. */
+        const val MAX_DEFERRED = 5_000
+        const val MAX_DEFERRED_CHARS = 5_000_000L
         const val MAX_FIELDS = 50
         const val MAX_FIELD_NAME = 64
         const val MAX_TEXT_LENGTH = 10_000
@@ -206,8 +243,10 @@ class JournalApplier(
  * la fait refuser, au lieu d'arrêter la synchro ou la restauration à chaque essai (AJI-40).
  * Les erreurs de la base (disque plein…) ne sont pas attrapées : l'entrée serait perdue.
  */
-suspend fun JournalApplier.applyReceived(entry: JournalEntry, fromRemote: Boolean): ApplyOutcome = try {
-    apply(entry, fromRemote)
+suspend fun JournalApplier.applyReceived(entry: JournalEntry, fromRemote: Boolean): ApplyOutcome = guarded { apply(entry, fromRemote) }
+
+private suspend fun guarded(one: suspend () -> ApplyOutcome): ApplyOutcome = try {
+    one()
 } catch (e: RuntimeException) {
     if (isEntryFault(e)) ApplyOutcome.REJECTED else throw e
 }
@@ -224,19 +263,27 @@ private class BatchAborted : RuntimeException()
  * entrée par entrée, pour ne refuser qu'elle sans rien garder à moitié écrit.
  * @return le résultat de chaque entrée, dans l'ordre.
  */
-suspend fun JournalApplier.applyAll(entries: List<JournalEntry>, fromRemote: Boolean): List<ApplyOutcome> = try {
-    inTransaction {
-        entries.map { entry ->
-            try {
-                apply(entry, fromRemote)
-            } catch (e: RuntimeException) {
-                if (isEntryFault(e)) throw BatchAborted() else throw e
+suspend fun JournalApplier.applyAll(entries: List<JournalEntry>, fromRemote: Boolean): List<ApplyOutcome> =
+    inBatch(entries) { apply(it, fromRemote) }
+
+/** Rejoue des entrées gardées pour plus tard, avec les mêmes garde-fous que leur réception (AJI-115). */
+suspend fun JournalApplier.replayAll(entries: List<JournalEntry>): List<ApplyOutcome> = inBatch(entries, ::replay)
+
+private suspend fun JournalApplier.inBatch(entries: List<JournalEntry>, one: suspend (JournalEntry) -> ApplyOutcome): List<ApplyOutcome> =
+    try {
+        inTransaction {
+            entries.map { entry ->
+                try {
+                    one(entry)
+                } catch (e: RuntimeException) {
+                    if (isEntryFault(e)) throw BatchAborted() else throw e
+                }
             }
         }
+    } catch (_: BatchAborted) {
+        forgetSizes()
+        entries.map { guarded { one(it) } }
     }
-} catch (_: BatchAborted) {
-    entries.map { applyReceived(it, fromRemote) }
-}
 
 /** Écrit les changements de ce téléphone : une entrée datée par l'horloge, signée par le membre. */
 class JournalWriter(

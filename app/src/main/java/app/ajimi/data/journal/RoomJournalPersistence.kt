@@ -19,6 +19,7 @@ import app.ajimi.data.local.ThemeListItemEntity
 import app.ajimi.data.local.TonightVoteEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.data.local.VisitPersonEntity
+import app.ajimi.domain.journal.DeferredSize
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.JournalPersistence
@@ -91,6 +92,8 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
     }
 
     override suspend fun markApplied(id: String) = journal.markApplied(id)
+
+    override suspend fun deferredBy(authorId: String): DeferredSize = journal.deferredBy(authorId)
 
     /** Les champs que l'entité de [type] sait garder, tels qu'ils s'écrivent dans le journal. */
     internal fun fieldsOf(type: EntityType): List<String> = adapter(type).serializer.descriptor.let { d ->

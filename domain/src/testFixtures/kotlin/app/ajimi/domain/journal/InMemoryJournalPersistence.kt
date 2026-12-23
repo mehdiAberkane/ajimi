@@ -53,6 +53,11 @@ class InMemoryJournalPersistence : JournalPersistence {
         entries[id]?.let { entries[id] = it.copy(third = true) }
     }
 
+    override suspend fun deferredBy(authorId: String): DeferredSize {
+        val kept = entries.values.filter { !it.third && it.first.authorId == authorId }
+        return DeferredSize(kept.size, kept.sumOf { it.first.fields.toString().length.toLong() })
+    }
+
     /** Les entrées locales pas encore envoyées, dans l'ordre de l'horloge. */
     fun pending(): List<JournalEntry> = entries.values.filter { !it.second }.map { it.first }.sortedBy { it.hlc }
 
