@@ -19,6 +19,7 @@ import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.sync.Sha256
 import app.ajimi.sync.crypto.NewerCipherFormatException
 import app.ajimi.sync.crypto.PassphraseFile
 import app.ajimi.sync.crypto.SealedFileException
@@ -219,7 +220,9 @@ class BackupImporter @Inject constructor(
                 else -> {
                     val sha = Backup.photoHash(entry.name) ?: return@contents
                     val bytes = zip.readAtMost(Backup.MAX_PHOTO_BYTES)
-                    val ok = bytes != null && runCatching { photoFiles.write(sha, bytes) }.isSuccess
+                    // Rangée sous l'empreinte calculée ici : le nom lu dans l'archive est comparé, jamais utilisé comme chemin.
+                    val actual = bytes?.let(Sha256::of)
+                    val ok = actual != null && actual == sha && runCatching { photoFiles.write(actual, bytes) }.isSuccess
                     if (ok) photos++ else badPhotos++
                 }
             }
