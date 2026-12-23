@@ -27,7 +27,7 @@ internal class FormDraft<T : Any>(handle: SavedStateHandle, serializer: KSeriali
     private data class Saved<T>(val initial: T, val current: T)
 
     private val savedSerializer = Saved.serializer(serializer)
-    private val saved: Saved<T>? = handle.get<Bundle>(KEY)?.getString(KEY)
+    private val saved: Saved<T>? = handle.get<Bundle>(SAVED_AS)?.getString(SAVED_AS)
         // Écrite par une autre version de l'app, elle peut ne plus se lire : on repart alors du formulaire vide.
         ?.let { text -> runCatching { json.decodeFromString(savedSerializer, text) }.getOrNull() }
 
@@ -38,11 +38,11 @@ internal class FormDraft<T : Any>(handle: SavedStateHandle, serializer: KSeriali
     var initial: T? = saved?.initial
 
     init {
-        handle.setSavedStateProvider(KEY) {
+        handle.setSavedStateProvider(SAVED_AS) {
             Bundle().apply {
                 val start = initial
                 val now = current()
-                if (start != null && now != null) putString(KEY, json.encodeToString(savedSerializer, Saved(start, now)))
+                if (start != null && now != null) putString(SAVED_AS, json.encodeToString(savedSerializer, Saved(start, now)))
             }
         }
     }
@@ -51,7 +51,7 @@ internal class FormDraft<T : Any>(handle: SavedStateHandle, serializer: KSeriali
     val changed: Boolean get() = current().let { it != null && initial != null && it != initial }
 
     private companion object {
-        const val KEY = "form"
+        const val SAVED_AS = "form"
         val json = Json { ignoreUnknownKeys = true }
     }
 }
