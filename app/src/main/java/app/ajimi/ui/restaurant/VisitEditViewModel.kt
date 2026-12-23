@@ -1,7 +1,6 @@
 package app.ajimi.ui.restaurant
 
 import android.net.Uri
-import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +17,7 @@ import app.ajimi.domain.visit.Money
 import app.ajimi.domain.visit.VisitDraft
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
+import app.ajimi.ui.components.FormDraft
 import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.VisitEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
 data class VisitEditState(
@@ -73,6 +72,8 @@ private data class SavedVisit(
     val criteria: Map<Criterion, Int>,
     val people: List<String>,
     val peopleQuery: String,
+    /** Sans elle, « garder en cours » disparaissait au retour de l'appareil photo. */
+    val inProgress: Boolean = false,
 )
 
 @HiltViewModel
@@ -98,11 +99,13 @@ class VisitEditViewModel @Inject constructor(
         .map { list -> list.map { it.name } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val form = FormDraft(savedStateHandle, SavedVisit.serializer()) { mutable.value.takeIf { it.loaded }?.let(::saved) }
+
+    /** Il y a une saisie à perdre. */
+    val changed: Boolean get() = form.changed
+
     init {
-        val saved = savedStateHandle.get<Bundle>(SAVED)?.getString(SAVED)?.let { Json.decodeFromString<SavedVisit>(it) }
-        savedStateHandle.setSavedStateProvider(SAVED) {
-            Bundle().apply { mutable.value.takeIf { it.loaded }?.let { putString(SAVED, saved(it)) } }
-        }
+        val saved = form.restored
         if (saved != null) {
             mutable.value = VisitEditState(
                 loaded = true,
@@ -111,22 +114,23 @@ class VisitEditViewModel @Inject constructor(
                 criteria = saved.criteria,
                 people = saved.people,
                 peopleQuery = saved.peopleQuery,
+                inProgress = saved.inProgress,
             )
         } else {
+            if (isNew) form.initial = saved(mutable.value)
             load()
         }
     }
 
-    private fun saved(state: VisitEditState): String = Json.encodeToString(
-        SavedVisit(
-            day = state.draft.dateEpochDay,
-            price = state.draft.price,
-            comment = state.draft.comment,
-            score = state.score,
-            criteria = state.criteria,
-            people = state.people,
-            peopleQuery = state.peopleQuery,
-        ),
+    private fun saved(state: VisitEditState) = SavedVisit(
+        day = state.draft.dateEpochDay,
+        price = state.draft.price,
+        comment = state.draft.comment,
+        score = state.score,
+        criteria = state.criteria,
+        people = state.people,
+        peopleQuery = state.peopleQuery,
+        inProgress = state.inProgress,
     )
 
     private fun load() {
@@ -135,9 +139,11 @@ class VisitEditViewModel @Inject constructor(
                 val visit = repository.get(id)
                 val draft = visit?.let { VisitDraft(it.dateEpochDay, Money.input(it.pricePaidCents), it.comment) }
                 val people = persons.peopleForVisit(id).map { it.name }
-                mutable.update {
+                val loaded = mutable.value.let {
                     it.copy(loaded = true, draft = draft ?: it.draft, people = people, inProgress = visit?.inProgress == true)
                 }
+                form.initial = saved(loaded)
+                mutable.update { loaded.copy(receipt = it.receipt) }
             }
         }
     }
@@ -209,9 +215,5 @@ class VisitEditViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    private companion object {
-        const val SAVED = "visit"
     }
 }

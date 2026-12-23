@@ -292,6 +292,10 @@
     <string name="restaurant_too_long">Un des champs est trop long.</string>
     <string name="restaurant_delete_title">Supprimer ce resto ?</string>
     <string name="restaurant_delete_body">Il disparaîtra du carnet, sur tous les téléphones. Les fichiers de ses photos seront effacés environ 30 jours plus tard.</string>
+    <string name="leave_title">Abandonner les modifications ?</string>
+    <string name="leave_body">Ce que tu as saisi n\'est pas enregistré.</string>
+    <string name="leave_yes">Abandonner</string>
+    <string name="leave_no">Continuer la saisie</string>
     <string name="save_failed">L\'enregistrement a échoué. Ta saisie est toujours là : réessaie.</string>
     <string name="edit">Modifier</string>
     <string name="delete">Supprimer</string>

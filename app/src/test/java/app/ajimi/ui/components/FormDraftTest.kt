@@ -1,0 +1,158 @@
+package app.ajimi.ui.components
+
+import android.annotation.SuppressLint
+import android.os.Bundle
+import androidx.lifecycle.SavedStateHandle
+import app.ajimi.data.CuisineRepository
+import app.ajimi.data.DishRepository
+import app.ajimi.data.DishWishRepository
+import app.ajimi.data.OutingRepository
+import app.ajimi.data.PersonRepository
+import app.ajimi.data.RatingWriter
+import app.ajimi.data.RestaurantRepository
+import app.ajimi.data.ShareInbox
+import app.ajimi.data.TestNotebook
+import app.ajimi.data.VisitRepository
+import app.ajimi.data.geo.AddressSearch
+import app.ajimi.data.geo.CurrentLocation
+import app.ajimi.data.receipt.ReceiptReader
+import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.restaurant.RestaurantFields
+import app.ajimi.domain.restaurant.SharedPlace
+import app.ajimi.domain.visit.VisitFields
+import app.ajimi.ui.outing.OutingEditViewModel
+import app.ajimi.ui.restaurant.DishEditViewModel
+import app.ajimi.ui.restaurant.RestaurantEditViewModel
+import app.ajimi.ui.restaurant.VisitEditViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Chaque formulaire retrouve sa saisie quand Android a fermé l'app entre-temps (AJI-129). */
+@OptIn(ExperimentalCoroutinesApi::class)
+@SuppressLint("RestrictedApi")
+@RunWith(RobolectricTestRunner::class)
+class FormDraftTest {
+    private val phone = TestNotebook(UuidV7.generate(), UuidV7.generate())
+    private val context = RuntimeEnvironment.getApplication()
+    private val ratings = RatingWriter(phone.db.visitDao(), phone.session)
+    private val restaurants = RestaurantRepository(phone.db.restaurantDao(), phone.session)
+    private val visits = VisitRepository(phone.db.visitDao(), phone.session, ratings)
+    private val wishes = DishWishRepository(phone.db.dishWishDao(), phone.session)
+    private val dishes = DishRepository(phone.db.dishDao(), phone.session, ratings, wishes)
+    private val outings = OutingRepository(phone.db.outingDao(), phone.session)
+    private val inbox = ShareInbox()
+
+    @BeforeTest
+    fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest
+    fun close() {
+        Dispatchers.resetMain()
+        phone.close()
+    }
+
+    private fun args(vararg values: Pair<String, Any?>) = SavedStateHandle(mapOf(*values))
+
+    /** Android ferme l'app : il ne reste que ce que l'écran a enregistré. */
+    private fun SavedStateHandle.afterKill() = SavedStateHandle.createHandle(savedStateProvider().saveState(), Bundle())
+
+    private fun restaurantForm(handle: SavedStateHandle) = RestaurantEditViewModel(
+        handle,
+        restaurants,
+        CuisineRepository(phone.db.cuisineDao(), phone.session),
+        inbox,
+        AddressSearch(),
+        CurrentLocation(context),
+    )
+
+    private fun visitForm(handle: SavedStateHandle) =
+        VisitEditViewModel(handle, visits, PersonRepository(phone.db.personDao(), phone.session), ReceiptReader(context), wishes)
+
+    private suspend fun resto() = restaurants.save(null, RestaurantFields("Chez Lu", "", "", "", null, emptyList(), "", ""))
+
+    @Test
+    fun `a shared place and what was typed on it survive, though the link is read once`() = runTest {
+        phone.start()
+        inbox.offer(
+            SharedPlace(name = "Takara", address = "1 rue Inventée", url = "https://example.org/x", latitude = 1.0, longitude = 2.0),
+        )
+        val handle = args("id" to null, "fromShare" to true)
+        val form = restaurantForm(handle)
+        assertFalse(form.changed, "préremplie, pas encore touchée")
+        assertEquals("Takara", restaurantForm(handle.afterKill()).state.value.draft.name)
+        form.edit { it.copy(note = "Le midi", priceLevel = 2) }
+        assertTrue(form.changed)
+
+        val back = restaurantForm(handle.afterKill())
+        assertEquals(form.state.value.draft, back.state.value.draft)
+        assertTrue(back.changed)
+        back.edit { it.copy(note = "", priceLevel = null) }
+        assertFalse(back.changed, "revenue à son point de départ")
+    }
+
+    @Test
+    fun `a visit in progress stays one, with its draft`() = runTest {
+        phone.start()
+        val resto = resto()
+        val visit = visits.save(null, resto, VisitFields(20_000, null, "À table"), inProgress = true)
+        val handle = args("restaurantId" to resto, "visitId" to visit)
+        val form = visitForm(handle)
+        form.state.first { it.loaded }
+        assertFalse(form.changed)
+        form.edit { it.copy(comment = "Très bon") }
+        form.addPerson("Camille")
+
+        val back = visitForm(handle.afterKill())
+        assertTrue(back.state.value.inProgress)
+        assertEquals("Très bon", back.state.value.draft.comment)
+        assertEquals(listOf("Camille"), back.state.value.people)
+        assertTrue(back.changed)
+    }
+
+    @Test
+    fun `a dish and an outing survive too`() = runTest {
+        phone.start()
+        val dishHandle = args("visitId" to "v1", "dishId" to null)
+        DishEditViewModel(dishHandle, dishes, wishes).apply {
+            assertFalse(changed)
+            name("Ramen")
+            score(8)
+        }
+        val dish = DishEditViewModel(dishHandle.afterKill(), dishes, wishes)
+        assertEquals("Ramen" to 8, dish.state.value.let { it.name to it.score })
+        assertTrue(dish.changed)
+
+        val resto = resto()
+        val outingHandle = args("id" to null, "dateEpochDay" to 20_500L, "restaurantId" to resto)
+        val form = OutingEditViewModel(outingHandle, outings, restaurants)
+        form.state.first { it.loaded }
+        assertFalse(form.changed)
+        form.time(12, 45)
+        form.note("Fenêtre")
+        val back = OutingEditViewModel(outingHandle.afterKill(), outings, restaurants)
+        assertEquals(form.state.value.draft, back.state.first { it.loaded }.draft)
+        assertEquals("Chez Lu", back.state.value.restaurant?.name)
+        assertTrue(back.changed)
+    }
+
+    @Test
+    fun `a draft from another version is dropped, not fatal`() = runTest {
+        phone.start()
+        val handle = args("visitId" to "v1", "dishId" to null, "form" to Bundle().apply { putString("form", "{\"autre\":1}") })
+        assertEquals("", DishEditViewModel(handle, dishes, wishes).state.value.name)
+    }
+}

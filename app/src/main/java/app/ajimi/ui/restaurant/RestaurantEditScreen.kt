@@ -52,11 +52,12 @@ import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
+import app.ajimi.ui.components.ConfirmLeave
 import app.ajimi.ui.components.SaveFailed
 import app.ajimi.ui.cuisine.CuisineField
 
 @Composable
-fun RestaurantEditScreen(onSaved: (String) -> Unit, viewModel: RestaurantEditViewModel = hiltViewModel()) {
+fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewModel: RestaurantEditViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cuisines by viewModel.cuisines.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -65,6 +66,7 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, viewModel: RestaurantEditVie
         if (granted) viewModel.locate() else viewModel.locationDenied()
     }
     if (!state.loaded) return
+    ConfirmLeave(viewModel.changed, onLeave = onLeave)
     val draft = state.draft
     state.search?.let { search ->
         AddressSearchDialog(
