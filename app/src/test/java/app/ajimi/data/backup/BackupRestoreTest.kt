@@ -13,6 +13,7 @@ import app.ajimi.domain.journal.HlcClock
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.NotebookStatus
+import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.sync.Sha256
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -173,10 +174,7 @@ class BackupRestoreTest {
     fun `bad lines and bad photos are counted, the rest comes back`() = runTest {
         fill()
         export()
-        val lines = ZipInputStream(file.inputStream()).use { zip ->
-            generateSequence { zip.nextEntry }.first { it.name == Backup.JOURNAL }
-            zip.readBytes().decodeToString().trim().lines()
-        }
+        val lines = journalLines()
         val foreign = Backup.encodeEntry(Backup.decodeEntry(lines.first())!!.copy(id = UuidV7.generate(), notebookId = UuidV7.generate()))
         val tooLong = "x".repeat(Backup.MAX_LINE_CHARS * 4 + 10)
         file.writeBytes(
@@ -219,6 +217,32 @@ class BackupRestoreTest {
     }
 
     @Test
+    fun `a cut or foreign backup leaves an empty phone without a notebook, and a good one then works`() = runTest {
+        fill()
+        export()
+        val good = file.readBytes()
+        val lines = journalLines()
+        val stranger = manifest(notebook, member = UuidV7.generate()) to lines
+        val withoutMember = manifest(notebook, memberA) to lines.filterNot { "\"member\"" in it }
+        val otherName = manifest(UuidV7.generate(), memberA) to lines
+        val bad = listOf(stranger, withoutMember, otherName).map { (first, journal) ->
+            zip(first, Backup.JOURNAL to journal.joinToString("\n"))
+        }
+        val cuts = listOf(0.3, 0.5, 0.7).map { good.copyOf((good.size * it).toInt()) }
+        TestNotebook("", "").use { empty ->
+            for (bytes in cuts + bad) {
+                file.writeBytes(bytes)
+                assertEquals(BackupRestore.Damaged, empty.restore())
+                assertEquals(NotebookStatus.NotConfigured, ObserveNotebookStatus(empty.meta)().first())
+                assertEquals(0, empty.db.backupDao().journalCount())
+            }
+            file.writeBytes(good)
+            assertEquals(BackupRestore.Done(applied = 9, duplicates = 0, rejected = 0, photos = 1, badPhotos = 0), empty.restore())
+            assertEquals(a.db.content(), empty.db.content())
+        }
+    }
+
+    @Test
     fun `the way back online is only in a sealed backup, and only read from one`() = runTest {
         val online = object : NoTransports() {
             val received = mutableListOf<String>()
@@ -241,13 +265,25 @@ class BackupRestoreTest {
         }
         assertEquals(listOf("accès secret"), online.received)
 
+        export()
         // Un zip en clair, que n'importe qui a pu écrire.
-        file.writeBytes(zip(manifest(notebook, memberA), Backup.ONLINE to "piège", Backup.JOURNAL to ""))
+        file.writeBytes(
+            zip(
+                manifest(notebook, memberA),
+                Backup.ONLINE to "piège",
+                Backup.JOURNAL to journalLines().first { "\"member\"" in it },
+            ),
+        )
         TestNotebook("", "").use { empty ->
             empty.syncRunner(online)
             assertNull((empty.restore() as BackupRestore.Done).online)
         }
         assertEquals(1, online.received.size)
+    }
+
+    private fun journalLines(): List<String> = ZipInputStream(file.inputStream()).use { zip ->
+        generateSequence { zip.nextEntry }.first { it.name == Backup.JOURNAL }
+        zip.readBytes().decodeToString().trim().lines()
     }
 
     private fun manifest(notebookId: String, member: String? = null) = Backup.MANIFEST to
