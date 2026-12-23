@@ -34,7 +34,9 @@ import app.ajimi.data.DishWishRepository
 import app.ajimi.data.local.DishWishEntity
 import app.ajimi.domain.dish.DishError
 import app.ajimi.domain.dish.DishForm
+import app.ajimi.ui.components.SaveFailed
 import app.ajimi.ui.components.ScoreRow
+import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.DishEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +57,8 @@ data class DishEditState(
     val score: Int? = null,
     val errors: Set<DishError> = emptySet(),
     val busy: Boolean = false,
+    /** Le dernier enregistrement a échoué : la saisie est gardée. */
+    val failed: Boolean = false,
 )
 
 @HiltViewModel
@@ -95,8 +99,8 @@ class DishEditViewModel @Inject constructor(
         when (val result = DishForm.validate(current.name, current.comment)) {
             is DishForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
             is DishForm.Result.Valid -> {
-                mutable.update { it.copy(busy = true) }
-                viewModelScope.launch {
+                mutable.update { it.copy(busy = true, failed = false) }
+                launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
                     val id = repository.save(route.dishId, route.visitId, result.fields)
                     repository.rate(id, current.score)
                     mutable.update { it.copy(busy = false) }
@@ -157,6 +161,7 @@ fun DishEditScreen(onDone: () -> Unit, viewModel: DishEditViewModel = hiltViewMo
         Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelLarge)
         ScoreRow(selected = state.score, onSelect = viewModel::score)
 
+        SaveFailed(state.failed)
         Button(onClick = { viewModel.save(onDone) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.save))
         }

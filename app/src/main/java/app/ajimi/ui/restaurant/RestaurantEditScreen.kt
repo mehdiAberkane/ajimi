@@ -52,6 +52,7 @@ import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
+import app.ajimi.ui.components.SaveFailed
 import app.ajimi.ui.cuisine.CuisineField
 
 @Composable
@@ -219,6 +220,7 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, viewModel: RestaurantEditVie
             Text(stringResource(R.string.restaurant_too_long), color = MaterialTheme.colorScheme.error)
         }
 
+        SaveFailed(state.failed)
         Button(onClick = { viewModel.save(onSaved) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.save))
         }

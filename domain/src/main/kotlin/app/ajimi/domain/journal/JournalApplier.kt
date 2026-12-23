@@ -97,8 +97,10 @@ class JournalApplier(
     }
 
     /** Vrai si l'horloge de l'entrée dépasse l'heure de ce téléphone de plus de [MAX_AHEAD_MILLIS]. */
-    private fun isAhead(entry: JournalEntry): Boolean {
-        val wall = Hlc.parse(entry.hlc)?.wallMillis ?: return false
+    private fun isAhead(entry: JournalEntry): Boolean = isAhead(entry.hlc)
+
+    private fun isAhead(hlc: String): Boolean {
+        val wall = Hlc.parse(hlc)?.wallMillis ?: return false
         return wall - now() > MAX_AHEAD_MILLIS
     }
 
@@ -106,7 +108,9 @@ class JournalApplier(
     private suspend fun merge(entry: JournalEntry, type: EntityType): Boolean {
         val result = JournalMerge.merge(
             persistence.loadState(type, entry.entityId),
-            persistence.loadClocks(type, entry.entityId),
+            // Un champ écrit par ce téléphone quand sa date était fausse, loin dans le futur, ne doit pas rester gelé une fois
+            // la date corrigée (AJI-111). Les autres téléphones, eux, ont mis cette entrée de côté.
+            persistence.loadClocks(type, entry.entityId).filterValues { !isAhead(it) },
             entry,
         )
         if (result.changed) {

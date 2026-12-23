@@ -53,6 +53,7 @@ import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.domain.outing.OutingError
 import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.Reminder
+import app.ajimi.ui.components.SaveFailed
 import app.ajimi.ui.restaurant.epochDayToUtcMillis
 import app.ajimi.ui.restaurant.formatDay
 import app.ajimi.ui.restaurant.utcMillisToEpochDay
@@ -113,6 +114,7 @@ fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltVi
         Text(stringResource(R.string.outing_reminder), style = MaterialTheme.typography.labelLarge)
         ReminderChoice(state.draft.reminder, viewModel::reminder)
 
+        SaveFailed(state.failed)
         Button(onClick = save, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.save))
         }

@@ -20,6 +20,7 @@ import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedPlace
 import app.ajimi.domain.restaurant.Tags
+import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.RestaurantEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,8 @@ data class RestaurantEditState(
     val draft: RestaurantDraft = RestaurantDraft(),
     val errors: Set<RestaurantError> = emptySet(),
     val busy: Boolean = false,
+    /** Le dernier enregistrement a échoué : la saisie est gardée. */
+    val failed: Boolean = false,
     /** Non nul quand la fenêtre de recherche d'adresse est ouverte. */
     val search: AddressSearchState? = null,
     val location: LocationState = LocationState.IDLE,
@@ -188,8 +191,8 @@ class RestaurantEditViewModel @Inject constructor(
         when (val result = RestaurantForm.validate(current.draft)) {
             is RestaurantForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
             is RestaurantForm.Result.Valid -> {
-                mutable.update { it.copy(busy = true) }
-                viewModelScope.launch {
+                mutable.update { it.copy(busy = true, failed = false) }
+                launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
                     val cuisine = result.fields.cuisine
                     if (Cuisines.key(cuisine) != Cuisines.key(initialCuisine)) cuisineRepository.add(cuisine)
                     val savedId = repository.save(id, result.fields)

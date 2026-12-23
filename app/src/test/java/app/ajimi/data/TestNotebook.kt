@@ -42,6 +42,9 @@ class TestNotebook(val notebookId: String, val memberId: String) : AutoCloseable
     var syncRequests = 0
         private set
     val session = NotebookSession(db, persistence, status) { syncRequests++ }
+
+    /** La même base après un redémarrage de l'app. */
+    fun newSession() = NotebookSession(db, persistence, status) { syncRequests++ }
     private var runner: SyncRunner = syncRunner(NoTransports())
     val exporter get() = BackupExporter(context, db.backupDao(), db.photoDao(), photos, status, runner)
     val importer get() = BackupImporter(context, session, photos, status, meta, runner)

@@ -38,6 +38,9 @@ data class Hlc(val wallMillis: Long, val counter: Int, val node: String) : Compa
  * Distribue des [Hlc] toujours croissantes pour ce téléphone, même si son heure recule,
  * et avance après chaque changement reçu d'un autre membre.
  *
+ * Seule exception : une heure mémorisée à plus de [maxDriftMillis] dans le futur vient d'un téléphone qui a été mal
+ * réglé. La garder ferait refuser tout ce qu'il écrit jusqu'à ce que ce jour vienne : on repart de l'heure réelle (AJI-111).
+ *
  * @param maxDriftMillis un changement reçu daté de plus loin dans le futur est refusé par [receive],
  *   pour qu'un téléphone mal réglé ne bloque pas l'horloge des autres.
  */
@@ -52,6 +55,7 @@ class HlcClock(
     @Synchronized
     fun now(): Hlc {
         val wall = wallClock()
+        forgetFuture(wall)
         last = if (wall > last.wallMillis) Hlc(wall, 0, node) else next(last.wallMillis, last.counter + 1)
         return last
     }
@@ -65,6 +69,7 @@ class HlcClock(
     fun receive(remote: Hlc): Boolean {
         val wall = wallClock()
         if (remote.wallMillis - wall > maxDriftMillis || remote.counter >= Hlc.MAX_COUNTER) return false
+        forgetFuture(wall)
         val maxWall = maxOf(wall, last.wallMillis, remote.wallMillis)
         val counter = when {
             maxWall == last.wallMillis && maxWall == remote.wallMillis -> maxOf(last.counter, remote.counter) + 1
@@ -76,9 +81,18 @@ class HlcClock(
         return true
     }
 
+    private fun forgetFuture(wall: Long) {
+        if (last.wallMillis - wall > maxDriftMillis) last = Hlc(0, 0, node)
+    }
+
     /** Le compteur plein, on passe à la milliseconde suivante plutôt que de lever (AJI-40). */
     private fun next(wall: Long, counter: Int): Hlc = if (counter > Hlc.MAX_COUNTER) Hlc(wall + 1, 0, node) else Hlc(wall, counter, node)
 
     @Synchronized
     fun last(): Hlc = last
+
+    companion object {
+        /** La plus grande heure mémorisée qu'on puisse reprendre à [wall], sous la forme de [Hlc.encode]. */
+        fun ceiling(wall: Long): String = Hlc(wall + JournalApplier.MAX_AHEAD_MILLIS, Hlc.MAX_COUNTER, "z".repeat(64)).encode()
+    }
 }
