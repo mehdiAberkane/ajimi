@@ -127,7 +127,6 @@ class DishEditViewModel @Inject constructor(
                 launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
                     val id = repository.save(route.dishId, route.visitId, result.fields)
                     repository.rate(id, current.score)
-                    mutable.update { it.copy(busy = false) }
                     onDone()
                 }
             }
@@ -136,7 +135,9 @@ class DishEditViewModel @Inject constructor(
 
     fun delete(onDone: () -> Unit) {
         val id = route.dishId ?: return
-        viewModelScope.launch {
+        if (mutable.value.busy) return
+        mutable.update { it.copy(busy = true, failed = false) }
+        launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
             repository.delete(id)
             onDone()
         }

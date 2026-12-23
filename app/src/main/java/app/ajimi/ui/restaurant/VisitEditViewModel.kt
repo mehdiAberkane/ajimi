@@ -210,7 +210,6 @@ class VisitEditViewModel @Inject constructor(
                             }
                         }
                     }
-                    mutable.update { it.copy(busy = false) }
                     onSaved()
                 }
             }

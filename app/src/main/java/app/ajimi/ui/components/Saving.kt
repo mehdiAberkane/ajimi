@@ -11,7 +11,10 @@ import app.ajimi.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** Enregistre un formulaire : un échec (carnet, base pleine…) appelle [onFailed] au lieu d'arrêter l'app (AJI-111). */
+/**
+ * Enregistre un formulaire : un échec (carnet, base pleine…) appelle [onFailed] au lieu d'arrêter l'app (AJI-111).
+ * Le formulaire reste occupé après un succès : l'écran se ferme, et un second appui n'enregistre pas une deuxième fois (AJI-130).
+ */
 internal fun ViewModel.launchSave(onFailed: () -> Unit, save: suspend () -> Unit) {
     viewModelScope.launch {
         try {

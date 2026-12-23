@@ -215,11 +215,9 @@ class RestaurantDetailViewModel @Inject constructor(
         viewModelScope.launch { onCreated(themeLists.findOrCreate(name)) }
     }
 
-    fun delete(onDone: () -> Unit) {
-        viewModelScope.launch {
-            repository.delete(id)
-            onDone()
-        }
+    /** L'écran se ferme quand la fiche passe à [RestaurantDetailState.Gone], supprimée ici ou ailleurs : une seule sortie. */
+    fun delete() {
+        viewModelScope.launch { repository.delete(id) }
     }
 
     fun rate(visitId: String, score: Int?) {

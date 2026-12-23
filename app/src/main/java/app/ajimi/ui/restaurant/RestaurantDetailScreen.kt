@@ -210,7 +210,7 @@ fun RestaurantDetailScreen(
             body = R.string.restaurant_delete_body,
             onConfirm = {
                 confirmDelete = false
-                viewModel.delete(onGone)
+                viewModel.delete()
             },
             onDismiss = { confirmDelete = false },
         )

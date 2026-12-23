@@ -204,7 +204,6 @@ class RestaurantEditViewModel @Inject constructor(
                     // Le type de la fiche à l'ouverture : seul un type choisi ici peut rejoindre la liste.
                     if (Cuisines.key(cuisine) != Cuisines.key(form.initial?.cuisine.orEmpty())) cuisineRepository.add(cuisine)
                     val savedId = repository.save(id, result.fields)
-                    mutable.update { it.copy(busy = false) }
                     onSaved(savedId)
                 }
             }

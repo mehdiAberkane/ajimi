@@ -198,7 +198,6 @@ class OutingEditViewModel @Inject constructor(
                 mutable.update { it.copy(busy = true, failed = false) }
                 launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
                     outings.save(route.id, result.fields)
-                    mutable.update { it.copy(busy = false) }
                     onDone()
                 }
             }
@@ -207,7 +206,9 @@ class OutingEditViewModel @Inject constructor(
 
     fun delete(onDone: () -> Unit) {
         val id = route.id ?: return
-        viewModelScope.launch {
+        if (mutable.value.busy) return
+        mutable.update { it.copy(busy = true, failed = false) }
+        launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
             outings.delete(id)
             onDone()
         }

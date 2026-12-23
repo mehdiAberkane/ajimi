@@ -22,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -133,7 +135,11 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                 navigationIcon = {
                     if (currentTab == null) {
                         // Comme le retour du téléphone : un formulaire peut demander avant de perdre la saisie (AJI-129).
-                        IconButton(onClick = { if (navController.previousBackStackEntry != null) back?.onBackPressed() }) {
+                        IconButton(onClick = {
+                            // Pas pendant le passage d'un écran à l'autre : un second appui fermerait aussi le suivant.
+                            val shown = backStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
+                            if (shown && navController.previousBackStackEntry != null) back?.onBackPressed()
+                        }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     }
@@ -163,7 +169,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         },
         floatingActionButton = {
             if (currentTab == TopLevelTab.TO_TRY || currentTab == TopLevelTab.TRIED) {
-                FloatingActionButton(onClick = { navController.navigate(RestaurantEditRoute()) }) {
+                FloatingActionButton(onClick = { navController.go(backStackEntry, RestaurantEditRoute()) }) {
                     Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.restaurant_add))
                 }
             }
@@ -175,74 +181,88 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             // Les marges du cadre sont consommées, pour que le clavier ne les ajoute pas une seconde fois.
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
-            val open = { id: String -> navController.navigate(RestaurantRoute(id)) }
-            composable<ToTryRoute> {
-                RestaurantListScreen(tried = false, onOpen = open, onNearby = { navController.navigate(NearbyRoute) })
+            // Chaque écran ouvre et ferme en son nom : un second appui, quand il n'est plus devant, est ignoré (AJI-130).
+            fun NavBackStackEntry.go(route: Any) = navController.go(this, route)
+            fun NavBackStackEntry.leave() = navController.leave(this)
+            fun NavBackStackEntry.openRestaurant(id: String) = go(RestaurantRoute(id))
+            composable<ToTryRoute> { entry ->
+                RestaurantListScreen(tried = false, onOpen = entry::openRestaurant, onNearby = { entry.go(NearbyRoute) })
             }
-            composable<NearbyRoute> { NearbyScreen(onOpen = open) }
-            composable<TriedRoute> { RestaurantListScreen(tried = true, onOpen = open) }
-            composable<TonightRoute> { TonightScreen(onOpen = open) }
-            composable<MapRoute> { MapScreen(onOpen = open) }
-            composable<CalendarRoute> {
+            composable<NearbyRoute> { entry -> NearbyScreen(onOpen = entry::openRestaurant) }
+            composable<TriedRoute> { entry -> RestaurantListScreen(tried = true, onOpen = entry::openRestaurant) }
+            composable<TonightRoute> { entry -> TonightScreen(onOpen = entry::openRestaurant) }
+            composable<MapRoute> { entry -> MapScreen(onOpen = entry::openRestaurant) }
+            composable<CalendarRoute> { entry ->
                 CalendarScreen(
-                    onPlan = { day -> navController.navigate(OutingEditRoute(dateEpochDay = day)) },
-                    onOpen = { id -> navController.navigate(OutingEditRoute(id = id)) },
+                    onPlan = { day -> entry.go(OutingEditRoute(dateEpochDay = day)) },
+                    onOpen = { id -> entry.go(OutingEditRoute(id = id)) },
                 )
             }
-            composable<OutingEditRoute> { OutingEditScreen(onDone = { navController.popBackStack() }) }
-            composable<SettingsRoute> {
+            composable<OutingEditRoute> { entry -> OutingEditScreen(onDone = entry::leave) }
+            composable<SettingsRoute> { entry ->
                 SettingsScreen(
-                    onPeople = { navController.navigate(PeopleRoute) },
-                    onCuisines = { navController.navigate(CuisinesRoute) },
-                    onLists = { navController.navigate(ThemeListsRoute) },
-                    onDuplicates = { navController.navigate(DuplicatesRoute) },
-                    onImport = { navController.navigate(TakeoutImportRoute) },
-                    onStats = { navController.navigate(StatsRoute) },
-                    onAchievements = { navController.navigate(AchievementsRoute) },
-                    onBackup = { navController.navigate(BackupRoute) },
-                    onDevices = { navController.navigate(DevicesRoute) },
-                    onAppearance = { navController.navigate(AppearanceRoute) },
+                    onPeople = { entry.go(PeopleRoute) },
+                    onCuisines = { entry.go(CuisinesRoute) },
+                    onLists = { entry.go(ThemeListsRoute) },
+                    onDuplicates = { entry.go(DuplicatesRoute) },
+                    onImport = { entry.go(TakeoutImportRoute) },
+                    onStats = { entry.go(StatsRoute) },
+                    onAchievements = { entry.go(AchievementsRoute) },
+                    onBackup = { entry.go(BackupRoute) },
+                    onDevices = { entry.go(DevicesRoute) },
+                    onAppearance = { entry.go(AppearanceRoute) },
                 )
             }
             composable<AchievementsRoute> { AchievementsScreen() }
-            composable<StatsRoute> { StatsScreen(onOpen = open) }
-            composable<TakeoutImportRoute> {
-                TakeoutImportScreen(onDuplicates = { navController.navigate(DuplicatesRoute) })
+            composable<StatsRoute> { entry -> StatsScreen(onOpen = entry::openRestaurant) }
+            composable<TakeoutImportRoute> { entry ->
+                TakeoutImportScreen(onDuplicates = { entry.go(DuplicatesRoute) })
             }
-            composable<DuplicatesRoute> { DuplicatesScreen(onOpen = open) }
+            composable<DuplicatesRoute> { entry -> DuplicatesScreen(onOpen = entry::openRestaurant) }
             composable<BackupRoute> { BackupScreen() }
             composable<AppearanceRoute> { AppearanceScreen() }
             composable<CuisinesRoute> { CuisinesScreen() }
             composable<ThemeListsRoute> { ThemeListsScreen() }
             composable<DevicesRoute> { DevicesScreen() }
-            composable<PeopleRoute> { PeopleScreen(onOpen = { id -> navController.navigate(PersonRoute(id)) }) }
-            composable<PersonRoute> { PersonScreen(onOpenRestaurant = open, onGone = { navController.popBackStack() }) }
-            composable<RestaurantRoute> {
+            composable<PeopleRoute> { entry -> PeopleScreen(onOpen = { id -> entry.go(PersonRoute(id)) }) }
+            composable<PersonRoute> { entry -> PersonScreen(onOpenRestaurant = entry::openRestaurant, onGone = entry::leave) }
+            composable<RestaurantRoute> { entry ->
                 RestaurantDetailScreen(
-                    onEdit = { id -> navController.navigate(RestaurantEditRoute(id)) },
-                    onAddVisit = { id -> navController.navigate(VisitEditRoute(id)) },
-                    onEditVisit = { id, visitId -> navController.navigate(VisitEditRoute(id, visitId)) },
-                    onDish = { visitId, dishId -> navController.navigate(DishEditRoute(visitId, dishId)) },
-                    onPlan = { id -> navController.navigate(OutingEditRoute(restaurantId = id)) },
-                    onGone = { navController.popBackStack() },
+                    onEdit = { id -> entry.go(RestaurantEditRoute(id)) },
+                    onAddVisit = { id -> entry.go(VisitEditRoute(id)) },
+                    onEditVisit = { id, visitId -> entry.go(VisitEditRoute(id, visitId)) },
+                    onDish = { visitId, dishId -> entry.go(DishEditRoute(visitId, dishId)) },
+                    onPlan = { id -> entry.go(OutingEditRoute(restaurantId = id)) },
+                    onGone = entry::leave,
                 )
             }
-            composable<DishEditRoute> { DishEditScreen(onDone = { navController.popBackStack() }) }
-            composable<VisitEditRoute> { VisitEditScreen(onSaved = { navController.popBackStack() }) }
+            composable<DishEditRoute> { entry -> DishEditScreen(onDone = entry::leave) }
+            composable<VisitEditRoute> { entry -> VisitEditScreen(onSaved = entry::leave) }
             composable<RestaurantEditRoute> { entry ->
                 val editing = entry.toRoute<RestaurantEditRoute>().id != null
                 RestaurantEditScreen(
-                    onLeave = { navController.popBackStack() },
+                    onLeave = entry::leave,
                     onSaved = { id ->
                         // Après une création, on arrive sur la fiche ; après une modification, on y revient.
-                        navController.popBackStack()
-                        if (!editing) navController.navigate(RestaurantRoute(id))
+                        if (entry.leave() && !editing) navController.navigate(RestaurantRoute(id))
                     },
                 )
             }
         }
     }
 }
+
+/** Ouvre [route] depuis l'écran [from], s'il est au premier plan : deux appuis rapprochés n'ouvrent qu'un écran. */
+private fun NavHostController.go(from: NavBackStackEntry?, route: Any) {
+    if (from?.lifecycle?.currentState == Lifecycle.State.RESUMED) navigate(route)
+}
+
+/**
+ * Ferme l'écran [entry], s'il est encore le dernier ouvert : le fermer deux fois fermerait aussi celui d'avant. Même avec
+ * l'app en arrière-plan, pour ne pas y retrouver un formulaire déjà enregistré.
+ * @return faux s'il était déjà fermé.
+ */
+private fun NavHostController.leave(entry: NavBackStackEntry): Boolean = currentBackStackEntry?.id == entry.id && popBackStack()
 
 /** Cette fiche, cette sortie ou les succès : déjà à l'écran. */
 private fun NavHostController.isShowing(route: Any): Boolean {
