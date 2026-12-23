@@ -92,6 +92,11 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
 
     override suspend fun markApplied(id: String) = journal.markApplied(id)
 
+    /** Les champs que l'entité de [type] sait garder, tels qu'ils s'écrivent dans le journal. */
+    internal fun fieldsOf(type: EntityType): List<String> = adapter(type).serializer.descriptor.let { d ->
+        (0 until d.elementsCount).map(d::getElementName)
+    }
+
     private fun adapter(type: EntityType): Adapter<*> = adapters.getValue(type)
 
     private suspend fun <T> Adapter<T>.loadJson(id: String): JsonObject? =

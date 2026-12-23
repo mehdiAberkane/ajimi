@@ -35,7 +35,8 @@ import java.time.ZoneOffset
  * Le dossier ou le serveur de synchro peut contenir des entrées forgées : une date hors de portée de
  * `LocalDate` ou un horodatage qui déborde ferait planter l'écran ou le démarrage à chaque lancement.
  * On refuse donc à la réception toute valeur que l'app ne pourrait pas produire elle-même.
- * Un champ inconnu (ajouté par une version plus récente) n'est pas contrôlé ici, seulement borné en taille.
+ * Un champ inconnu (ajouté par une version plus récente) n'est pas contrôlé ici, seulement borné en taille : l'entrée
+ * attend une mise à jour de l'app (AJI-112).
  */
 object FieldBounds {
     /** Les jours qu'un sélecteur de date permet de choisir (1900 à 2100). */
@@ -174,6 +175,9 @@ object FieldBounds {
      * reçue avant ces contrôles, ne fait plus planter l'écran ou le calcul qui la lit.
      */
     fun day(epochDay: Long): LocalDate = LocalDate.ofEpochDay(epochDay.coerceIn(FIRST_DAY, LAST_DAY))
+
+    /** Vrai si cette version de l'app connaît ce champ. Chaque champ d'une entité doit être dans [rules] : un test le vérifie. */
+    fun knows(type: EntityType, field: String): Boolean = field in rules.getValue(type)
 
     /** Vrai si chaque champ connu de [type] a une valeur que l'app aurait pu écrire. */
     fun accepts(type: EntityType, fields: Map<String, JsonElement>): Boolean {

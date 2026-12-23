@@ -359,6 +359,40 @@ class JournalApplierTest {
     }
 
     @Test
+    fun `a field from a newer version waits for an update, and what is known applies at once`() = runTest {
+        val store = InMemoryJournalPersistence()
+        val applier = JournalApplier(store, "nb")
+        val both = remote(
+            "member-b",
+            EntityType.DISH,
+            "d1",
+            buildJsonObject {
+                put("name", "Ramen")
+                put("spiciness", 99_999)
+            },
+        )
+        val only = remote("member-b", EntityType.DISH, "d1", buildJsonObject { put("spiciness", 3) })
+        assertEquals(ApplyOutcome.APPLIED, applier.apply(both, true))
+        assertEquals(ApplyOutcome.DEFERRED, applier.apply(only, true))
+        val dish = EntityType.DISH to "d1"
+        assertEquals(setOf("id", "name"), store.states.getValue(dish).keys)
+        assertEquals(setOf("name"), store.clocks.getValue(dish).keys)
+        assertFalse(store.entries.getValue(both.id).third || store.entries.getValue(only.id).third)
+        assertEquals(ApplyOutcome.DEFERRED, applier.replay(both))
+        // Une valeur impossible dans un champ connu fait toujours refuser l'entrée.
+        val bad = remote(
+            "member-b",
+            EntityType.DISH,
+            "d1",
+            buildJsonObject {
+                put("name", 3)
+                put("spiciness", 3)
+            },
+        )
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(bad, true))
+    }
+
+    @Test
     fun `values at the edges of what the app writes are accepted`() = runTest {
         val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
         val good: List<Pair<EntityType, JsonObject>> = listOf(
@@ -390,8 +424,6 @@ class JournalApplierTest {
                 put("width", 1600)
                 put("height", 1200)
             },
-            // Un champ inconnu (version plus récente) n'est pas contrôlé ici.
-            EntityType.DISH to buildJsonObject { put("spiciness", 99_999) },
         )
         good.forEachIndexed { i, (type, fields) ->
             assertEquals(ApplyOutcome.APPLIED, applier.apply(remote("member-b", type, "e$i", fields), true), "$type $fields")
