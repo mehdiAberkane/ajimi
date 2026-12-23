@@ -13,6 +13,7 @@ import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.OutingTime
 import app.ajimi.domain.outing.Reminder
 import app.ajimi.domain.text.TextKey
+import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.OutingEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,8 @@ data class OutingEditState(
     val suggestions: List<RestaurantChoice> = emptyList(),
     val errors: Set<OutingError> = emptySet(),
     val busy: Boolean = false,
+    /** Le dernier enregistrement a échoué : la saisie est gardée. */
+    val failed: Boolean = false,
 )
 
 /** Les restos du carnet dont le nom contient [query], accents et casse ignorés. */
@@ -156,8 +159,8 @@ class OutingEditViewModel @Inject constructor(
         when (val result = OutingForm.validate(current.draft)) {
             is OutingForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
             is OutingForm.Result.Valid -> {
-                mutable.update { it.copy(busy = true) }
-                viewModelScope.launch {
+                mutable.update { it.copy(busy = true, failed = false) }
+                launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
                     outings.save(route.id, result.fields)
                     mutable.update { it.copy(busy = false) }
                     onDone()

@@ -40,6 +40,9 @@ class NotebookSession @Inject constructor(
     private val quiet = AtomicInteger()
     private var cached: Pair<NotebookStatus.Configured, Parts>? = null
 
+    /** L'heure du téléphone. `internal` pour que les tests la règlent mal. */
+    internal var wallClock: () -> Long = System::currentTimeMillis
+
     class Parts(val clock: HlcClock, val applier: JournalApplier, val writer: JournalWriter)
 
     /**
@@ -52,9 +55,9 @@ class NotebookSession @Inject constructor(
         val status = observeStatus().first() as? NotebookStatus.Configured
             ?: error("Carnet pas encore configuré")
         cached?.takeIf { it.first == status }?.let { return it.second }
-        val last = db.journalDao().maxHlc()?.let(Hlc::parse)
-        val clock = HlcClock(status.memberId, initial = last?.let { Hlc(it.wallMillis, it.counter, status.memberId) })
-        val applier = JournalApplier(persistence, status.notebookId)
+        val last = db.journalDao().maxHlc(HlcClock.ceiling(wallClock()))?.let(Hlc::parse)
+        val clock = HlcClock(status.memberId, { wallClock() }, initial = last?.let { Hlc(it.wallMillis, it.counter, status.memberId) })
+        val applier = JournalApplier(persistence, status.notebookId, now = { wallClock() })
         Parts(clock, applier, JournalWriter(applier, clock, status.notebookId, status.memberId))
             .also { cached = status to it }
     }

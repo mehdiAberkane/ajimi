@@ -87,8 +87,9 @@ interface JournalDao {
     @Query("UPDATE journal SET applied = 1 WHERE id = :id")
     suspend fun markApplied(id: String)
 
-    @Query("SELECT MAX(hlc) FROM journal")
-    suspend fun maxHlc(): String?
+    /** La dernière heure du journal, jusqu'à [ceiling] : ni les entrées mises de côté, ni celles d'une date fausse (AJI-111). */
+    @Query("SELECT MAX(hlc) FROM journal WHERE applied = 1 AND hlc <= :ceiling")
+    suspend fun maxHlc(ceiling: String): String?
 
     @Query("SELECT field, hlc FROM field_clock WHERE entityType = :type AND entityId = :id")
     suspend fun clocks(type: String, id: String): List<FieldClockRow>

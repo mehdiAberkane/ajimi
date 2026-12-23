@@ -18,6 +18,7 @@ import app.ajimi.domain.visit.Money
 import app.ajimi.domain.visit.VisitDraft
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
+import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.VisitEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.NonCancellable
@@ -48,6 +49,8 @@ data class VisitEditState(
     val receipt: ReceiptState = ReceiptState.None,
     val errors: Set<VisitError> = emptySet(),
     val busy: Boolean = false,
+    /** Le dernier enregistrement a échoué : la saisie est gardée. */
+    val failed: Boolean = false,
     /** La visite modifiée est « en cours » (AJI-99) : on peut la terminer ou la garder ainsi. */
     val inProgress: Boolean = false,
 )
@@ -186,8 +189,8 @@ class VisitEditViewModel @Inject constructor(
         when (val result = VisitForm.validate(current.draft, today())) {
             is VisitForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
             is VisitForm.Result.Valid -> {
-                mutable.update { it.copy(busy = true) }
-                viewModelScope.launch {
+                mutable.update { it.copy(busy = true, failed = false) }
+                launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
                     val keep = if (isNew || current.inProgress) inProgress else null
                     // Une seule transaction (AJI-92) : quitter l'écran au milieu ne laisse pas une visite sans ses notes.
                     withContext(NonCancellable) {

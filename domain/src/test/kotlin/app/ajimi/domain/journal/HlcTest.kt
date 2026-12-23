@@ -36,6 +36,20 @@ class HlcTest {
     }
 
     @Test
+    fun `a clock left far in the future starts again from the real time`() {
+        val year = 365 * 24 * 60 * 60 * 1000L
+        var wall = 1_000L + year
+        val clock = HlcClock("a", { wall })
+        clock.now()
+        wall = 1_000
+        assertEquals(Hlc(1_000, 0, "a"), clock.now())
+        assertEquals(Hlc(1_000, 1, "a"), clock.now())
+        val restarted = HlcClock("a", { wall }, initial = Hlc(wall + year, 3, "a"))
+        assertTrue(restarted.receive(Hlc(2_000, 0, "b")))
+        assertEquals(Hlc(2_000, 2, "a"), restarted.now())
+    }
+
+    @Test
     fun `receiving a remote change moves the clock past it`() {
         val clock = HlcClock("a", { 1_000L })
         val remote = Hlc(9_000, 3, "b")

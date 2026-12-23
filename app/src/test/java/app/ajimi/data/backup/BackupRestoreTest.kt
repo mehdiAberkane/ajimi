@@ -9,6 +9,7 @@ import app.ajimi.data.sync.OnlineRestore
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.backup.BackupManifest
 import app.ajimi.domain.journal.EntityType
+import app.ajimi.domain.journal.HlcClock
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.NotebookStatus
@@ -129,7 +130,7 @@ class BackupRestoreTest {
         otherPhone { b ->
             b.restore()
             val entry = b.put(EntityType.RESTAURANT, "r1", "name" to "Après")
-            assertEquals(entry.hlc, b.db.journalDao().maxHlc())
+            assertEquals(entry.hlc, b.db.journalDao().maxHlc(HlcClock.ceiling(System.currentTimeMillis())))
             assertEquals("Après", b.db.entityDao().restaurant("r1")!!.name)
         }
     }

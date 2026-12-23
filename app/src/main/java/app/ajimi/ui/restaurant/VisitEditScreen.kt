@@ -37,6 +37,7 @@ import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.components.CriteriaScores
 import app.ajimi.ui.components.PeoplePicker
+import app.ajimi.ui.components.SaveFailed
 import app.ajimi.ui.components.ScoreRow
 
 @Composable
@@ -118,6 +119,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
 
         // À table, on peut garder la visite « en cours » et la compléter plus tard, depuis n'importe quel téléphone (AJI-99).
         val canStayOpen = viewModel.isNew || state.inProgress
+        SaveFailed(state.failed)
         Button(onClick = { viewModel.save(onSaved) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (state.inProgress) R.string.visit_finish else R.string.save))
         }
