@@ -3,6 +3,7 @@ package app.ajimi.ui.journey
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -95,6 +96,30 @@ class KeyJourneysTest {
             onNodeWithText("Nom").performTextInput("Chez Personne")
             onNodeWithText("Enregistrer").performScrollTo().performClick()
             waitUntilShown("Ajouter une visite")
+        }
+    }
+
+    @Test
+    fun deletingARestaurantReturnsToTheList() {
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+            waitUntilShown("À tester")
+            onNodeWithContentDescription("Ajouter un resto").performClick()
+            waitUntilShown("Nom")
+            onNodeWithText("Nom").performTextInput("Chez Personne")
+            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            waitUntilShown("Ajouter une visite")
+
+            onNodeWithText("Supprimer").performScrollTo().performClick()
+            waitUntilShown("Annuler")
+            onAllNodesWithText("Supprimer").onLast().performClick()
+            waitUntilGone("Ajouter une visite")
+            waitUntilShown("Testés")
+            waitForIdle()
+            onNodeWithContentDescription("Ajouter un resto").assertExists()
+            onNodeWithText("Chez Personne").assertDoesNotExist()
         }
     }
 

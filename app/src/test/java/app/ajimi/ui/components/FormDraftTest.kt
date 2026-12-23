@@ -26,6 +26,7 @@ import app.ajimi.ui.restaurant.RestaurantEditViewModel
 import app.ajimi.ui.restaurant.VisitEditViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -34,6 +35,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.time.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -147,6 +149,35 @@ class FormDraftTest {
         assertEquals(form.state.value.draft, back.state.first { it.loaded }.draft)
         assertEquals("Chez Lu", back.state.value.restaurant?.name)
         assertTrue(back.changed)
+    }
+
+    @Test
+    fun `two close taps save once, and delete once`() = runTest {
+        phone.start()
+        val resto = resto()
+        val visit = visitForm(args("restaurantId" to resto, "visitId" to null))
+        val saved = MutableStateFlow(0)
+        visit.save({ saved.value++ })
+        visit.save({ saved.value++ })
+        saved.first { it > 0 }
+        // L'écran est encore là, le temps de se fermer.
+        visit.save({ saved.value++ })
+        assertEquals(1, visits.observeForRestaurant(resto).first().size)
+
+        val outing = OutingEditViewModel(args("id" to null, "dateEpochDay" to 20_500L, "restaurantId" to resto), outings, restaurants)
+        outing.state.first { it.loaded }
+        outing.save { saved.value++ }
+        saved.first { it > 1 }
+        outing.save { saved.value++ }
+        val id = outings.observeFrom(LocalDate.ofEpochDay(20_000)).first().single().outing.id
+        val again = OutingEditViewModel(args("id" to id, "dateEpochDay" to null, "restaurantId" to null), outings, restaurants)
+        again.state.first { it.loaded }
+        again.delete { saved.value++ }
+        again.delete { saved.value++ }
+        again.save { saved.value++ }
+        saved.first { it > 2 }
+        assertEquals(3, saved.value)
+        assertEquals(emptyList(), outings.observeFrom(LocalDate.ofEpochDay(20_000)).first())
     }
 
     @Test
