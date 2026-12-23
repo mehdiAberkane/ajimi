@@ -3,7 +3,9 @@ package app.ajimi.data.sync
 import app.ajimi.data.NoTransports
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.TestNotebook
+import app.ajimi.domain.journal.Hlc
 import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.sync.InMemorySyncBackend
@@ -26,6 +28,7 @@ class JournalCompactionTest {
     private val folder = InMemorySyncBackend()
     private var compactions = 0
     private var kept: List<SyncEnvelope> = emptyList()
+    private var refusedIds: Set<String> = emptySet()
 
     @AfterTest
     fun close() = phone.close()
@@ -35,8 +38,9 @@ class JournalCompactionTest {
             folder,
             ownEntriesOnly = false,
             members = null,
-            compaction = Compaction { entries ->
+            compaction = Compaction { refused, entries ->
                 compactions++
+                refusedIds = refused
                 kept = entries()
             },
         )
@@ -49,6 +53,33 @@ class JournalCompactionTest {
             cursor.moveToFirst()
             cursor.getInt(0)
         }
+    }
+
+    @Test
+    fun `what the owner refused is told to the compaction, and too much of it stops it`() = runTest {
+        phone.start()
+        val author = UuidV7.generate()
+        fun envelope(body: String) = SyncEnvelope(
+            UuidV7.generate(),
+            phone.notebookId,
+            author,
+            Hlc(System.currentTimeMillis(), 0, author).encode(),
+            1,
+            body,
+        )
+        // Une valeur que cette version refuse, et un contenu qu'elle ne sait pas décoder.
+        val outOfBounds = envelope("""{"entityType":"restaurant","entityId":"r1","fields":{"priceLevel":99}}""")
+        val unreadable = envelope("autre chose")
+        val good = envelope("""{"entityType":"restaurant","entityId":"r1","fields":{"name":"Chez Lu"}}""")
+        folder.push(listOf(outOfBounds, unreadable, good))
+        assertTrue(phone.syncRunner(owner).run())
+        assertEquals(setOf(outOfBounds.id, unreadable.id), refusedIds)
+        assertEquals(1, compactions)
+
+        phone.meta.set(MetaKey.SYNC_COMPACTION_CHECK, null)
+        folder.push(List(MAX_REFUSED) { envelope("autre chose") })
+        assertTrue(phone.syncRunner(owner).run())
+        assertEquals(1, compactions, "trop de refus : rien n'est effacé en ligne")
     }
 
     @Test

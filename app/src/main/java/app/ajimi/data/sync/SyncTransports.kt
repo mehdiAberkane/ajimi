@@ -30,8 +30,11 @@ class SyncTransport(
 
 /** La compaction du journal en ligne, par le propriétaire (AJI-110). */
 fun interface Compaction {
-    /** @param entries les entrées locales qui comptent encore, lues seulement s'il y a lieu de compacter. */
-    suspend fun run(entries: suspend () -> List<SyncEnvelope>)
+    /**
+     * @param refused les entrées reçues que ce téléphone a refusées, à garder pour les autres (AJI-113).
+     * @param entries les entrées locales qui comptent encore, lues seulement s'il y a lieu de compacter.
+     */
+    suspend fun run(refused: Set<String>, entries: suspend () -> List<SyncEnvelope>)
 }
 
 /** Le transport choisi sur ce téléphone. */

@@ -22,6 +22,9 @@ interface SyncOutbox {
 interface SyncCursorStore {
     suspend fun load(): SyncCursor?
     suspend fun save(cursor: SyncCursor)
+
+    /** Les entrées reçues que ce téléphone a refusées : la compaction ne doit pas les perdre pour les autres (AJI-113). */
+    suspend fun refused(ids: List<String>) = Unit
 }
 
 /**
@@ -81,8 +84,9 @@ class SyncEngine(
             received += page.envelopes.size + page.rejected
             rejected += page.rejected
             newer = page.newer
+            val refused = mutableListOf<String>()
             val entries = page.envelopes.mapNotNull { envelope ->
-                EnvelopeCodec.decode(envelope)?.takeIf { Hlc.parse(it.hlc) != null }.also { if (it == null) rejected++ }
+                EnvelopeCodec.decode(envelope)?.takeIf { Hlc.parse(it.hlc) != null }.also { if (it == null) refused += envelope.id }
             }
             for (batch in entries.chunked(BATCH_SIZE)) {
                 applier.applyAll(batch, fromRemote = true).forEachIndexed { i, outcome ->
@@ -96,13 +100,16 @@ class SyncEngine(
                             changes += entry
                         }
                         ApplyOutcome.DEFERRED -> applied++
-                        ApplyOutcome.REJECTED -> rejected++
+                        ApplyOutcome.REJECTED -> refused += entry.id
                         ApplyOutcome.DUPLICATE -> Unit
                     }
                 }
             }
             // Une page vide qui en annonce d'autres sans avancer bouclerait : on s'arrête.
             val stuck = page.envelopes.isEmpty() && page.rejected == 0 && page.cursor == cursor
+            rejected += refused.size
+            // Avant la position : coupé entre les deux, on les relira.
+            if (refused.isNotEmpty()) cursors.refused(refused)
             cursors.save(page.cursor)
             cursor = page.cursor
         } while (page.more && !stuck)

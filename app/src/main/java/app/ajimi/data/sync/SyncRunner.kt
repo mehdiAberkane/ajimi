@@ -362,7 +362,13 @@ class SyncRunner @Inject constructor(
             val backend = transport.backend
             val parts = session.parts()
             val outbox = RoomOutbox(author = notebook.memberId.takeIf { transport.ownEntriesOnly })
-            val report = SyncEngine(backend, parts.applier, parts.clock, outbox, MetaCursors()).run()
+            val report = SyncEngine(
+                backend,
+                parts.applier,
+                parts.clock,
+                outbox,
+                MetaCursors(keepRefused = transport.compaction != null),
+            ).run()
             // Après avoir reçu les changements des autres, pour ne pas réécrire un type qu'ils viennent de changer,
             // et pour que leurs visites suivent une fiche fusionnée ici (AJI-57).
             cuisines.tidy()
@@ -398,7 +404,13 @@ class SyncRunner @Inject constructor(
         val compaction = transport.compaction ?: return
         if (!isDue(MetaKey.SYNC_COMPACTION_CHECK, COMPACT_EVERY_MILLIS, now)) return
         try {
-            compaction.run { db.journalDao().stillCounting().map { EnvelopeCodec.encode(it.toEntry()) } }
+            val refused = refused()
+            // Trop pour être triées : on ne compacte plus, plutôt que d'en perdre.
+            if (refused.size <
+                MAX_REFUSED
+            ) {
+                compaction.run(refused) { db.journalDao().stillCounting().map { EnvelopeCodec.encode(it.toEntry()) } }
+            }
             meta.set(MetaKey.SYNC_COMPACTION_CHECK, now.toString())
         } catch (_: IOException) {
             // On réessaiera à la prochaine synchro.
@@ -460,11 +472,22 @@ class SyncRunner @Inject constructor(
             db.photoDao().replaceWaiting(waiting.map { PhotoWaitingEntity(it.key, it.value) })
     }
 
-    private inner class MetaCursors : SyncCursorStore {
+    private suspend fun refused(): Set<String> =
+        meta.observe(MetaKey.SYNC_REFUSED).first()?.split('\n')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+
+    private inner class MetaCursors(private val keepRefused: Boolean) : SyncCursorStore {
+        override suspend fun refused(ids: List<String>) {
+            if (keepRefused) meta.set(MetaKey.SYNC_REFUSED, (refused() + ids).take(MAX_REFUSED).joinToString("\n"))
+        }
+
         override suspend fun load(): SyncCursor? = meta.observe(MetaKey.SYNC_CURSOR).first()?.let(::SyncCursor)
         override suspend fun save(cursor: SyncCursor) = meta.set(MetaKey.SYNC_CURSOR, cursor.value)
     }
 }
 
 private const val TIDY_EVERY_MILLIS = 7L * 24 * 60 * 60 * 1000
+
+/** Entrées refusées que le propriétaire retient pour ses instantanés. */
+internal const val MAX_REFUSED = 2_000
+
 private const val COMPACT_EVERY_MILLIS = 24L * 60 * 60 * 1000
