@@ -16,7 +16,9 @@ import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.data.photo.PhotoCleanup
 import app.ajimi.data.photo.PhotoIndex
 import app.ajimi.data.photo.PhotoSync
+import app.ajimi.domain.journal.HlcClock
 import app.ajimi.domain.journal.JournalEntry
+import app.ajimi.domain.journal.replayAll
 import app.ajimi.domain.meta.AppMetaRepository
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.Invitation
@@ -138,6 +140,9 @@ class SyncRunner @Inject constructor(
      * depuis les Réglages (AJI-89). `internal` pour que les tests le vérifient.
      */
     internal var work: CoroutineDispatcher = Dispatchers.Default
+
+    /** Change à chaque installation d'une nouvelle version. `internal` pour que les tests simulent une mise à jour. */
+    internal var appBuild: String = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
     private val mutableStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = mutableStatus.asStateFlow()
 
@@ -422,14 +427,20 @@ class SyncRunner @Inject constructor(
     }
 
     /**
-     * Les entrées reçues avant une mise à jour de l'app (nouveau type d'entité…) sont gardées sans être appliquées :
-     * on les rejoue à chaque synchro, avant tout, pour qu'elles prennent effet dès que l'app sait les lire.
+     * Les entrées gardées pour plus tard : toutes après une mise à jour de l'app, qui sait peut-être les lire (nouveau type
+     * d'entité, nouveau champ…). Sinon, seulement celles datées dans le futur dont le jour vient d'arriver (AJI-115).
      */
     private suspend fun replayDeferred() {
-        val deferred = db.journalDao().deferred()
-        if (deferred.isEmpty()) return
-        val applier = session.parts().applier
-        deferred.forEach { applier.replay(it.toEntry()) }
+        val until = HlcClock.ceiling(System.currentTimeMillis())
+        val updated = meta.observe(MetaKey.DEFERRED_REPLAYED_BY).first() != appBuild
+        val after = if (updated) "" else meta.observe(MetaKey.DEFERRED_REPLAYED_UNTIL).first().orEmpty()
+        val ids = db.journalDao().deferred(after, until)
+        if (ids.isNotEmpty()) {
+            val applier = session.parts().applier
+            ids.chunked(SyncEngine.BATCH_SIZE).forEach { batch -> applier.replayAll(db.journalDao().entries(batch).map { it.toEntry() }) }
+        }
+        meta.set(MetaKey.DEFERRED_REPLAYED_UNTIL, until)
+        if (updated) meta.set(MetaKey.DEFERRED_REPLAYED_BY, appBuild)
     }
 
     /** @param author pour n'envoyer que ses entrées : celles des autres, remises par une restauration, attendent (AJI-42). */

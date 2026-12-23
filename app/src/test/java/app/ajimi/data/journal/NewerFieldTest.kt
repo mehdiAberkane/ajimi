@@ -6,9 +6,11 @@ import app.ajimi.domain.journal.ApplyOutcome
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.journal.Hlc
+import app.ajimi.domain.journal.HlcClock
 import app.ajimi.domain.journal.JournalApplier
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.restaurant.PlaceStatus
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
@@ -91,6 +93,28 @@ class NewerFieldTest {
 
         assertEquals("Lulu" to PlaceStatus.CLOSED, resto().let { it.name to it.status })
         assertTrue(phone.db.journalDao().deferred().isEmpty())
+    }
+
+    @Test
+    fun `entries kept for later are read again only after an update, or when their day comes`() = runTest {
+        phone.start()
+        val runner = phone.syncRunner(NoTransports()).apply { appBuild = "1" }
+        runner.run()
+        val kept = entry(1, buildJsonObject { put("name", "Chez Lu") })
+        phone.persistence.recordEntry(kept, pushed = true, applied = false)
+        runner.run()
+        assertEquals(listOf(kept.id), phone.db.journalDao().deferred(), "pas relue sans mise à jour")
+        runner.appBuild = "2"
+        runner.run()
+        assertEquals("Chez Lu", resto().name)
+
+        // Datée juste au-delà de la limite d'un jour : son heure vient pendant que l'app tourne.
+        val tomorrow = entry(JournalApplier.MAX_AHEAD_MILLIS + 700, buildJsonObject { put("name", "Demain") })
+        phone.persistence.recordEntry(tomorrow, pushed = true, applied = false)
+        phone.meta.set(MetaKey.DEFERRED_REPLAYED_UNTIL, HlcClock.ceiling(start))
+        while (System.currentTimeMillis() <= start + 700) Thread.sleep(20)
+        runner.run()
+        assertEquals("Demain", resto().name)
     }
 
     @Test

@@ -393,6 +393,39 @@ class JournalApplierTest {
     }
 
     @Test
+    fun `an author cannot fill the phone with entries kept for later`() = runTest {
+        val store = InMemoryJournalPersistence()
+        val applier = JournalApplier(store, "nb")
+        fun unknown(author: String, id: String, text: String = "x") =
+            remote(author, EntityType.DISH, id, buildJsonObject { put("text", text) }).copy(entityType = "zzz")
+
+        val outcomes = applier.applyAll(List(JournalApplier.MAX_DEFERRED + 2) { unknown("member-b", "e$it") }, true)
+        assertEquals(JournalApplier.MAX_DEFERRED, outcomes.count { it == ApplyOutcome.DEFERRED })
+        assertEquals(2, outcomes.count { it == ApplyOutcome.REJECTED })
+        assertEquals(ApplyOutcome.REJECTED, JournalApplier(store, "nb").apply(unknown("member-b", "e"), true), "après un redémarrage")
+        assertEquals(ApplyOutcome.DEFERRED, applier.apply(unknown("member-c", "e"), true), "un autre auteur a sa place")
+        // Ce qui est connu passe toujours.
+        val both = remote(
+            "member-b",
+            EntityType.DISH,
+            "d1",
+            buildJsonObject {
+                put("name", "Ramen")
+                put("spiciness", 3)
+            },
+        )
+        assertEquals(ApplyOutcome.APPLIED, applier.apply(both, true))
+        assertEquals(
+            ApplyOutcome.REJECTED,
+            applier.apply(both.copy(id = UuidV7.generate(), fields = JsonObject(both.fields - "name")), true),
+        )
+
+        val big = "x".repeat(JournalApplier.MAX_TEXT_LENGTH)
+        val heavy = applier.applyAll(List(600) { unknown("member-d", "h$it", big) }, true).count { it == ApplyOutcome.DEFERRED }
+        assertTrue(heavy in 400..500, "$heavy")
+    }
+
+    @Test
     fun `values at the edges of what the app writes are accepted`() = runTest {
         val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
         val good: List<Pair<EntityType, JsonObject>> = listOf(

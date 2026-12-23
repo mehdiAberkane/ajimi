@@ -28,6 +28,12 @@ enum class MetaKey(val storageKey: String) {
     /** Les champs perdus par une version trop ancienne ont été rattrapés, une fois pour toutes (AJI-112). */
     JOURNAL_REPAIRED("journal_repaired"),
 
+    /** La version de l'app qui a rejoué les entrées gardées pour plus tard (AJI-115) : inutile de recommencer avant la suivante. */
+    DEFERRED_REPLAYED_BY("deferred_replayed_by"),
+
+    /** Jusqu'à quelle date les entrées datées dans le futur ont été rejouées. */
+    DEFERRED_REPLAYED_UNTIL("deferred_replayed_until"),
+
     /** Dernier rangement du journal local (AJI-110) : les entrées remplacées depuis, déjà envoyées, sont oubliées. */
     JOURNAL_TIDIED("journal_tidied"),
 
