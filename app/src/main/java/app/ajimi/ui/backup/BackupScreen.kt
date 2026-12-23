@@ -98,6 +98,7 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
         Status(state)
     }
     UnlockDialog(state, viewModel)
+    ConfirmRestoreDialog(state, viewModel)
 }
 
 /** Sur un téléphone sans carnet (AJI-81) : celui de la sauvegarde devient le sien. */
@@ -134,6 +135,37 @@ private fun UnlockDialog(state: BackupState, viewModel: BackupViewModel) {
     (state as? BackupState.Locked)?.let { locked ->
         AskPassphrase(locked.wrong, onDismiss = viewModel::cancelRestore) { viewModel.restore(locked.source, it) }
     }
+}
+
+@Composable
+private fun ConfirmRestoreDialog(state: BackupState, viewModel: BackupViewModel) {
+    val confirming = state as? BackupState.Confirming ?: return
+    val changes = confirming.changes
+    AlertDialog(
+        onDismissRequest = viewModel::cancelRestore,
+        title = { Text(stringResource(R.string.backup_confirm_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(
+                        R.string.backup_confirm_counts,
+                        changes.added,
+                        changes.changed,
+                        changes.deleted,
+                        changes.deletedRestaurants,
+                    ),
+                )
+                if (changes.later > 0) Text(stringResource(R.string.backup_confirm_later, changes.later))
+                Text(stringResource(R.string.backup_confirm_why))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { viewModel.restore(confirming.source, confirmed = true) }) {
+                Text(stringResource(R.string.backup_confirm_yes))
+            }
+        },
+        dismissButton = { TextButton(onClick = viewModel::cancelRestore) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -204,7 +236,7 @@ private fun PassphraseField(value: String, onValueChange: (String) -> Unit, labe
 @Composable
 private fun Status(state: BackupState) {
     when (state) {
-        BackupState.Idle, is BackupState.Locked -> Unit
+        BackupState.Idle, is BackupState.Locked, is BackupState.Confirming -> Unit
         BackupState.PassphraseForgotten -> Text(stringResource(R.string.backup_passphrase_lost), color = MaterialTheme.colorScheme.error)
         BackupState.Exporting -> {
             Text(stringResource(R.string.backup_exporting))
@@ -241,7 +273,7 @@ private fun Status(state: BackupState) {
             BackupRestore.NotABackup -> Text(stringResource(R.string.backup_not_a_backup), color = MaterialTheme.colorScheme.error)
             BackupRestore.Damaged -> Text(stringResource(R.string.backup_damaged), color = MaterialTheme.colorScheme.error)
             BackupRestore.NewerVersion -> Text(stringResource(R.string.backup_newer), color = MaterialTheme.colorScheme.error)
-            is BackupRestore.NeedsPassphrase -> Unit
+            is BackupRestore.NeedsPassphrase, is BackupRestore.NeedsConfirmation -> Unit
             BackupRestore.UnknownMember -> Text(stringResource(R.string.backup_unknown_member), color = MaterialTheme.colorScheme.error)
             BackupRestore.OtherNotebook -> Text(stringResource(R.string.backup_other_notebook), color = MaterialTheme.colorScheme.error)
         }

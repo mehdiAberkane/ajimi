@@ -2,6 +2,7 @@ package app.ajimi.data.journal
 
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.sync.SyncTrigger
+import app.ajimi.domain.backup.RestorePreview
 import app.ajimi.domain.journal.ApplyOutcome
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.Hlc
@@ -72,6 +73,9 @@ class NotebookSession @Inject constructor(
         val outcome = JournalApplier(persistence, notebookId, now = { wallClock() }).applyReceived(entry, fromRemote = false)
         (outcome != ApplyOutcome.REJECTED).also { if (it) adopt() }
     }
+
+    /** Pour savoir ce qu'une sauvegarde changerait, sans rien écrire. */
+    fun restorePreview(notebookId: String) = RestorePreview(persistence, notebookId) { wallClock() }
 
     suspend fun memberId(): String = (observeStatus().first() as? NotebookStatus.Configured)?.memberId
         ?: error("Carnet pas encore configuré")

@@ -482,7 +482,12 @@
     <string name="backup_damaged">Ce fichier est abîmé ou a été modifié. Rien n\'a été restauré.</string>
     <string name="backup_newer">Cette sauvegarde vient d\'une version plus récente d\'Ajimi. Mettez l\'app à jour.</string>
     <string name="backup_restore_title">Restaurer</string>
-    <string name="backup_restore_how">Rejoue une sauvegarde de ce carnet : ce qui manque revient, rien n\'est effacé ni dupliqué. Pour un autre carnet, rejoignez-le d\'abord avec son invitation.</string>
+    <string name="backup_restore_how">Rejoue une sauvegarde de ce carnet : ce qui manque revient, rien n\'est dupliqué, et ce qui a changé depuis est gardé. Pour un autre carnet, rejoignez-le d\'abord avec son invitation.</string>
+    <string name="backup_confirm_title">Cette sauvegarde modifie le carnet</string>
+    <string name="backup_confirm_counts">Ajouts : %1$d\nModifications : %2$d\nSuppressions : %3$d, dont restos : %4$d</string>
+    <string name="backup_confirm_later">Mis de côté, pour s\'appliquer plus tard : %1$d</string>
+    <string name="backup_confirm_why">Ce fichier n\'est pas protégé par une phrase de passe : quelqu\'un a pu le modifier. Ces changements partiront aussi sur les autres téléphones du carnet. Continuez seulement si vous savez d\'où il vient.</string>
+    <string name="backup_confirm_yes">Restaurer quand même</string>
     <string name="backup_restore">Choisir une sauvegarde</string>
     <string name="backup_exporting">Export en cours…</string>
     <string name="backup_exported">Sauvegarde enregistrée.\nRestos : %1$d · visites : %2$d · photos : %3$d · changements : %4$d.</string>

@@ -8,8 +8,10 @@ import app.ajimi.data.sync.KnownEntries
 import app.ajimi.data.sync.OnlineRestore
 import app.ajimi.domain.backup.Backup
 import app.ajimi.domain.backup.BackupManifest
+import app.ajimi.domain.backup.RestoreChanges
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.HlcClock
+import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.NotebookStatus
@@ -18,6 +20,7 @@ import app.ajimi.sync.Sha256
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,6 +36,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** De l'export à la restauration, avec de vraies bases et de vrais fichiers. */
 @RunWith(RobolectricTestRunner::class)
@@ -239,6 +243,57 @@ class BackupRestoreTest {
             file.writeBytes(good)
             assertEquals(BackupRestore.Done(applied = 9, duplicates = 0, rejected = 0, photos = 1, badPhotos = 0), empty.restore())
             assertEquals(a.db.content(), empty.db.content())
+        }
+    }
+
+    @Test
+    fun `a plain backup that changes or deletes asks first, with the counts, and a sealed one does not`() = runTest {
+        fill()
+        val before = a.db.content()
+        val hlc = HlcClock(memberB)
+        fun forged(type: EntityType, id: String, vararg fields: Pair<String, JsonPrimitive>) = Backup.encodeEntry(
+            JournalEntry(
+                UuidV7.generate(),
+                notebook,
+                memberB,
+                hlc.now().encode(),
+                JournalEntry.SCHEMA_VERSION,
+                type.wire,
+                id,
+                JsonObject(fields.toMap()),
+            ),
+        )
+        val add = forged(EntityType.RESTAURANT, "r9", "name" to JsonPrimitive("Ajouté"))
+        val lines = listOf(
+            add,
+            forged(EntityType.RESTAURANT, "r1", "deletedAt" to JsonPrimitive(9)),
+            forged(EntityType.VISIT, "v1", "deletedAt" to JsonPrimitive(9)),
+            forged(EntityType.DISH, "d1", "name" to JsonPrimitive("Autre")),
+        )
+        file.writeBytes(zip(manifest(notebook, memberB), Backup.JOURNAL to lines.joinToString("\n")))
+        val changes = RestoreChanges(added = 1, changed = 1, deleted = 2, deletedRestaurants = 1, later = 0)
+        assertEquals(BackupRestore.NeedsConfirmation(changes), a.restore())
+        assertEquals(before, a.db.content())
+        assertNull(a.db.entityDao().restaurant("r9"))
+
+        val done = a.importer.restore(Uri.fromFile(file), null, confirmed = true) {}
+        assertEquals(4, (done as BackupRestore.Done).applied)
+        assertEquals(9, a.db.entityDao().restaurant("r1")!!.deletedAt)
+
+        file.writeBytes(
+            zip(
+                manifest(notebook, memberB),
+                Backup.JOURNAL to forged(EntityType.RESTAURANT, "r8", "name" to JsonPrimitive("Seul")),
+            ),
+        )
+        assertEquals(1, (a.restore() as BackupRestore.Done).applied, "un simple ajout passe sans question")
+
+        // Chiffrée : seul quelqu'un qui a la phrase a pu l'écrire.
+        a.put(EntityType.RESTAURANT, "r8", "deletedAt" to 7)
+        export(phrase)
+        otherPhone { b ->
+            b.put(EntityType.RESTAURANT, "r8", "name" to "Ici")
+            assertTrue(b.restore(phrase) is BackupRestore.Done)
         }
     }
 
