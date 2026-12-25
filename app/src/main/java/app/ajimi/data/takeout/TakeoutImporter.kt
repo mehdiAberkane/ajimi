@@ -3,9 +3,12 @@ package app.ajimi.data.takeout
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.journal.NotebookSession
+import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.domain.restaurant.RestaurantFields
+import app.ajimi.domain.restaurant.RestaurantMerges
 import app.ajimi.domain.takeout.ExistingRestaurant
 import app.ajimi.domain.takeout.NewRestaurant
+import app.ajimi.domain.takeout.NotebookPlaces
 import app.ajimi.domain.takeout.TakeoutImportPlan
 import app.ajimi.domain.visit.VisitDate
 import app.ajimi.domain.visit.VisitFields
@@ -21,9 +24,31 @@ class TakeoutImporter @Inject constructor(
     private val visits: VisitRepository,
     private val session: NotebookSession,
 ) {
-    suspend fun existing(): List<ExistingRestaurant> = restaurants.observeLists().first().let { lists ->
-        lists.toTry.map { ExistingRestaurant(it.restaurant.id, it.restaurant.name, it.restaurant.sourceUrl, tried = false) } +
-            lists.tried.map { ExistingRestaurant(it.restaurant.id, it.restaurant.name, it.restaurant.sourceUrl, tried = true) }
+    suspend fun notebook(): NotebookPlaces {
+        val lists = restaurants.observeLists().first()
+        val deleted = restaurants.deletedLinks()
+        val merges = RestaurantMerges.resolve(deleted.mapNotNull { row -> row.mergedInto?.let { row.id to it } }.toMap()).targets
+        val active = (lists.toTry + lists.tried).map { it.restaurant.id }.toSet()
+        // Une fiche fusionnée vit dans celle qui la remplace, sauf si celle-ci a été supprimée à son tour.
+        val (merged, discarded) = deleted.filter { it.url.isNotEmpty() }.partition { merges[it.id] in active }
+        val mergedUrls = merged.groupBy({ merges[it.id] }, { it.url })
+
+        fun existing(summary: RestaurantSummary, tried: Boolean) = with(summary.restaurant) {
+            ExistingRestaurant(
+                id,
+                name,
+                sourceUrl,
+                tried,
+                address.ifEmpty { district },
+                latitude,
+                longitude,
+                mergedUrls[id].orEmpty(),
+            )
+        }
+        return NotebookPlaces(
+            restaurants = lists.toTry.map { existing(it, tried = false) } + lists.tried.map { existing(it, tried = true) },
+            discardedUrls = discarded.map { it.url }.toSet(),
+        )
     }
 
     /**
