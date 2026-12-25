@@ -39,6 +39,7 @@ import app.ajimi.R
 import app.ajimi.ui.achievement.AchievementsScreen
 import app.ajimi.ui.appearance.AppearanceScreen
 import app.ajimi.ui.backup.BackupScreen
+import app.ajimi.ui.components.UndoSnackbar
 import app.ajimi.ui.cuisine.CuisinesScreen
 import app.ajimi.ui.duplicate.DuplicatesScreen
 import app.ajimi.ui.lists.ThemeListsScreen
@@ -65,6 +66,7 @@ import app.ajimi.ui.navigation.ThemeListsRoute
 import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.TopLevelTab
+import app.ajimi.ui.navigation.TrashRoute
 import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.VisitEditRoute
 import app.ajimi.ui.nearby.NearbyScreen
@@ -82,6 +84,7 @@ import app.ajimi.ui.screens.SettingsScreen
 import app.ajimi.ui.stats.StatsScreen
 import app.ajimi.ui.takeout.TakeoutImportScreen
 import app.ajimi.ui.tonight.TonightScreen
+import app.ajimi.ui.trash.TrashScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +118,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(CuisinesRoute::class) -> R.string.cuisines_title
         destination.has(ThemeListsRoute::class) -> R.string.lists_title
         destination.has(DuplicatesRoute::class) -> R.string.duplicates_title
+        destination.has(TrashRoute::class) -> R.string.trash_title
         destination.has(DevicesRoute::class) -> R.string.devices_title
         destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
         destination.has(StatsRoute::class) -> R.string.stats_title
@@ -167,6 +171,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                 }
             }
         },
+        snackbarHost = { UndoSnackbar() },
         floatingActionButton = {
             if (currentTab == TopLevelTab.TO_TRY || currentTab == TopLevelTab.TRIED) {
                 FloatingActionButton(onClick = { navController.go(backStackEntry, RestaurantEditRoute()) }) {
@@ -205,6 +210,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                     onCuisines = { entry.go(CuisinesRoute) },
                     onLists = { entry.go(ThemeListsRoute) },
                     onDuplicates = { entry.go(DuplicatesRoute) },
+                    onTrash = { entry.go(TrashRoute) },
                     onImport = { entry.go(TakeoutImportRoute) },
                     onStats = { entry.go(StatsRoute) },
                     onAchievements = { entry.go(AchievementsRoute) },
@@ -219,6 +225,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                 TakeoutImportScreen(onDuplicates = { entry.go(DuplicatesRoute) })
             }
             composable<DuplicatesRoute> { entry -> DuplicatesScreen(onOpen = entry::openRestaurant) }
+            composable<TrashRoute> { TrashScreen() }
             composable<BackupRoute> { BackupScreen() }
             composable<AppearanceRoute> { AppearanceScreen() }
             composable<CuisinesRoute> { CuisinesScreen() }

@@ -12,6 +12,8 @@ import app.ajimi.data.RatingWriter
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.ShareInbox
 import app.ajimi.data.TestNotebook
+import app.ajimi.data.TrashRepository
+import app.ajimi.data.UndoInbox
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.geo.AddressSearch
 import app.ajimi.data.geo.CurrentLocation
@@ -56,6 +58,7 @@ class FormDraftTest {
     private val wishes = DishWishRepository(phone.db.dishWishDao(), phone.session)
     private val dishes = DishRepository(phone.db.dishDao(), phone.session, ratings, wishes)
     private val outings = OutingRepository(phone.db.outingDao(), phone.session)
+    private val undo = UndoInbox(TrashRepository(phone.db.trashDao(), phone.session))
     private val inbox = ShareInbox()
 
     @BeforeTest
@@ -129,23 +132,23 @@ class FormDraftTest {
     fun `a dish and an outing survive too`() = runTest {
         phone.start()
         val dishHandle = args("visitId" to "v1", "dishId" to null)
-        DishEditViewModel(dishHandle, dishes, wishes).apply {
+        DishEditViewModel(dishHandle, dishes, wishes, undo).apply {
             assertFalse(changed)
             name("Ramen")
             score(8)
         }
-        val dish = DishEditViewModel(dishHandle.afterKill(), dishes, wishes)
+        val dish = DishEditViewModel(dishHandle.afterKill(), dishes, wishes, undo)
         assertEquals("Ramen" to 8, dish.state.value.let { it.name to it.score })
         assertTrue(dish.changed)
 
         val resto = resto()
         val outingHandle = args("id" to null, "dateEpochDay" to 20_500L, "restaurantId" to resto)
-        val form = OutingEditViewModel(outingHandle, outings, restaurants)
+        val form = OutingEditViewModel(outingHandle, outings, restaurants, undo)
         form.state.first { it.loaded }
         assertFalse(form.changed)
         form.time(12, 45)
         form.note("Fenêtre")
-        val back = OutingEditViewModel(outingHandle.afterKill(), outings, restaurants)
+        val back = OutingEditViewModel(outingHandle.afterKill(), outings, restaurants, undo)
         assertEquals(form.state.value.draft, back.state.first { it.loaded }.draft)
         assertEquals("Chez Lu", back.state.value.restaurant?.name)
         assertTrue(back.changed)
@@ -164,13 +167,13 @@ class FormDraftTest {
         visit.save({ saved.value++ })
         assertEquals(1, visits.observeForRestaurant(resto).first().size)
 
-        val outing = OutingEditViewModel(args("id" to null, "dateEpochDay" to 20_500L, "restaurantId" to resto), outings, restaurants)
+        val outing = OutingEditViewModel(args("id" to null, "dateEpochDay" to 20_500L, "restaurantId" to resto), outings, restaurants, undo)
         outing.state.first { it.loaded }
         outing.save { saved.value++ }
         saved.first { it > 1 }
         outing.save { saved.value++ }
         val id = outings.observeFrom(LocalDate.ofEpochDay(20_000)).first().single().outing.id
-        val again = OutingEditViewModel(args("id" to id, "dateEpochDay" to null, "restaurantId" to null), outings, restaurants)
+        val again = OutingEditViewModel(args("id" to id, "dateEpochDay" to null, "restaurantId" to null), outings, restaurants, undo)
         again.state.first { it.loaded }
         again.delete { saved.value++ }
         again.delete { saved.value++ }
@@ -184,6 +187,6 @@ class FormDraftTest {
     fun `a draft from another version is dropped, not fatal`() = runTest {
         phone.start()
         val handle = args("visitId" to "v1", "dishId" to null, "form" to Bundle().apply { putString("form", "{\"autre\":1}") })
-        assertEquals("", DishEditViewModel(handle, dishes, wishes).state.value.name)
+        assertEquals("", DishEditViewModel(handle, dishes, wishes, undo).state.value.name)
     }
 }

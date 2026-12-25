@@ -77,7 +77,7 @@
     <string name="outing_phone_calendar_none">Aucune appli d\'agenda sur ce téléphone.</string>
     <string name="outing_open">Voir la sortie</string>
     <string name="outing_delete">Supprimer la sortie</string>
-    <string name="outing_delete_confirm">Supprimer cette sortie du carnet ?</string>
+    <string name="outing_delete_confirm">Supprimer cette sortie du carnet ? Tu peux la restaurer pendant 30 jours (Réglages → Corbeille).</string>
     <string name="outing_notifications_off">Les notifications sont coupées pour Ajimi : les rappels des sorties ne s\'afficheront pas sur ce téléphone.</string>
     <string name="outing_notifications_allow">Autoriser les notifications</string>
     <string name="outing_channel">Sorties prévues</string>
@@ -291,7 +291,7 @@
     <string name="restaurant_note">Note libre</string>
     <string name="restaurant_too_long">Un des champs est trop long.</string>
     <string name="restaurant_delete_title">Supprimer ce resto ?</string>
-    <string name="restaurant_delete_body">Il disparaîtra du carnet, sur tous les téléphones. Les fichiers de ses photos seront effacés environ 30 jours plus tard.</string>
+    <string name="restaurant_delete_body">Il disparaîtra du carnet, sur tous les téléphones. Tu peux le restaurer pendant 30 jours (Réglages → Corbeille). Ensuite, les fichiers de ses photos seront effacés.</string>
     <string name="leave_title">Abandonner les modifications ?</string>
     <string name="leave_body">Ce que tu as saisi n\'est pas enregistré.</string>
     <string name="leave_yes">Abandonner</string>
@@ -337,7 +337,7 @@
     <string name="visit_comment">Commentaire</string>
     <string name="visit_score_later">Chaque membre donne sa note depuis son téléphone.</string>
     <string name="visit_delete_title">Supprimer cette visite ?</string>
-    <string name="visit_delete_body">Elle disparaîtra du carnet, avec ses notes, sur tous les téléphones. Les fichiers de ses photos seront effacés environ 30 jours plus tard.</string>
+    <string name="visit_delete_body">Elle disparaîtra du carnet, avec ses notes, sur tous les téléphones. Tu peux la restaurer pendant 30 jours (Réglages → Corbeille). Ensuite, les fichiers de ses photos seront effacés.</string>
     <string name="your_score">Ta note</string>
     <string name="criteria_show">Détailler par critère</string>
     <string name="criteria_hide">Masquer les critères</string>
@@ -380,7 +380,7 @@
     <string name="lists_rename">Renommer</string>
     <string name="lists_rename_title">Renommer « %1$s »</string>
     <string name="lists_delete_title">Supprimer « %1$s » ?</string>
-    <string name="lists_delete_body">La liste disparaîtra sur tous les téléphones. Ses restos restent au carnet.</string>
+    <string name="lists_delete_body">La liste disparaîtra sur tous les téléphones. Ses restos restent au carnet. Tu peux la restaurer pendant 30 jours (Réglages → Corbeille).</string>
     <plurals name="lists_count">
         <item quantity="one">%1$d resto</item>
         <item quantity="many">%1$d restos</item>
@@ -416,7 +416,7 @@
     <string name="person_visits">Restos ensemble</string>
     <string name="person_no_visit">Aucune visite avec cette personne.</string>
     <string name="person_delete_title">Supprimer cette personne ?</string>
-    <string name="person_delete_body">Elle disparaîtra du carnet et des visites, sur tous les téléphones.</string>
+    <string name="person_delete_body">Elle disparaîtra du carnet et des visites, sur tous les téléphones. Tu peux la restaurer pendant 30 jours (Réglages → Corbeille).</string>
     <string name="filter_with">Avec : %1$s</string>
     <string name="filter_anyone">Avec qui ?</string>
     <string name="filter_clear">Tout le monde</string>
@@ -672,7 +672,7 @@
     <string name="dish_name_required">Le nom du plat est obligatoire.</string>
     <string name="dish_comment">Commentaire court</string>
     <string name="dish_delete_title">Supprimer ce plat ?</string>
-    <string name="dish_delete_body">Il disparaîtra du carnet, avec ses notes, sur tous les téléphones.</string>
+    <string name="dish_delete_body">Il disparaîtra du carnet, avec ses notes, sur tous les téléphones. Tu peux le restaurer pendant 30 jours (Réglages → Corbeille).</string>
     <string name="photo">Photo</string>
     <string name="photo_pending">Photo pas encore arrivée : elle viendra avec la prochaine synchro.</string>
     <string name="photo_gallery">Ajouter une photo</string>
@@ -680,7 +680,7 @@
     <string name="photo_unreadable">Cette image n\'a pas pu être lue.</string>
     <string name="photo_remove">Retirer la photo</string>
     <string name="photo_remove_title">Retirer cette photo ?</string>
-    <string name="photo_remove_body">Elle disparaîtra du carnet, sur tous les téléphones. Son fichier sera effacé environ 30 jours plus tard de chaque téléphone et du dossier de synchro.\n\nLes sauvegardes déjà exportées et la photo d\'origine dans ta galerie ne changent pas.</string>
+    <string name="photo_remove_body">Elle disparaîtra du carnet, sur tous les téléphones. Tu peux la restaurer pendant 30 jours (Réglages → Corbeille). Ensuite, son fichier sera effacé de chaque téléphone et du dossier de synchro.\n\nLes sauvegardes déjà exportées et la photo d\'origine dans ta galerie ne changent pas.</string>
     <string name="place_status">État du lieu</string>
     <string name="place_status_open">Ouvert</string>
     <string name="place_status_works">En travaux</string>
@@ -892,4 +892,35 @@
         <item quantity="many">%d restos à tester sans position ne sont pas comptés.</item>
         <item quantity="other">%d restos à tester sans position ne sont pas comptés.</item>
     </plurals>
+    <!-- Corbeille et « Annuler » (AJI-155) -->
+    <string name="undo_restaurant">Resto supprimé</string>
+    <string name="undo_visit">Visite supprimée</string>
+    <string name="undo_dish">Plat supprimé</string>
+    <string name="undo_photo">Photo retirée</string>
+    <string name="undo_wish">Envie retirée</string>
+    <string name="undo_outing">Sortie supprimée</string>
+    <string name="undo_person">Personne supprimée</string>
+    <string name="undo_list">Liste supprimée</string>
+    <string name="undo_rating_changed">Note enregistrée</string>
+    <string name="undo_rating_removed">Note retirée</string>
+    <string name="trash_title">Corbeille</string>
+    <string name="trash_explain">Retrouver ce qui a été supprimé depuis moins de 30 jours.</string>
+    <string name="trash_help">Supprimé depuis moins de 30 jours, ici ou sur l\'autre téléphone. Restaurer un resto ramène aussi ses visites, ses notes et ses photos, partout.</string>
+    <string name="trash_empty">Rien n\'a été supprimé depuis 30 jours.</string>
+    <string name="trash_restore">Restaurer</string>
+    <string name="trash_restore_item">Restaurer %1$s</string>
+    <plurals name="trash_days_left">
+        <item quantity="one">Encore %1$d jour</item>
+        <item quantity="many">Encore %1$d jours</item>
+        <item quantity="other">Encore %1$d jours</item>
+    </plurals>
+    <string name="trash_unnamed">Sans nom</string>
+    <string name="trash_restaurants">Restos</string>
+    <string name="trash_visits">Visites</string>
+    <string name="trash_dishes">Plats</string>
+    <string name="trash_photos">Photos</string>
+    <string name="trash_wishes">Plats à goûter</string>
+    <string name="trash_outings">Sorties</string>
+    <string name="trash_people">Personnes</string>
+    <string name="trash_lists">Listes</string>
 </resources>

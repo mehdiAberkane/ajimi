@@ -18,6 +18,7 @@ import app.ajimi.data.local.PhotoDao
 import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.local.ThemeListDao
 import app.ajimi.data.local.TonightVoteDao
+import app.ajimi.data.local.TrashDao
 import app.ajimi.data.local.VisitDao
 import app.ajimi.data.photo.LocalPhotoFiles
 import app.ajimi.data.sync.ConfiguredSyncTransports
@@ -87,6 +88,9 @@ object DatabaseModule {
 
     @Provides
     fun duplicateDao(db: AjimiDatabase): DuplicateDao = db.duplicateDao()
+
+    @Provides
+    fun trashDao(db: AjimiDatabase): TrashDao = db.trashDao()
 
     @Provides
     @Singleton

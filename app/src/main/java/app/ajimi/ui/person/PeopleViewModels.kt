@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ajimi.data.PersonRepository
+import app.ajimi.data.UndoInbox
 import app.ajimi.data.local.PersonEntity
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.PersonVisit
+import app.ajimi.domain.journal.EntityType
 import app.ajimi.ui.navigation.PersonRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,7 +34,11 @@ sealed interface PersonState {
 }
 
 @HiltViewModel
-class PersonViewModel @Inject constructor(savedStateHandle: SavedStateHandle, private val repository: PersonRepository) : ViewModel() {
+class PersonViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val repository: PersonRepository,
+    private val undo: UndoInbox,
+) : ViewModel() {
     private val id = savedStateHandle.toRoute<PersonRoute>().id
 
     val state: StateFlow<PersonState> = combine(repository.observe(id), repository.observeVisits(id)) { person, visits ->
@@ -44,6 +50,9 @@ class PersonViewModel @Inject constructor(savedStateHandle: SavedStateHandle, pr
     }
 
     fun delete() {
-        viewModelScope.launch { repository.delete(id) }
+        viewModelScope.launch {
+            repository.delete(id)
+            undo.deleted(EntityType.PERSON, id)
+        }
     }
 }

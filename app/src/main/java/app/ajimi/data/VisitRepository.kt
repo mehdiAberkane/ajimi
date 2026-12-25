@@ -97,6 +97,10 @@ class VisitRepository @Inject constructor(
     /** Plusieurs écritures d'une visite (fiche, personnes, notes) : toutes ou aucune, en une transaction (AJI-92). */
     suspend fun <R> together(block: suspend () -> R): R = session.together(block)
 
+    /** Ma note actuelle pour une visite, ou sur un de ses critères. */
+    suspend fun myScore(visitId: String, criterion: Criterion? = null): Int? =
+        ratings.mine(criterion?.target ?: RatingEntity.TARGET_VISIT, visitId)
+
     /** Ma note pour une visite ; `null` la retire. */
     suspend fun rate(visitId: String, score: Int?) = ratings.rate(RatingEntity.TARGET_VISIT, visitId, score)
 

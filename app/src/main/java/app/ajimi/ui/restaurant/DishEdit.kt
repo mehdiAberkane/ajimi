@@ -31,9 +31,11 @@ import androidx.navigation.toRoute
 import app.ajimi.R
 import app.ajimi.data.DishRepository
 import app.ajimi.data.DishWishRepository
+import app.ajimi.data.UndoInbox
 import app.ajimi.data.local.DishWishEntity
 import app.ajimi.domain.dish.DishError
 import app.ajimi.domain.dish.DishForm
+import app.ajimi.domain.journal.EntityType
 import app.ajimi.ui.components.ConfirmLeave
 import app.ajimi.ui.components.FormDraft
 import app.ajimi.ui.components.SaveFailed
@@ -73,6 +75,7 @@ class DishEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: DishRepository,
     dishWishes: DishWishRepository,
+    private val undo: UndoInbox,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<DishEditRoute>()
     val isNew = route.dishId == null
@@ -139,6 +142,7 @@ class DishEditViewModel @Inject constructor(
         mutable.update { it.copy(busy = true, failed = false) }
         launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
             repository.delete(id)
+            undo.deleted(EntityType.DISH, id)
             onDone()
         }
     }

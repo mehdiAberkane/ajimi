@@ -120,6 +120,37 @@ class KeyJourneysTest {
             waitForIdle()
             onNodeWithContentDescription("Ajouter un resto").assertExists()
             onNodeWithText("Chez Personne").assertDoesNotExist()
+
+            // « Annuler », en bas de la liste, la ramène tout de suite (AJI-155).
+            waitUntilShown("Resto supprimé")
+            onNodeWithText("Annuler").performClick()
+            waitUntilShown("Chez Personne")
+            waitUntilGone("Resto supprimé")
+
+            // Supprimée à nouveau, elle attend dans la corbeille.
+            onNodeWithText("Chez Personne").performClick()
+            waitUntilShown("Ajouter une visite")
+            onNodeWithText("Supprimer").performScrollTo().performClick()
+            waitUntilShown("Supprimer ce resto ?")
+            onAllNodesWithText("Supprimer").onLast().performClick()
+            waitUntilShown("Testés")
+            waitUntilShown("Resto supprimé")
+            waitForIdle()
+            // La croix du message, nommée par Compose (en anglais sous Robolectric).
+            onNodeWithContentDescription("Dismiss", substring = true).performClick()
+            waitUntilGone("Resto supprimé")
+            onNodeWithContentDescription("Réglages").performClick()
+            waitUntilShown("Corbeille")
+            onNodeWithText("Corbeille").performScrollTo().performClick()
+            waitUntilShown("Restos")
+            onNodeWithContentDescription("Restaurer Chez Personne").performClick()
+            waitUntilGone("Chez Personne")
+            waitForIdle()
+            onNodeWithContentDescription("Retour").performClick()
+            waitUntilShown("Fiches en double")
+            waitForIdle()
+            onNodeWithContentDescription("Retour").performClick()
+            waitUntilShown("Chez Personne")
         }
     }
 

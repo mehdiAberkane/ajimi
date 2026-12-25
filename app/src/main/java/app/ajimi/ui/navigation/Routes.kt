@@ -66,6 +66,10 @@ data object ThemeListsRoute
 @Serializable
 data object DuplicatesRoute
 
+/** Ce qui a été supprimé depuis moins de 30 jours, à restaurer (AJI-155). */
+@Serializable
+data object TrashRoute
+
 @Serializable
 data class PersonRoute(val id: String)
 
