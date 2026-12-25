@@ -85,6 +85,9 @@ object OutingForm {
     }
 }
 
+/** Trop tard pour le rappel choisi : il arrivera [minutes] avant la sortie, ou pas du tout (`null`). */
+data class LateReminder(val minutes: Int?)
+
 object OutingTime {
     const val MINUTES_PER_DAY = 24 * 60
 
@@ -94,11 +97,31 @@ object OutingTime {
     fun start(dateEpochDay: Long, minuteOfDay: Int, zone: ZoneId): Instant =
         FieldBounds.day(dateEpochDay).atTime(time(minuteOfDay)).atZone(zone).toInstant()
 
-    /** Quand rappeler la sortie ; `null` sans rappel, ou si le moment est déjà passé. */
-    fun reminderAt(dateEpochDay: Long, minuteOfDay: Int, reminderMinutes: Int?, zone: ZoneId, now: Instant): Instant? {
-        val minutes = reminderMinutes ?: return null
-        val at = start(dateEpochDay, minuteOfDay, zone).minusSeconds(minutes * 60L)
-        return at.takeIf { it.isAfter(now) }
+    /** Les délais de secours, en minutes, pour une sortie prévue trop tard pour le rappel choisi. */
+    private val SHORTER = listOf(180, 60, 15)
+
+    /** Le délai choisi, puis les plus courts qui peuvent le remplacer ; vide sans rappel, ou hors des valeurs de l'app. */
+    private fun leads(reminderMinutes: Int?): List<Int> {
+        if (reminderMinutes == null || reminderMinutes !in 0..FieldBounds.MAX_REMINDER_MINUTES) return emptyList()
+        return listOf(reminderMinutes) + SHORTER.filter { it < reminderMinutes }
+    }
+
+    /** Les moments où la sortie peut être rappelée, du préféré au dernier recours. */
+    fun reminderTimes(dateEpochDay: Long, minuteOfDay: Int, reminderMinutes: Int?, zone: ZoneId): List<Instant> {
+        val start = start(dateEpochDay, minuteOfDay, zone)
+        return leads(reminderMinutes).map { start.minusSeconds(it * 60L) }
+    }
+
+    /** Quand rappeler la sortie : au délai choisi, sinon à un plus court ; `null` sans rappel, ou s'il est trop tard pour tous. */
+    fun reminderAt(dateEpochDay: Long, minuteOfDay: Int, reminderMinutes: Int?, zone: ZoneId, now: Instant): Instant? =
+        reminderTimes(dateEpochDay, minuteOfDay, reminderMinutes, zone).firstOrNull { it.isAfter(now) }
+
+    /** Ce que devient le rappel choisi s'il est déjà trop tard pour lui ; `null` s'il est à l'heure, sans objet, ou la sortie passée. */
+    fun lateReminder(dateEpochDay: Long, minuteOfDay: Int, reminderMinutes: Int?, zone: ZoneId, now: Instant): LateReminder? {
+        val start = start(dateEpochDay, minuteOfDay, zone)
+        if (reminderMinutes == null || !start.isAfter(now)) return null
+        val lead = leads(reminderMinutes).firstOrNull { start.minusSeconds(it * 60L).isAfter(now) }
+        return if (lead == reminderMinutes) null else LateReminder(lead)
     }
 }
 

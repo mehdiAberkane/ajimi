@@ -50,8 +50,25 @@ class OutingTest {
             OutingTime.reminderAt(day.toEpochDay(), 20 * 60, Reminder.DAY_BEFORE.minutes, paris, now),
         )
         assertNull(OutingTime.reminderAt(day.toEpochDay(), 20 * 60, null, paris, now))
-        // Déjà passé : pas de rappel.
-        assertNull(OutingTime.reminderAt(day.toEpochDay(), 20 * 60, 180, paris, Instant.parse("2026-12-12T17:00:00Z")))
+    }
+
+    @Test
+    fun `too late for the chosen reminder, a shorter one takes over`() {
+        fun at(minutes: Int?, now: String) = OutingTime.reminderAt(day.toEpochDay(), 20 * 60, minutes, paris, Instant.parse(now))
+        fun late(minutes: Int?, now: String) = OutingTime.lateReminder(day.toEpochDay(), 20 * 60, minutes, paris, Instant.parse(now))
+
+        // 20 h à Paris = 19 h UTC. Créée deux heures avant, « 3 h avant » devient « 1 h avant ».
+        assertEquals(Instant.parse("2026-12-12T18:00:00Z"), at(180, "2026-12-12T17:00:00Z"))
+        assertEquals(LateReminder(60), late(180, "2026-12-12T17:00:00Z"))
+        assertEquals(LateReminder(180), late(1440, "2026-12-12T09:00:00Z"))
+        assertEquals(LateReminder(15), late(60, "2026-12-12T18:30:00Z"))
+        // À dix minutes de la sortie, aucun rappel, et on le dit.
+        assertNull(at(180, "2026-12-12T18:50:00Z"))
+        assertEquals(LateReminder(null), late(180, "2026-12-12T18:50:00Z"))
+        // À l'heure, sans rappel, ou sortie passée : rien à dire.
+        assertNull(late(180, "2026-12-12T15:00:00Z"))
+        assertNull(late(null, "2026-12-12T17:00:00Z"))
+        assertNull(late(180, "2026-12-12T20:00:00Z"))
     }
 
     @Test

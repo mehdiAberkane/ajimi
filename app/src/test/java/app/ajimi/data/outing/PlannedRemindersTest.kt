@@ -23,7 +23,7 @@ class PlannedRemindersTest {
             listOf(
                 row("a", 60, resto = "Takara"),
                 row("b", null),
-                row("c", 24 * 60, title = "Anniversaire"), // la veille : déjà passée
+                row("c", 60, minute = 11 * 60, title = "Brunch"), // sortie passée
             ),
             zone,
             now,
@@ -70,14 +70,54 @@ class ReminderChangesTest {
     fun `nothing moves when nothing changed, and only the changed reminder is posed again`() {
         val before = planned("a" to "Takara", "b" to null)
         val posed = before.associate { it.outingId to it.fingerprint() }
-        assertTrue(reminderChanges(posed, before).isEmpty)
+        assertTrue(reminderChanges(posed, before, now).isEmpty)
 
-        val renamed = reminderChanges(posed, planned("a" to "Takara Ramen", "b" to null))
+        val renamed = reminderChanges(posed, planned("a" to "Takara Ramen", "b" to null), now)
         assertEquals(listOf("a"), renamed.schedule.map { it.outingId })
         assertEquals(emptySet(), renamed.cancel)
 
-        val removed = reminderChanges(posed, planned("a" to "Takara", "c" to null))
+        val removed = reminderChanges(posed, planned("a" to "Takara", "c" to null), now)
         assertEquals(setOf("b"), removed.cancel)
         assertEquals(listOf("c"), removed.schedule.map { it.outingId })
+    }
+
+    private fun outing(minute: Int, title: String = "Sortie", reminder: Int = 180) =
+        listOf(OutingRow(OutingEntity(id = "a", title = title, dateEpochDay = day, minuteOfDay = minute, reminderMinutes = reminder), null))
+
+    private fun at(hour: Int, minute: Int = 0) = ZonedDateTime.of(2030, 6, 14, hour, minute, 0, 0, zone).toInstant()
+
+    private fun List<PlannedReminder>.posed() = associate { it.outingId to it.fingerprint() }
+
+    @Test
+    fun `an outing in two hours with a reminder three hours before is still reminded, once`() {
+        val planned = plannedReminders(outing(20 * 60), zone, at(18))
+        assertEquals(at(19), planned.single().at)
+        assertEquals(planned, reminderChanges(emptyMap(), planned, at(18)).schedule)
+
+        val later = plannedReminders(outing(20 * 60), zone, at(19, 30), planned.posed())
+        assertTrue(reminderChanges(planned.posed(), later, at(19, 30)).isEmpty, "pas de second rappel à 19 h 45")
+    }
+
+    @Test
+    fun `a reminder that rang does not ring again, even after a new name, but does for a new time`() {
+        val posed = plannedReminders(outing(20 * 60), zone, at(12)).posed()
+        val renamed = plannedReminders(outing(20 * 60, "Anniversaire"), zone, at(17, 30), posed)
+        assertTrue(reminderChanges(posed, renamed, at(17, 30)).isEmpty)
+        // Gardé en mémoire : le démarrage suivant ne rappelle pas non plus.
+        val again = plannedReminders(outing(20 * 60, "Anniversaire"), zone, at(18), renamed.posed())
+        assertTrue(reminderChanges(renamed.posed(), again, at(18)).isEmpty)
+
+        val moved = plannedReminders(outing(20 * 60 + 15), zone, at(17, 30), posed)
+        assertEquals(listOf(at(19, 15)), reminderChanges(posed, moved, at(17, 30)).schedule.map { it.at })
+
+        val over = plannedReminders(outing(20 * 60), zone, at(20), posed)
+        assertEquals(setOf("a"), reminderChanges(posed, over, at(20)).cancel)
+    }
+
+    @Test
+    fun `another time zone poses the reminders again`() {
+        val posed = plannedReminders(outing(20 * 60), zone, at(8)).posed()
+        val inLondon = plannedReminders(outing(20 * 60), ZoneId.of("Europe/London"), at(8), posed)
+        assertEquals(listOf(at(18)), reminderChanges(posed, inLondon, at(8)).schedule.map { it.at })
     }
 }

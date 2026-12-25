@@ -56,6 +56,14 @@
         <receiver
             android:name=".update.InstallResultReceiver"
             android:exported="false" />
+        <!-- Changement de fuseau (AJI-139) : les rappels des sorties sont recalculés. Seul le système l'envoie. -->
+        <receiver
+            android:name=".data.outing.TimeZoneReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Widget « Ce soir ? » (AJI-25) : seul le système peut lui envoyer ses mises à jour. -->
         <receiver
             android:name=".widget.TonightWidget"
