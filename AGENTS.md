@@ -21,6 +21,7 @@ Règles :
 - **Tout champ ajouté à une entité du journal** : une valeur par défaut dans l'entité Room, sa règle dans `FieldBounds` (un test compare les deux), une ligne dans `JournalApplierTest`, une migration. Un téléphone pas encore à jour garde l'entrée et la rejoue après sa mise à jour. Ne jamais changer le sens ni le type d'un champ existant : en ajouter un autre. `SCHEMA_VERSION` ne monte que si une ancienne version ne doit rien appliquer de l'entrée.
 - Dépendances Gradle vérifiées par empreinte (`gradle/verification-metadata.xml`) : après tout changement de dépendance, PR Dependabot comprise, lancer `tools/verification-metadata.sh` et relire le diff. Il ne doit qu'ajouter ou retirer des versions, jamais changer l'empreinte d'une version déjà notée.
 - Parcours clés de l'appli (créer un carnet, ajouter un resto, une visite notée, « Testés ») : `KeyJourneysTest`, toute l'appli sous Robolectric, à chaque PR. Un changement d'écran qui casse un parcours met ce test à jour, avec des données inventées.
+- APK de release minifié (R8, ML Kit, MapLibre) : `tools/smoke/smoke.py` l'ouvre sur un émulateur, à chaque PR et avant chaque publication (`docs/RELEASE.md`). Un texte d'écran changé sur ce parcours s'y met à jour aussi.
 - Les cas d'usage du domaine ne portent pas d'annotations : ils sont construits dans `di/`.
 
 ## 2. Sécurité et vie privée (dépôt public)

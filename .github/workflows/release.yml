@@ -7,6 +7,7 @@
 #   secret, et transmet l'APK non signé avec son empreinte ; « sign » n'exécute rien du dépôt ni de
 #   ses dépendances (ni checkout, ni Gradle) : il vérifie l'empreinte, aligne, signe et publie.
 #   Une dépendance compromise ne tourne donc jamais sur la machine qui reçoit la clé.
+# - « smoke », sans la clé ni droit d'écriture, ouvre l'APK signé sur un émulateur : s'il plante, rien n'est publié (AJI-147).
 # - « publish », sans la clé, atteste la provenance de l'APK signé (AJI-78) puis publie la release :
 #   `gh attestation verify ajimi-X.Y.Z.apk --repo <dépôt>` prouve qu'il sort de ce workflow (docs/RELEASE.md).
 # - Le keystore vit uniquement dans l'environnement GitHub « release » (à restreindre aux tags v*.*.*).
@@ -185,9 +186,47 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # L'APK signé, celui que les téléphones recevront, est ouvert une fois avant d'être publié (AJI-147).
+  # Ce job exécute du code du dépôt : il n'a donc ni la clé ni aucun droit d'écriture, et « publish »
+  # reprend l'APK de « sign », pas le sien.
+  smoke:
+    name: Essayer l'APK signé
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+
+      - name: Ouvrir l'app, lire un ticket, afficher la carte
+        env:
+          EXPECTED: ${{ needs.sign.outputs.sha256 }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/dist/ajimi-$VERSION.apk"
+          echo "$EXPECTED  $apk" | sha256sum -c -
+          tools/smoke/ci.sh "$apk" "$RUNNER_TEMP/smoke"
+
+      - name: Captures de l'essai
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke
+          path: ${{ runner.temp }}/smoke/
+          retention-days: 7
+
   publish:
     name: Attester et publier
-    needs: [build, sign]
+    needs: [build, sign, smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

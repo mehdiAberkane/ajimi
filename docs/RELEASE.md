@@ -32,13 +32,31 @@ git push origin v0.2.0
 ```
 
 Le workflow `Release` relance la CI, construit l'APK **sans** les secrets, le signe dans l'environnement `release`,
-atteste sa provenance (sans la clé) puis publie la release avec :
+**l'ouvre sur un émulateur**, atteste sa provenance (sans la clé) puis publie la release avec :
 
 - `ajimi-X.Y.Z.apk` ;
 - `ajimi-X.Y.Z.apk.sha256` ;
 - `ajimi-X.Y.Z.cdx.json` : l'inventaire (SBOM CycloneDX) des bibliothèques livrées dans l'APK ;
 - `latest.json` (version, `versionCode`, SHA-256, adresse de l'APK, notes) que lit le bouton
   « Vérifier les mises à jour » de l'app.
+
+### L'essai de l'APK signé
+
+Les autres tests tournent sur du code non minifié et sans code natif. Le job « Essayer l'APK signé » fait donc un vrai
+parcours sur l'APK qui sera publié (`tools/smoke/smoke.py`) : ouverture, création du carnet, lien Google Maps partagé,
+visite, lecture d'un ticket de caisse (ML Kit), carte (MapLibre), puis relance de l'app. S'il échoue, rien n'est publié.
+Les captures et le journal sont dans l'artefact `smoke` du workflow. La CI fait le même parcours sur chaque PR, avec
+une clé jetable.
+
+- Si l'échec vient de l'émulateur ou du réseau : relancer le job (*Re-run failed jobs*).
+- Si l'app plante : corriger, puis publier avec un nouveau tag.
+- Un texte d'écran changé peut casser le parcours : le mettre à jour dans `tools/smoke/smoke.py`.
+
+Sur ta machine, avec un émulateur ouvert où Ajimi n'est pas installé :
+
+```bash
+tools/smoke/smoke.py ajimi-X.Y.Z.apk /tmp/captures
+```
 
 ## Vérifier qu'un APK sort bien de ce dépôt
 
