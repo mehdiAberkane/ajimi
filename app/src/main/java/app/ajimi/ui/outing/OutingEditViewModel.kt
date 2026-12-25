@@ -212,8 +212,7 @@ class OutingEditViewModel @Inject constructor(
         if (mutable.value.busy) return
         mutable.update { it.copy(busy = true, failed = false) }
         launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
-            outings.delete(id)
-            undo.deleted(EntityType.OUTING, id)
+            undo.deleting(EntityType.OUTING, id) { outings.delete(id) }
             onDone()
         }
     }

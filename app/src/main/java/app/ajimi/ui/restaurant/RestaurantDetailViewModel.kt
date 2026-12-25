@@ -246,18 +246,14 @@ class RestaurantDetailViewModel @Inject constructor(
 
     /** Supprime, puis propose « Annuler » (AJI-155). */
     private fun deleting(type: EntityType, id: String, delete: suspend () -> Unit) {
-        viewModelScope.launch {
-            delete()
-            undo.deleted(type, id)
-        }
+        viewModelScope.launch { undo.deleting(type, id, delete) }
     }
 
     private fun rating(visitId: String, criterion: Criterion?, score: Int?, write: suspend (Int?) -> Unit) {
         viewModelScope.launch {
             val before = visits.myScore(visitId, criterion)
             if (before == score) return@launch
-            write(score)
-            undo.rated(removed = score == null) { write(before) }
+            undo.rating(removed = score == null, restore = { write(before) }) { write(score) }
         }
     }
 }

@@ -59,8 +59,7 @@ class ThemeListsViewModel @Inject constructor(private val repository: ThemeListR
 
     fun delete(id: String) {
         viewModelScope.launch {
-            repository.delete(id)
-            undo.deleted(EntityType.THEME_LIST, id)
+            undo.deleting(EntityType.THEME_LIST, id) { repository.delete(id) }
         }
     }
 }

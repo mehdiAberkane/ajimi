@@ -96,6 +96,15 @@ object Duplicates {
         return found.values.sortedBy { it.reason }
     }
 
+    /** Deux lieux de même nom sont-ils au même endroit ? `null` si l'un des deux n'a pas de position. */
+    fun sameSpot(a: NearbyCandidate, b: NearbyCandidate): Boolean? {
+        val (from, fromApproximate) = a.position() ?: return null
+        val (to, toApproximate) = b.position() ?: return null
+        return Distance.km(from, to) <= sameNameRange(fromApproximate || toApproximate)
+    }
+
+    private fun sameNameRange(approximate: Boolean) = if (approximate) SAME_NAME_APPROXIMATE_KM else SAME_NAME_KM
+
     private fun reason(a: Card, b: Card): DuplicateReason? {
         if ((a.cid != null && a.cid == b.cid) || (a.placeId != null && a.placeId == b.placeId)) return DuplicateReason.SAME_PLACE
         // Deux identifiants Google différents : deux lieux, même avec le même nom.
@@ -105,7 +114,7 @@ object Duplicates {
         return when {
             a.key.isNotEmpty() && a.key == b.key -> when {
                 km == null -> DuplicateReason.SAME_NAME
-                km <= (if (approximate) SAME_NAME_APPROXIMATE_KM else SAME_NAME_KM) -> DuplicateReason.SAME_NAME_NEARBY
+                km <= sameNameRange(approximate) -> DuplicateReason.SAME_NAME_NEARBY
                 else -> null
             }
             km == null || km > (if (approximate) CLOSE_NAME_APPROXIMATE_KM else CLOSE_NAME_KM) -> null

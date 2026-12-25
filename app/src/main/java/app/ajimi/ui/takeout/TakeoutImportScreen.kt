@@ -1,5 +1,6 @@
 package app.ajimi.ui.takeout
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -18,16 +19,20 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.takeout.ListDestination
+import app.ajimi.domain.takeout.SameNameQuestion
 import app.ajimi.domain.takeout.TakeoutImportPlan
 
 private val TAKEOUT_TYPES = arrayOf(
@@ -76,6 +81,13 @@ fun TakeoutImportScreen(onDuplicates: () -> Unit, viewModel: TakeoutImportViewMo
                 }
                 s.choices.forEachIndexed { index, choice ->
                     ListChoiceCard(choice, onDestination = { viewModel.onDestination(index, it) })
+                }
+                if (s.plan.questions.isNotEmpty()) {
+                    Text(stringResource(R.string.takeout_same_name_title), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.takeout_same_name_explain))
+                    s.plan.questions.forEach { question ->
+                        SameNameCard(question, onAnswer = { viewModel.onSameName(question.place.key, it) })
+                    }
                 }
                 Summary(s.plan, R.string.takeout_summary_title)
                 Button(onClick = viewModel::import, enabled = !s.plan.isEmpty, modifier = Modifier.fillMaxWidth()) {
@@ -137,10 +149,44 @@ private fun ListChoiceCard(choice: ListChoice, onDestination: (ListDestination) 
     }
 }
 
+/** Un lieu de la liste et une fiche du carnet, de même nom : les mêmes ? Le lien Maps aide à trancher. */
+@Composable
+private fun SameNameCard(question: SameNameQuestion, onAnswer: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(question.place.name, style = MaterialTheme.typography.titleMedium)
+            val address = question.existing.address
+            Text(
+                if (address.isEmpty()) {
+                    stringResource(R.string.takeout_same_name_no_address)
+                } else {
+                    stringResource(R.string.takeout_same_name_address, address)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val options = listOf(true to R.string.takeout_same_name_same, false to R.string.takeout_same_name_other)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                options.forEachIndexed { i, (same, label) ->
+                    SegmentedButton(
+                        selected = question.same == same,
+                        onClick = { onAnswer(same) },
+                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                    ) { Text(stringResource(label), maxLines = 1) }
+                }
+            }
+            TextButton(
+                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, question.place.url.toUri())) } },
+            ) { Text(stringResource(R.string.takeout_same_name_open)) }
+        }
+    }
+}
+
 @Composable
 private fun Summary(plan: TakeoutImportPlan, @StringRes title: Int) {
     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-    if (plan.isEmpty && plan.alreadyPresent == 0) {
+    if (plan.isEmpty && plan.alreadyPresent == 0 && plan.discarded == 0) {
         Text(stringResource(R.string.takeout_nothing_to_do))
         return
     }
@@ -151,6 +197,7 @@ private fun Summary(plan: TakeoutImportPlan, @StringRes title: Int) {
             add(pluralStringResource(R.plurals.takeout_mark_tried, plan.toMarkTried.size, plan.toMarkTried.size))
         }
         if (plan.alreadyPresent > 0) add(pluralStringResource(R.plurals.takeout_already, plan.alreadyPresent, plan.alreadyPresent))
+        if (plan.discarded > 0) add(pluralStringResource(R.plurals.takeout_discarded, plan.discarded, plan.discarded))
     }
     lines.forEach { Text("• $it") }
     if (plan.isEmpty) Text(stringResource(R.string.takeout_nothing_to_do))

@@ -24,8 +24,11 @@ import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.domain.visit.VisitFields
 import app.ajimi.sync.InMemorySyncBackend
 import app.ajimi.sync.Sha256
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -184,11 +187,9 @@ class TrashTest {
         mine.book.start()
         val first = mine.resto("Premier")
         val second = mine.resto("Second")
-        mine.restaurants.delete(first)
-        mine.undo.deleted(EntityType.RESTAURANT, first)
+        mine.undo.deleting(EntityType.RESTAURANT, first) { mine.restaurants.delete(first) }
         val stale = assertNotNull(mine.undo.pending.value)
-        mine.restaurants.delete(second)
-        mine.undo.deleted(EntityType.RESTAURANT, second)
+        mine.undo.deleting(EntityType.RESTAURANT, second) { mine.restaurants.delete(second) }
 
         mine.undo.done(stale)
         val last = assertNotNull(mine.undo.pending.value, "un ancien message qui disparaît n'efface pas le nouveau")
@@ -197,6 +198,25 @@ class TrashTest {
         assertNull(mine.undo.pending.value)
         assertNotNull(mine.restaurants.get(second))
         assertEquals(listOf(EntityType.RESTAURANT to first), mine.inTrash())
+    }
+
+    @Test
+    fun `undo is offered even if the screen closes during the deletion`() = runTest {
+        mine.book.start()
+        val id = mine.resto("Chez Personne")
+        // La fiche supprimée ferme son écran, qui annule ses tâches avant la fin de celle-ci.
+        lateinit var screen: Job
+        screen = launch {
+            mine.undo.deleting(EntityType.RESTAURANT, id) {
+                mine.restaurants.delete(id)
+                screen.cancel()
+                yield()
+            }
+        }
+        screen.join()
+
+        assertNotNull(mine.undo.pending.value).run()
+        assertNotNull(mine.restaurants.get(id))
     }
 
     private companion object {

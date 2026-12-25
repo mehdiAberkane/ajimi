@@ -808,6 +808,18 @@
         <item quantity="many">%1$d lieux déjà dans le carnet, laissés tels quels</item>
         <item quantity="other">%1$d lieux déjà dans le carnet, laissés tels quels</item>
     </plurals>
+    <plurals name="takeout_discarded">
+        <item quantity="one">%1$d lieu dont la fiche a été supprimée du carnet, pas recréé</item>
+        <item quantity="many">%1$d lieux dont la fiche a été supprimée du carnet, pas recréés</item>
+        <item quantity="other">%1$d lieux dont la fiche a été supprimée du carnet, pas recréés</item>
+    </plurals>
+    <string name="takeout_same_name_title">Même nom que dans le carnet</string>
+    <string name="takeout_same_name_explain">Ces lieux portent le nom d\'une fiche du carnet, sans position pour les comparer. Un autre lieu aura sa propre fiche.</string>
+    <string name="takeout_same_name_address">Dans le carnet : %1$s</string>
+    <string name="takeout_same_name_no_address">Dans le carnet : fiche sans adresse</string>
+    <string name="takeout_same_name_same">C\'est le même</string>
+    <string name="takeout_same_name_other">Un autre lieu</string>
+    <string name="takeout_same_name_open">Voir le lieu sur Google Maps</string>
     <string name="takeout_no_address">Les listes Google ne contiennent pas d\'adresse : chaque fiche garde le lien vers Google Maps, et tu pourras compléter l\'adresse plus tard.</string>
     <string name="takeout_nothing_to_do">Rien de nouveau à importer.</string>
     <string name="takeout_import">Importer</string>

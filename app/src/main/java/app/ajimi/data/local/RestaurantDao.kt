@@ -70,10 +70,22 @@ interface RestaurantDao {
     )
     fun observeWithoutPlace(): Flow<List<PlaceLink>>
 
+    /** Les fiches supprimées : leur lien, et celle qui les remplace si elles ont été fusionnées. Pour l'import Takeout. */
+    @Query(
+        """
+        SELECT r.id AS id, r.sourceUrl AS url, m.secondId AS mergedInto
+        FROM restaurant r LEFT JOIN restaurant_verdict m ON m.firstId = r.id AND m.same = 1 AND m.deletedAt IS NULL
+        WHERE r.deletedAt IS NOT NULL
+        """,
+    )
+    suspend fun deletedLinks(): List<DeletedLinkRow>
+
     /** Tous les restos du carnet, testés ou non, pour les statistiques. */
     @Query("SELECT id, name, cuisine FROM restaurant WHERE deletedAt IS NULL")
     fun observeForStats(): Flow<List<StatRestaurantRow>>
 }
+
+data class DeletedLinkRow(val id: String, val url: String, val mergedInto: String?)
 
 /** Un plat et son commentaire, ou le commentaire d'une visite. */
 data class SearchTextRow(
