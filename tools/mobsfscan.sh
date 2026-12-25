@@ -6,6 +6,10 @@
 # témoin que l'analyse voit bien des défauts, puis analyse les sources : un ERROR ou un WARNING fait échouer.
 # Exceptions : .mobsf et les commentaires « mobsf-ignore: ».
 set -euo pipefail
+# libsast, sur lequel il repose, n'analyse rien sous Windows et conclut « aucun problème ».
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) echo "mobsfscan ne marche pas sous Windows : la CI le lance sur chaque PR." >&2; exit 2 ;;
+esac
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=${1:-}
 if [ -z "$work" ]; then
@@ -14,16 +18,12 @@ if [ -z "$work" ]; then
 fi
 venv="$work/mobsfscan-venv"
 
-python=python3
-"$python" -c "" 2> /dev/null || python=python # Windows
-"$python" -m venv "$venv"
-bin="$venv/bin"
-[ -d "$bin" ] || bin="$venv/Scripts" # Windows
-"$bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps \
+python3 -m venv "$venv"
+"$venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps \
   -r "$repo/tools/mobsfscan-requirements.txt"
 
 # mobsfscan appelle la commande semgrep : sans elle, il conclut « aucun problème ».
-export PATH="$bin:$PATH"
+export PATH="$venv/bin:$PATH"
 export SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off
 semgrep --version > /dev/null
 cd "$repo"
