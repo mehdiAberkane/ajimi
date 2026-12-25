@@ -45,6 +45,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         debug {
+            // Pour l'émulateur d'un PC : ni la carte ni la lecture de ticket n'y ont de bibliothèque sinon (AJI-148).
+            ndk { abiFilters += "x86_64" }
             enableUnitTestCoverage = true
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"

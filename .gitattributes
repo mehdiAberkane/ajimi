@@ -1,0 +1,3 @@
+# Les mêmes fins de ligne partout, quel que soit core.autocrlf : un script en CRLF ne tourne pas sous Git Bash.
+* text=auto eol=lf
+*.bat text eol=crlf

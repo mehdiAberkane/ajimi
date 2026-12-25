@@ -43,8 +43,17 @@ Les schémas Room sont versionnés dans `app/schemas/`. Les règles de travail s
 
 ## Construire et vérifier
 
-Prérequis : JDK 21 et le SDK Android (plateforme 37.2). Le script de l'émulateur Firestore télécharge le jar officiel
-de Google et vérifie son empreinte.
+Prérequis :
+
+- JDK 21 et le SDK Android (plateforme 37.2), indiqué par `ANDROID_HOME` ou `local.properties` ;
+- pour les scripts de `tools/` : bash, curl et Python 3.12 ou plus récent. Le script de l'émulateur Firestore télécharge
+  le jar officiel de Google et vérifie son empreinte.
+
+**Sous Windows**, lancer ces commandes dans Git Bash (installé avec Git), pas dans PowerShell, avec Python de python.org.
+Dans un dossier cloné avant l'arrivée de `.gitattributes`, remettre une fois les fins de ligne, sans changement en
+cours : `git rm -rq --cached . && git reset -q --hard`. Toutes les commandes ci-dessous y passent, sauf
+`tools/mobsfscan.sh`, que la CI lance sur chaque PR. L'APK de debug contient aussi le code natif x86_64, pour l'émulateur
+d'un PC ; celui de release n'est qu'en arm64.
 
 ```bash
 ./gradlew ktlintFormat                                # met le code en forme

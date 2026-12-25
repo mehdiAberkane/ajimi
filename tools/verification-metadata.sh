@@ -17,7 +17,9 @@ tools/firestore-emulator.sh ./gradlew "${write[@]}" :sync:firestoreTest :app:tes
 # aapt2 a un binaire par système : Gradle n'a noté que celui de cette machine. La CI tourne sous Linux, le
 # développement sous macOS et Windows : on note les trois.
 # L'empreinte vient du dépôt de Google, comparée à celle qu'il publie à côté.
-python3 - <<'PY'
+python=python3
+"$python" -c "" 2> /dev/null || python=python # Windows
+"$python" - <<'PY'
 import hashlib, re, urllib.request
 path = "gradle/verification-metadata.xml"
 text = open(path, encoding="utf-8").read()
@@ -38,5 +40,5 @@ for version in sorted(set(re.findall(r'name="aapt2" version="([^"]+)"', text))):
                  f'         </artifact>\n')
         text = text.replace(anchor, anchor + entry, 1)
         print(f"Ajouté : {name}")
-open(path, "w", encoding="utf-8").write(text)
+open(path, "w", encoding="utf-8", newline="\n").write(text)
 PY

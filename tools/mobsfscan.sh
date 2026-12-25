@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # Défauts de sécurité propres à Android, par mobsfscan (AJI-76) : analyse locale, rien n'est envoyé.
-#   tools/mobsfscan.sh <dossier de travail>
+#   tools/mobsfscan.sh [dossier de travail]
+# Sans dossier, un dossier temporaire, effacé à la fin.
 # Installe la version figée (empreintes vérifiées) dans un environnement Python à part, vérifie sur un
 # témoin que l'analyse voit bien des défauts, puis analyse les sources : un ERROR ou un WARNING fait échouer.
 # Exceptions : .mobsf et les commentaires « mobsf-ignore: ».
 set -euo pipefail
-[ $# -eq 1 ] || { echo "Usage : $0 <dossier de travail>" >&2; exit 2; }
+# libsast, sur lequel il repose, n'analyse rien sous Windows et conclut « aucun problème ».
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) echo "mobsfscan ne marche pas sous Windows : la CI le lance sur chaque PR." >&2; exit 2 ;;
+esac
 repo=$(cd "$(dirname "$0")/.." && pwd)
-venv="$1/mobsfscan-venv"
+work=${1:-}
+if [ -z "$work" ]; then
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+fi
+venv="$work/mobsfscan-venv"
 
 python3 -m venv "$venv"
 "$venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps \

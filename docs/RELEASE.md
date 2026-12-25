@@ -16,7 +16,7 @@ Perdre cette clé oblige à désinstaller l'app (et donc à perdre les données 
 3. Sur GitHub, créer l'environnement **`release`** (Settings → Environments) :
    - *Deployment branches and tags* : seulement les tags `v*.*.*` ;
    - secrets de l'environnement :
-     - `ANDROID_KEYSTORE_BASE64` : le contenu de `base64 -i ajimi-release.jks` ;
+     - `ANDROID_KEYSTORE_BASE64` : le contenu de `base64 < ajimi-release.jks` ;
      - `ANDROID_KEYSTORE_PASSWORD` : le mot de passe du keystore ;
      - `ANDROID_KEY_ALIAS` : `ajimi` ;
      - `ANDROID_KEY_PASSWORD` : le mot de passe de la clé.

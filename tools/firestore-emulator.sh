@@ -14,7 +14,10 @@ repo=$(cd "$(dirname "$0")/.." && pwd)
 cache="$HOME/.cache/firebase/emulators"
 jar="$cache/cloud-firestore-emulator-v$version.jar"
 
-verify() { echo "$sha256  $1" | shasum -a 256 -c - > /dev/null; }
+# sha256sum : Linux, Git Bash et macOS récent ; shasum : macOS plus ancien.
+sha256check=(sha256sum -c -)
+command -v sha256sum > /dev/null || sha256check=(shasum -a 256 -c -)
+verify() { echo "$sha256  $1" | "${sha256check[@]}" > /dev/null; }
 
 if [ ! -f "$jar" ]; then
   mkdir -p "$cache"
