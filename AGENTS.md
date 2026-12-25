@@ -52,7 +52,7 @@ Tickets sur le tableau Todoom **« Ajimi »** (clé `AJI`), via la commande `tod
 ./gradlew ktlintFormat   # met en forme ; la CI refuse un code mal formaté (ktlintCheck)
 ./gradlew test lint assembleDebug assembleRelease
 tools/firestore-emulator.sh ./gradlew :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest'   # règles d'accès et synchro Firebase
-tools/mobsfscan.sh "$TMPDIR"   # défauts de sécurité Android ; exceptions justifiées dans .mobsf ou « mobsf-ignore: »
+tools/mobsfscan.sh   # défauts de sécurité Android ; exceptions justifiées dans .mobsf ou « mobsf-ignore: »
 ./gradlew coverage && python3 tools/coverage.py   # après l'émulateur, dont les tests comptent : la CI refuse un module sous son seuil
 ```
 

@@ -1,20 +1,29 @@
 #!/usr/bin/env bash
 # Défauts de sécurité propres à Android, par mobsfscan (AJI-76) : analyse locale, rien n'est envoyé.
-#   tools/mobsfscan.sh <dossier de travail>
+#   tools/mobsfscan.sh [dossier de travail]
+# Sans dossier, un dossier temporaire, effacé à la fin.
 # Installe la version figée (empreintes vérifiées) dans un environnement Python à part, vérifie sur un
 # témoin que l'analyse voit bien des défauts, puis analyse les sources : un ERROR ou un WARNING fait échouer.
 # Exceptions : .mobsf et les commentaires « mobsf-ignore: ».
 set -euo pipefail
-[ $# -eq 1 ] || { echo "Usage : $0 <dossier de travail>" >&2; exit 2; }
 repo=$(cd "$(dirname "$0")/.." && pwd)
-venv="$1/mobsfscan-venv"
+work=${1:-}
+if [ -z "$work" ]; then
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+fi
+venv="$work/mobsfscan-venv"
 
-python3 -m venv "$venv"
-"$venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps \
+python=python3
+"$python" -c "" 2> /dev/null || python=python # Windows
+"$python" -m venv "$venv"
+bin="$venv/bin"
+[ -d "$bin" ] || bin="$venv/Scripts" # Windows
+"$bin/python" -m pip install --quiet --disable-pip-version-check --require-hashes --no-deps \
   -r "$repo/tools/mobsfscan-requirements.txt"
 
 # mobsfscan appelle la commande semgrep : sans elle, il conclut « aucun problème ».
-export PATH="$venv/bin:$PATH"
+export PATH="$bin:$PATH"
 export SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off
 semgrep --version > /dev/null
 cd "$repo"
