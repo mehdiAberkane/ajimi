@@ -73,6 +73,7 @@ abstract class AjimiDatabase : RoomDatabase() {
     abstract fun tonightVoteDao(): TonightVoteDao
     abstract fun dishWishDao(): DishWishDao
     abstract fun duplicateDao(): DuplicateDao
+    abstract fun trashDao(): TrashDao
 
     /** La liste des photos envoyées : la synchro regarde maintenant ce que le dossier contient vraiment (AJI-45). */
     @DeleteTable(tableName = "photo_upload")

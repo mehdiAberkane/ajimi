@@ -12,6 +12,7 @@ import app.ajimi.data.PersonRepository
 import app.ajimi.data.PhotoRepository
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.ThemeListRepository
+import app.ajimi.data.UndoInbox
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.VisitWithRatings
 import app.ajimi.data.local.DishEntity
@@ -27,6 +28,7 @@ import app.ajimi.data.places.PlacesAccess
 import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
 import app.ajimi.domain.dish.TastedDishes
+import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
@@ -142,6 +144,7 @@ class RestaurantDetailViewModel @Inject constructor(
     places: PlacesAccess,
     private val themeLists: ThemeListRepository,
     private val dishWishes: DishWishRepository,
+    private val undo: UndoInbox,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<RestaurantRoute>().id
 
@@ -203,7 +206,7 @@ class RestaurantDetailViewModel @Inject constructor(
     }
 
     fun removeWish(wishId: String) {
-        viewModelScope.launch { dishWishes.remove(wishId) }
+        deleting(EntityType.DISH_WISH, wishId) { dishWishes.remove(wishId) }
     }
 
     fun setLists(listIds: Set<String>) {
@@ -217,15 +220,15 @@ class RestaurantDetailViewModel @Inject constructor(
 
     /** L'écran se ferme quand la fiche passe à [RestaurantDetailState.Gone], supprimée ici ou ailleurs : une seule sortie. */
     fun delete() {
-        viewModelScope.launch { repository.delete(id) }
+        deleting(EntityType.RESTAURANT, id) { repository.delete(id) }
     }
 
     fun rate(visitId: String, score: Int?) {
-        viewModelScope.launch { visits.rate(visitId, score) }
+        rating(visitId, null, score) { visits.rate(visitId, it) }
     }
 
     fun rate(visitId: String, criterion: Criterion, score: Int?) {
-        viewModelScope.launch { visits.rate(visitId, criterion, score) }
+        rating(visitId, criterion, score) { visits.rate(visitId, criterion, it) }
     }
 
     /** @param onDone reçoit faux si l'image n'a pas pu être lue. */
@@ -234,10 +237,27 @@ class RestaurantDetailViewModel @Inject constructor(
     }
 
     fun deletePhoto(photoId: String) {
-        viewModelScope.launch { photos.delete(photoId) }
+        deleting(EntityType.PHOTO, photoId) { photos.delete(photoId) }
     }
 
     fun deleteVisit(visitId: String) {
-        viewModelScope.launch { visits.delete(visitId) }
+        deleting(EntityType.VISIT, visitId) { visits.delete(visitId) }
+    }
+
+    /** Supprime, puis propose « Annuler » (AJI-155). */
+    private fun deleting(type: EntityType, id: String, delete: suspend () -> Unit) {
+        viewModelScope.launch {
+            delete()
+            undo.deleted(type, id)
+        }
+    }
+
+    private fun rating(visitId: String, criterion: Criterion?, score: Int?, write: suspend (Int?) -> Unit) {
+        viewModelScope.launch {
+            val before = visits.myScore(visitId, criterion)
+            if (before == score) return@launch
+            write(score)
+            undo.rated(removed = score == null) { write(before) }
+        }
     }
 }

@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.ajimi.data.OutingRepository
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.data.UndoInbox
+import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.outing.OutingDraft
 import app.ajimi.domain.outing.OutingError
@@ -99,6 +101,7 @@ class OutingEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val outings: OutingRepository,
     private val restaurants: RestaurantRepository,
+    private val undo: UndoInbox,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<OutingEditRoute>()
     val isNew = route.id == null
@@ -210,6 +213,7 @@ class OutingEditViewModel @Inject constructor(
         mutable.update { it.copy(busy = true, failed = false) }
         launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
             outings.delete(id)
+            undo.deleted(EntityType.OUTING, id)
             onDone()
         }
     }

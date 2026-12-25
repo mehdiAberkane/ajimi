@@ -48,6 +48,7 @@ fun SettingsScreen(
     onCuisines: () -> Unit,
     onLists: () -> Unit,
     onDuplicates: () -> Unit,
+    onTrash: () -> Unit,
     onImport: () -> Unit,
     onStats: () -> Unit,
     onAchievements: () -> Unit,
@@ -125,6 +126,10 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.duplicates_explain)) },
             modifier = Modifier.clickable(onClick = onDuplicates),
         ) { Text(stringResource(R.string.duplicates_title)) }
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.trash_explain)) },
+            modifier = Modifier.clickable(onClick = onTrash),
+        ) { Text(stringResource(R.string.trash_title)) }
         ListItem(
             supportingContent = { Text(stringResource(R.string.backup_explain)) },
             modifier = Modifier.clickable(onClick = onBackup),

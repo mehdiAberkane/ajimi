@@ -35,6 +35,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.ajimi.R
 import app.ajimi.data.ThemeListRepository
+import app.ajimi.data.UndoInbox
+import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.lists.ThemeLists
 import app.ajimi.ui.components.EmptyState
@@ -46,7 +48,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ThemeListsViewModel @Inject constructor(private val repository: ThemeListRepository) : ViewModel() {
+class ThemeListsViewModel @Inject constructor(private val repository: ThemeListRepository, private val undo: UndoInbox) : ViewModel() {
     val lists: StateFlow<List<ThemeList>?> = repository.observeLists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -56,7 +58,10 @@ class ThemeListsViewModel @Inject constructor(private val repository: ThemeListR
     }
 
     fun delete(id: String) {
-        viewModelScope.launch { repository.delete(id) }
+        viewModelScope.launch {
+            repository.delete(id)
+            undo.deleted(EntityType.THEME_LIST, id)
+        }
     }
 }
 
