@@ -51,8 +51,7 @@ class PersonViewModel @Inject constructor(
 
     fun delete() {
         viewModelScope.launch {
-            repository.delete(id)
-            undo.deleted(EntityType.PERSON, id)
+            undo.deleting(EntityType.PERSON, id) { repository.delete(id) }
         }
     }
 }

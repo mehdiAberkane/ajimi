@@ -141,8 +141,7 @@ class DishEditViewModel @Inject constructor(
         if (mutable.value.busy) return
         mutable.update { it.copy(busy = true, failed = false) }
         launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
-            repository.delete(id)
-            undo.deleted(EntityType.DISH, id)
+            undo.deleting(EntityType.DISH, id) { repository.delete(id) }
             onDone()
         }
     }

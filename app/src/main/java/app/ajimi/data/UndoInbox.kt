@@ -3,9 +3,11 @@ package app.ajimi.data
 import androidx.annotation.StringRes
 import app.ajimi.R
 import app.ajimi.domain.journal.EntityType
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,12 +23,20 @@ class UndoInbox @Inject constructor(private val trash: TrashRepository) {
     private val mutable = MutableStateFlow<Undo?>(null)
     val pending: StateFlow<Undo?> = mutable.asStateFlow()
 
-    /** L'élément vient d'être supprimé. */
-    fun deleted(type: EntityType, id: String) = offer(messageOf(type)) { trash.restore(type, id) }
+    /**
+     * Supprime, puis propose « Annuler ». D'un seul tenant : l'écran d'une fiche supprimée se ferme, et annule ce qu'il
+     * faisait encore. Sans cela, « Annuler » se perdait quand il se fermait assez vite.
+     */
+    suspend fun deleting(type: EntityType, id: String, delete: suspend () -> Unit) = withContext(NonCancellable) {
+        delete()
+        offer(messageOf(type)) { trash.restore(type, id) }
+    }
 
-    /** Une note vient de changer ; [restore] remet la précédente. */
-    fun rated(removed: Boolean, restore: suspend () -> Unit) =
+    /** Change une note, puis propose « Annuler » ; [restore] remet la précédente. */
+    suspend fun rating(removed: Boolean, restore: suspend () -> Unit, rate: suspend () -> Unit) = withContext(NonCancellable) {
+        rate()
         offer(if (removed) R.string.undo_rating_removed else R.string.undo_rating_changed, restore)
+    }
 
     private fun offer(@StringRes message: Int, run: suspend () -> Unit) {
         mutable.value = Undo(message, run)
