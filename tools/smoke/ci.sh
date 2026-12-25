@@ -8,7 +8,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 image="system-images;android-34;google_apis;x86_64"
 sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH" ANDROID_SERIAL=emulator-5554
-mkdir -p "$out"
+# avdmanager et l'émulateur ne cherchent pas les appareils au même endroit par défaut.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$out" "$ANDROID_AVD_HOME"
 
 # Sans accès à KVM, l'émulateur est trop lent pour servir.
 sudo chmod 666 /dev/kvm
@@ -19,7 +21,6 @@ emulator -avd smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -
   -memory 4096 -cores 4 > "$out/emulator.txt" 2>&1 &
 trap 'adb emu kill > /dev/null 2>&1 || true' EXIT
 
-timeout 60 adb wait-for-device
 timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' \
   || { echo "::error::L'émulateur n'a pas démarré"; tail -20 "$out/emulator.txt"; exit 1; }
 adb shell getprop ro.product.cpu.abilist
