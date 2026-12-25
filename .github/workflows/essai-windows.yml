@@ -15,10 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         quoi:
-          - ./gradlew ktlintCheck test --continue --console=plain
-          - ./gradlew lint assembleDebug assembleRelease --console=plain
           - tools/firestore-emulator.sh ./gradlew :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest' --console=plain
           - tools/mobsfscan.sh
+          - tools/verification-metadata.sh
     steps:
       - run: git config --global core.autocrlf true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,4 +30,4 @@ jobs:
       - run: git ls-files --eol | awk '{print $1,$2}' | sort | uniq -c; which bash curl shasum jq python python3 || true; python --version; python3 --version || true
       - run: ${{ matrix.quoi }}
       - if: always()
-        run: git status --short
+        run: git status --short; git diff --stat; git diff | grep "^[+-]" | head -60

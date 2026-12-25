@@ -1,6 +1,7 @@
 # mobsfscan (AJI-76) et ses dépendances, figées avec leurs empreintes dans mobsfscan-requirements.txt.
 # Régénérer avec une date de plus d'une semaine (le temps qu'un paquet piégé soit retiré) :
-#   uv pip compile --generate-hashes --python-version 3.12 --exclude-newer AAAA-MM-JJ \
+#   uv pip compile --universal --generate-hashes --python-version 3.12 --exclude-newer AAAA-MM-JJ \
 #     --override tools/mobsfscan-overrides.txt tools/mobsfscan-requirements.in -o tools/mobsfscan-requirements.txt
+# « --universal » : aussi les paquets propres à Windows.
 # Après chaque mise à jour : tools/mobsfscan.sh doit voir le témoin et passer sur le code.
 mobsfscan==1.2.0
