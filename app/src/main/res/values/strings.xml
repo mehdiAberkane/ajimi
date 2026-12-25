@@ -73,6 +73,10 @@
     <string name="outing_reminder_1h">1 h avant</string>
     <string name="outing_reminder_3h">3 h avant</string>
     <string name="outing_reminder_day_before">La veille</string>
+    <string name="outing_reminder_late_3h">Trop tard pour ce rappel : il arrivera 3 h avant.</string>
+    <string name="outing_reminder_late_1h">Trop tard pour ce rappel : il arrivera 1 h avant.</string>
+    <string name="outing_reminder_late_15min">Trop tard pour ce rappel : il arrivera 15 min avant.</string>
+    <string name="outing_reminder_too_late">La sortie est trop proche : il n\'y aura pas de rappel.</string>
     <string name="outing_phone_calendar">Ajouter à l\'agenda du téléphone</string>
     <string name="outing_phone_calendar_none">Aucune appli d\'agenda sur ce téléphone.</string>
     <string name="outing_open">Voir la sortie</string>

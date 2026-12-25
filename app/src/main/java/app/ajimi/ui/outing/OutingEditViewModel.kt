@@ -9,6 +9,7 @@ import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.UndoInbox
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.FieldBounds
+import app.ajimi.domain.outing.LateReminder
 import app.ajimi.domain.outing.OutingDraft
 import app.ajimi.domain.outing.OutingError
 import app.ajimi.domain.outing.OutingForm
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -113,6 +115,15 @@ class OutingEditViewModel @Inject constructor(
 
     /** Il y a une saisie à perdre. */
     val changed: Boolean get() = form.changed
+
+    /** À dire sous le choix du rappel ; rien pour une sortie déjà enregistrée dont ni l'heure ni le rappel n'ont changé. */
+    fun lateReminder(draft: OutingDraft, now: Instant = Instant.now()): LateReminder? {
+        val day = draft.date.toEpochDay()
+        val minute = draft.time.toSecondOfDay() / 60
+        val before = form.initial
+        if (!isNew && before != null && before.day == day && before.minute == minute && before.reminder == draft.reminder) return null
+        return OutingTime.lateReminder(day, minute, draft.reminder.minutes, ZoneId.systemDefault(), now)
+    }
 
     private var all: List<RestaurantChoice> = emptyList()
 

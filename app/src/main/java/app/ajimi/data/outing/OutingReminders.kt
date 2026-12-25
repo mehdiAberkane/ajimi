@@ -7,6 +7,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import app.ajimi.data.OutingRepository
+import app.ajimi.data.local.OutingEntity
 import app.ajimi.data.local.OutingRow
 import app.ajimi.domain.outing.OutingTime
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -18,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.Instant
@@ -39,11 +41,21 @@ internal data class PlannedReminder(
     val hasPlace: Boolean,
 )
 
-internal fun plannedReminders(rows: List<OutingRow>, zone: ZoneId, now: Instant): List<PlannedReminder> = rows.mapNotNull { row ->
+/**
+ * Les rappels des sorties à venir. [posed] (id de sortie → empreinte) dit lesquels ont déjà été posés : celui dont l'heure
+ * est passée a sonné, ou va le faire. Il est gardé tel quel, sans quoi un délai plus court rappellerait deux fois.
+ */
+internal fun plannedReminders(
+    rows: List<OutingRow>,
+    zone: ZoneId,
+    now: Instant,
+    posed: Map<String, String> = emptyMap(),
+): List<PlannedReminder> = rows.mapNotNull { row ->
     val outing = row.outing
     // Une ligne illisible ne doit pas empêcher les autres rappels, ni faire planter le démarrage.
     val at = runCatching {
-        OutingTime.reminderAt(outing.dateEpochDay, outing.minuteOfDay, outing.reminderMinutes, zone, now)
+        rungAt(outing, posed[outing.id], zone, now)
+            ?: OutingTime.reminderAt(outing.dateEpochDay, outing.minuteOfDay, outing.reminderMinutes, zone, now)
     }.getOrNull() ?: return@mapNotNull null
     PlannedReminder(
         outing.id,
@@ -55,6 +67,15 @@ internal fun plannedReminders(rows: List<OutingRow>, zone: ZoneId, now: Instant)
     )
 }
 
+/** L'heure passée du rappel déjà posé pour cette sortie à venir ; `null` s'il n'y en a pas, ou si la sortie a changé depuis. */
+private fun rungAt(outing: OutingEntity, posed: String?, zone: ZoneId, now: Instant): Instant? {
+    val (at, day, minute) = posed?.split('|', limit = 4)?.takeIf { it.size == 4 } ?: return null
+    if (day != "${outing.dateEpochDay}" || minute != "${outing.minuteOfDay}") return null
+    if (!OutingTime.start(outing.dateEpochDay, outing.minuteOfDay, zone).isAfter(now)) return null
+    return OutingTime.reminderTimes(outing.dateEpochDay, outing.minuteOfDay, outing.reminderMinutes, zone)
+        .firstOrNull { "${it.toEpochMilli()}" == at && !it.isAfter(now) }
+}
+
 /** Ce qui distingue un rappel posé : s'il change, le rappel est reposé. */
 internal fun PlannedReminder.fingerprint(): String = "${at.toEpochMilli()}|$dateEpochDay|$minuteOfDay|$hasPlace|$name"
 
@@ -63,11 +84,12 @@ internal data class ReminderChanges(val cancel: Set<String>, val schedule: List<
     val isEmpty: Boolean get() = cancel.isEmpty() && schedule.isEmpty()
 }
 
-internal fun reminderChanges(posed: Map<String, String>, wanted: List<PlannedReminder>): ReminderChanges {
+/** Un rappel dont l'heure est passée n'est ni retiré (Android peut l'afficher en retard) ni reposé (il sonnerait à nouveau). */
+internal fun reminderChanges(posed: Map<String, String>, wanted: List<PlannedReminder>, now: Instant): ReminderChanges {
     val ids = wanted.map { it.outingId }.toSet()
     return ReminderChanges(
         cancel = posed.keys - ids,
-        schedule = wanted.filter { posed[it.outingId] != it.fingerprint() },
+        schedule = wanted.filter { it.at.isAfter(now) && posed[it.outingId] != it.fingerprint() },
     )
 }
 
@@ -89,25 +111,33 @@ class OutingReminders @Inject constructor(@param:ApplicationContext private val 
     fun start() {
         if (!started.compareAndSet(false, true)) return
         scope.launch {
-            // La veille : un rappel « la veille » d'une sortie de demain est encore à venir.
-            outings.observeFrom(LocalDate.now().minusDays(1))
+            upcoming()
                 .distinctUntilChanged()
                 .debounce(SETTLE_MILLIS)
-                .collectLatest { rows -> schedule(plannedReminders(rows, ZoneId.systemDefault(), Instant.now())) }
+                .collectLatest(::schedule)
         }
     }
 
-    private fun schedule(reminders: List<PlannedReminder>) {
+    /** Recalcule les rappels alors que les sorties n'ont pas changé : le téléphone a changé de fuseau. */
+    suspend fun refresh() = schedule(upcoming().first())
+
+    // Depuis la veille : selon le fuseau, une sortie d'hier peut être encore à venir.
+    private fun upcoming() = outings.observeFrom(LocalDate.now().minusDays(1))
+
+    // Un changement de fuseau peut tomber pendant une mise à jour ordinaire : l'un après l'autre.
+    @Synchronized
+    private fun schedule(rows: List<OutingRow>) {
         val work = WorkManager.getInstance(context)
         val stored = prefs.getStringSet(KEY_POSED, null)
         // Rien de noté (première fois, ou ancienne version) : on repart de zéro, comme avant.
         if (stored == null) work.cancelAllWorkByTag(TAG)
         val posed = stored.orEmpty().mapNotNull { line -> line.split(SEPARATOR, limit = 2).takeIf { it.size == 2 } }
             .associate { (id, print) -> id to print }
-        val changes = reminderChanges(posed, reminders)
+        val now = Instant.now()
+        val reminders = plannedReminders(rows, ZoneId.systemDefault(), now, posed)
+        val changes = reminderChanges(posed, reminders, now)
         if (stored != null && changes.isEmpty) return
         changes.cancel.forEach { work.cancelUniqueWork(TAG + ":" + it) }
-        val now = Instant.now()
         for (reminder in changes.schedule) {
             val request = OneTimeWorkRequestBuilder<OutingReminderWorker>()
                 .setInitialDelay(Duration.between(now, reminder.at).toMillis().coerceAtLeast(0), TimeUnit.MILLISECONDS)

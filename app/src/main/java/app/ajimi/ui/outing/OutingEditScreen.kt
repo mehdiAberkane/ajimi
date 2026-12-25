@@ -44,6 +44,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -115,6 +118,21 @@ fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltVi
 
         Text(stringResource(R.string.outing_reminder), style = MaterialTheme.typography.labelLarge)
         ReminderChoice(state.draft.reminder, viewModel::reminder)
+        viewModel.lateReminder(state.draft)?.let { late ->
+            Text(
+                stringResource(
+                    when (late.minutes) {
+                        null -> R.string.outing_reminder_too_late
+                        180 -> R.string.outing_reminder_late_3h
+                        60 -> R.string.outing_reminder_late_1h
+                        else -> R.string.outing_reminder_late_15min
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
 
         SaveFailed(state.failed)
         Button(onClick = save, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
