@@ -188,7 +188,7 @@ fun DishEditScreen(onDone: () -> Unit, viewModel: DishEditViewModel = hiltViewMo
             modifier = Modifier.fillMaxWidth(),
         )
         Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelLarge)
-        ScoreRow(selected = state.score, onSelect = viewModel::score)
+        ScoreRow(stringResource(R.string.your_score), selected = state.score, onSelect = viewModel::score)
 
         SaveFailed(state.failed)
         Button(onClick = { viewModel.save(onDone) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {

@@ -88,7 +88,7 @@ internal fun VisitCard(
             CriteriaAverages(visit.criteria)
 
             Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelMedium)
-            ScoreRow(selected = visit.myScore, onSelect = onRate)
+            ScoreRow(stringResource(R.string.your_score), selected = visit.myScore, onSelect = onRate)
             CriteriaScores(mine = visit.myCriteria, onScore = onCriterion)
 
             if (visit.dishes.isNotEmpty()) {

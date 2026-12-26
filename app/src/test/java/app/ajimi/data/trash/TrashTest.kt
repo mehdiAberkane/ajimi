@@ -201,6 +201,19 @@ class TrashTest {
     }
 
     @Test
+    fun `a score changed or removed by mistake comes back in one tap`() = runTest {
+        mine.book.start()
+        val visit = mine.visit(mine.resto("Chez Lu"))
+        mine.visits.rate(visit, 8)
+        listOf(3, null).forEach { mistake ->
+            mine.undo.rating(removed = mistake == null, restore = { mine.visits.rate(visit, 8) }) { mine.visits.rate(visit, mistake) }
+            assertEquals(mistake, mine.visits.myScore(visit))
+            assertNotNull(mine.undo.pending.value).run()
+            assertEquals(8, mine.visits.myScore(visit))
+        }
+    }
+
+    @Test
     fun `undo is offered even if the screen closes during the deletion`() = runTest {
         mine.book.start()
         val id = mine.resto("Chez Personne")

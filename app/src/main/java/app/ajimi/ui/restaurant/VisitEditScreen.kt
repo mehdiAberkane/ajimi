@@ -110,7 +110,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
 
         if (viewModel.isNew) {
             Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelLarge)
-            ScoreRow(selected = state.score, onSelect = viewModel::score)
+            ScoreRow(stringResource(R.string.your_score), selected = state.score, onSelect = viewModel::score)
             CriteriaScores(mine = state.criteria, onScore = viewModel::score)
             Text(
                 stringResource(R.string.visit_score_later),

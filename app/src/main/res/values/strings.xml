@@ -351,6 +351,8 @@
     <string name="criterion_mood">Ambiance</string>
     <string name="criterion_calm">Calme</string>
     <string name="criterion_value">Qualité-prix</string>
+    <!-- Lu par le lecteur d'écran. -->
+    <string name="score_spoken">%1$d sur 10</string>
     <string name="score_you">toi %1$d</string>
     <string name="score_member">%1$s %2$d</string>
     <string name="visit_people">Avec qui</string>
