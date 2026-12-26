@@ -7,15 +7,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.data.backup.BackupExport
-import app.ajimi.data.backup.BackupExporter
-import app.ajimi.data.backup.BackupImporter
 import app.ajimi.data.backup.BackupRestore
 import app.ajimi.domain.backup.RestoreChanges
 import app.ajimi.sync.crypto.PassphraseFile
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
@@ -39,12 +36,12 @@ sealed interface BackupState {
 }
 
 @HiltViewModel
-class BackupViewModel @Inject constructor(private val exporter: BackupExporter, private val importer: BackupImporter) : ViewModel() {
+class BackupViewModel @Inject constructor(private val runs: BackupRuns) : ViewModel() {
 
-    private val mutable = MutableStateFlow<BackupState>(BackupState.Idle)
-    val state: StateFlow<BackupState> = mutable.asStateFlow()
+    val state: StateFlow<BackupState> = runs.state
 
-    private val busy get() = mutable.value is BackupState.Exporting || mutable.value is BackupState.Restoring
+    /** Voir [BackupRuns.fromWelcome]. */
+    val fromWelcome get() = runs.fromWelcome
 
     /** En mémoire seulement : ni dans l'état sauvegardé de l'écran, ni sur le disque. */
     var passphrase by mutableStateOf("")
@@ -52,46 +49,36 @@ class BackupViewModel @Inject constructor(private val exporter: BackupExporter, 
     val passphraseReady get() = PassphraseFile.isLongEnough(passphrase) &&
         PassphraseFile.normalize(passphrase) == PassphraseFile.normalize(repeated)
 
+    init {
+        // Une fois l'export réussi, la phrase n'a plus à rester là ; après un échec, elle sert au nouvel essai.
+        viewModelScope.launch {
+            state.filterIsInstance<BackupState.Exported>().collect {
+                passphrase = ""
+                repeated = ""
+            }
+        }
+    }
+
     fun fileName(encrypted: Boolean, today: LocalDate = LocalDate.now()) = "ajimi-sauvegarde-$today" + if (encrypted) ".ajimi" else ".zip"
 
     fun export(target: Uri?, encrypted: Boolean) {
-        if (target == null || busy) return
-        if (encrypted && !passphraseReady) {
-            mutable.value = BackupState.PassphraseForgotten
-            viewModelScope.launch { exporter.discardIfEmpty(target) }
-            return
-        }
-        val phrase = passphrase.takeIf { encrypted }
-        mutable.value = BackupState.Exporting
-        viewModelScope.launch {
-            mutable.value = runCatching { exporter.export(target, phrase) }
-                .onSuccess {
-                    passphrase = ""
-                    repeated = ""
-                }
-                .fold({ BackupState.Exported(it) }, { BackupState.Failed })
-        }
+        if (target == null || runs.busy) return
+        if (encrypted && !passphraseReady) runs.passphraseForgotten(target) else runs.export(target, passphrase.takeIf { encrypted })
     }
 
-    fun cancelRestore() {
-        mutable.value = BackupState.Idle
-    }
+    fun cancelRestore() = runs.clear()
 
     fun restore(source: Uri?, passphrase: String? = null, confirmed: Boolean = false) {
-        if (source == null || busy) return
-        mutable.value = BackupState.Restoring(0)
-        viewModelScope.launch {
-            mutable.value = runCatching { importer.restore(source, passphrase, confirmed) { mutable.value = BackupState.Restoring(it) } }
-                .fold(
-                    {
-                        when (it) {
-                            is BackupRestore.NeedsPassphrase -> BackupState.Locked(source, it.wrong)
-                            is BackupRestore.NeedsConfirmation -> BackupState.Confirming(source, it.changes)
-                            else -> BackupState.Restored(it)
-                        }
-                    },
-                    { BackupState.Failed },
-                )
-        }
+        if (source != null) runs.restore(source, passphrase, confirmed)
     }
+
+    /** Sur un téléphone sans carnet. */
+    fun restoreFromWelcome(source: Uri?) {
+        if (source == null || runs.busy) return
+        runs.fromWelcome = true
+        runs.restore(source, passphrase = null, confirmed = false)
+    }
+
+    /** L'écran se ferme : son dernier résultat a été vu. Ce qui est en cours continue. */
+    override fun onCleared() = runs.clear()
 }

@@ -500,9 +500,9 @@
     <string name="backup_confirm_why">Ce fichier n\'est pas protégé par une phrase de passe : quelqu\'un a pu le modifier. Ces changements partiront aussi sur les autres téléphones du carnet. Continuez seulement si vous savez d\'où il vient.</string>
     <string name="backup_confirm_yes">Restaurer quand même</string>
     <string name="backup_restore">Choisir une sauvegarde</string>
-    <string name="backup_exporting">Export en cours…</string>
+    <string name="backup_exporting">Export en cours… Vous pouvez quitter cet écran, mais gardez l\'application ouverte.</string>
     <string name="backup_exported">Sauvegarde enregistrée.\nRestos : %1$d · visites : %2$d · photos : %3$d · changements : %4$d.</string>
-    <string name="backup_restoring">Lecture de la sauvegarde… Changements lus : %1$d.</string>
+    <string name="backup_restoring">Lecture de la sauvegarde… Changements lus : %1$d. Gardez l\'application ouverte.</string>
     <string name="backup_restored">Sauvegarde restaurée.\nChangements ajoutés : %1$d · déjà là : %2$d · refusés : %3$d · photos : %4$d.</string>
     <string name="backup_bad_photos">Photos abîmées ignorées : %1$d.</string>
     <string name="backup_not_a_backup">Ce fichier n\'est pas une sauvegarde Ajimi.</string>
@@ -830,7 +830,7 @@
     <string name="takeout_no_address">Les listes Google ne contiennent pas d\'adresse : chaque fiche garde le lien vers Google Maps, et tu pourras compléter l\'adresse plus tard.</string>
     <string name="takeout_nothing_to_do">Rien de nouveau à importer.</string>
     <string name="takeout_import">Importer</string>
-    <string name="takeout_importing">Import en cours : %1$d / %2$d. Reste sur cet écran.</string>
+    <string name="takeout_importing">Import en cours : %1$d / %2$d. Tu peux quitter cet écran, mais garde l\'application ouverte.</string>
     <string name="takeout_done">Import terminé. Les fiches arrivent aussi sur les autres téléphones du carnet à la prochaine synchro.</string>
     <string name="takeout_failed">L\'import s\'est arrêté. Ce qui a déjà été importé est gardé : relance l\'import, il ne créera pas de doublons.</string>
     <string name="takeout_again">Importer d\'autres listes</string>

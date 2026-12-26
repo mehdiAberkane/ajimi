@@ -12,7 +12,6 @@ import app.ajimi.domain.takeout.TakeoutImportPlan
 import app.ajimi.domain.takeout.TakeoutImportPlanner
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -39,9 +38,13 @@ sealed interface TakeoutImportState {
 }
 
 @HiltViewModel
-class TakeoutImportViewModel @Inject constructor(private val files: TakeoutFiles, private val importer: TakeoutImporter) : ViewModel() {
+class TakeoutImportViewModel @Inject constructor(
+    private val files: TakeoutFiles,
+    private val importer: TakeoutImporter,
+    private val imports: TakeoutImports,
+) : ViewModel() {
 
-    private val mutable = MutableStateFlow<TakeoutImportState>(TakeoutImportState.Pick())
+    private val mutable = imports.state
     val state: StateFlow<TakeoutImportState> = mutable.asStateFlow()
 
     private var notebook = NotebookPlaces()
@@ -88,22 +91,15 @@ class TakeoutImportViewModel @Inject constructor(private val files: TakeoutFiles
     fun import() {
         val current = mutable.value as? TakeoutImportState.Choose ?: return
         if (current.plan.isEmpty) return
-        viewModelScope.launch {
-            // On repart du carnet tel qu'il est maintenant : l'autre téléphone a pu ajouter des restos entre-temps.
-            // Les réponses affichées valent aussi pour les questions laissées telles quelles.
-            notebook = importer.notebook()
-            val plan = plan(current.choices, current.plan.questions.associate { it.place.key to it.same } + current.answers)
-            mutable.value = TakeoutImportState.Importing(0, plan.toCreate.size + plan.toMarkTried.size)
-            runCatching {
-                importer.apply(plan) { done, total -> mutable.value = TakeoutImportState.Importing(done, total) }
-            }.onSuccess { mutable.value = TakeoutImportState.Done(plan) }
-                .onFailure { mutable.value = TakeoutImportState.Failed }
-        }
+        // Les réponses affichées valent aussi pour les questions laissées telles quelles.
+        val answers = current.plan.questions.associate { it.place.key to it.same } + current.answers
+        val expected = current.plan.toCreate.size + current.plan.toMarkTried.size
+        imports.start(current.choices.map { it.list to it.destination }, answers, expected)
     }
 
-    fun restart() {
-        if (mutable.value !is TakeoutImportState.Importing) mutable.value = TakeoutImportState.Pick()
-    }
+    fun restart() = imports.leave()
+
+    override fun onCleared() = imports.leave()
 
     private suspend fun plan(choices: List<ListChoice>, answers: Map<String, Boolean>): TakeoutImportPlan =
         withContext(Dispatchers.Default) {

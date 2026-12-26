@@ -105,7 +105,7 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
 @Composable
 fun RestoreOnNewPhone(viewModel: BackupViewModel, enabled: Boolean) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { viewModel.restore(it) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { viewModel.restoreFromWelcome(it) }
     TextButton(
         onClick = { open.launch(BACKUP_TYPES) },
         enabled = enabled && state !is BackupState.Restoring,
@@ -119,7 +119,7 @@ fun RestoreOnNewPhone(viewModel: BackupViewModel, enabled: Boolean) {
 @Composable
 fun RestoreOutcome(viewModel: BackupViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    if (state == BackupState.Idle) return
+    if (state == BackupState.Idle || !viewModel.fromWelcome) return
     AlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(R.string.backup_restore_title)) },
