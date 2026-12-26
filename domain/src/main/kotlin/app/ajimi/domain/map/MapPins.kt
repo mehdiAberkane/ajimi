@@ -45,6 +45,20 @@ data class Pin(
 /** Un rectangle de la carte. */
 data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double) {
     val isPoint: Boolean get() = south == north && west == east
+
+    companion object {
+        /** Le rectangle qui contient toutes ces épingles ; `null` s'il n'y en a pas. */
+        fun of(pins: List<Pin>): Bounds? = if (pins.isEmpty()) {
+            null
+        } else {
+            Bounds(
+                south = pins.minOf { it.latitude },
+                west = pins.minOf { it.longitude },
+                north = pins.maxOf { it.latitude },
+                east = pins.maxOf { it.longitude },
+            )
+        }
+    }
 }
 
 data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
@@ -83,12 +97,7 @@ data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
                 zone = cells.filter { (to, _) -> Geo.distanceKm(center, to) <= km }.flatMap { it.second }
                 if (zone.size * 2 >= pins.size) break
             }
-            return Bounds(
-                south = zone.minOf { it.latitude },
-                west = zone.minOf { it.longitude },
-                north = zone.maxOf { it.latitude },
-                east = zone.maxOf { it.longitude },
-            )
+            return Bounds.of(zone)
         }
 
         /**

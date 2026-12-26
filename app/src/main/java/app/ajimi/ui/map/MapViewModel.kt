@@ -13,6 +13,8 @@ import app.ajimi.domain.map.GpxTrack
 import app.ajimi.domain.map.MapPins
 import app.ajimi.domain.map.MapPlace
 import app.ajimi.domain.map.NearbyPin
+import app.ajimi.domain.map.Pin
+import app.ajimi.domain.map.PinKind
 import app.ajimi.domain.map.RoadTrip
 import app.ajimi.domain.search.NotebookSearch
 import app.ajimi.ui.restaurant.FilterField
@@ -163,7 +165,7 @@ class MapViewModel @Inject constructor(
 
     private val mutableFocus = MutableStateFlow<MapHit?>(null)
 
-    /** Le resto choisi dans la recherche : la carte se centre dessus et le met en avant. */
+    /** Le resto choisi, dans la recherche ou d'un appui sur la carte : mis en avant, avec de quoi ouvrir sa fiche. */
     val focus: StateFlow<MapHit?> = mutableFocus.asStateFlow()
 
     fun search(text: String) {
@@ -171,8 +173,24 @@ class MapViewModel @Inject constructor(
     }
 
     fun focus(hit: MapHit?) {
+        // Choisi à nouveau plus tard, le même resto recentre la carte.
+        memory.focused = null
         mutableFocus.value = hit?.takeIf { it.onMap }
     }
+
+    /** Une épingle touchée : elle est déjà sous les yeux, la carte ne bouge pas. */
+    fun select(pin: Pin) {
+        val hit = MapHit(pin.id, pin.name, pin.kind != PinKind.TO_TRY, onMap = true, approximate = pin.approximate)
+        memory.focused = hit
+        mutableFocus.value = hit
+    }
+
+    /** Ce que la carte retrouve quand on y revient. */
+    val memory = MapMemory()
+    private var opened = false
+
+    /** Vrai une seule fois : on ne relit pas la position à chaque retour sur la carte. */
+    fun firstOpening(): Boolean = !opened.also { opened = true }
 
     fun showTried(tried: Boolean?) = filter.update { it.copy(tried = tried) }
 
@@ -184,7 +202,7 @@ class MapViewModel @Inject constructor(
     fun clearAll() {
         filter.value = MapFilter()
         mutableQuery.value = ""
-        mutableFocus.value = null
+        focus(null)
     }
 
     private val mutableStatus = MutableStateFlow(TrackStatus.IDLE)

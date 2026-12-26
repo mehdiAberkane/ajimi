@@ -1,7 +1,9 @@
 package app.ajimi.ui.map
 
 import android.Manifest
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,10 +73,12 @@ import app.ajimi.ui.restaurant.FilterField
 import app.ajimi.ui.restaurant.FilterSummary
 import app.ajimi.ui.restaurant.SearchField
 import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -113,6 +118,9 @@ private val FOCUS_COLOR = Color(0xFF1B1B1F)
 /** Assez près pour voir les rues autour du resto choisi. */
 private const val FOCUS_ZOOM = 15.0
 
+/** Autour du doigt : une épingle n'a pas besoin d'être visée au pixel près. */
+private const val TOUCH_REACH_DP = 24
+
 /** À l'échelle d'une ville : la position n'est qu'approximative. */
 private const val HERE_ZOOM = 11.0
 
@@ -145,6 +153,7 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
         if (granted) viewModel.locate(byUser = true) else viewModel.locationDenied()
     }
     LaunchedEffect(Unit) {
+        if (!viewModel.firstOpening()) return@LaunchedEffect
         if (viewModel.hasLocationPermission()) {
             viewModel.locate(byUser = false)
         } else if (viewModel.shouldAskLocation()) {
@@ -164,7 +173,22 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
         Box(Modifier.fillMaxWidth().weight(1f)) {
             // Un autre filtre ou une autre recherche recadre la carte sur ce qui reste.
             val frameKey = Triple(shown.filter, query, trip?.track)
-            PinMap(current, trip, here, focus, frameKey, onOpen, Modifier.fillMaxSize())
+            val displayed = trip?.nearby?.map { it.pin } ?: current.pins
+            // Un resto filtré, hors de la virée ou supprimé n'est plus mis en avant.
+            val chosen = focus?.let { hit -> displayed.firstOrNull { it.id == hit.id } }
+            var showAll by remember { mutableIntStateOf(0) }
+            PinMap(
+                current,
+                displayed,
+                trip,
+                here,
+                focus.takeIf { chosen != null },
+                frameKey,
+                showAll,
+                viewModel.memory,
+                viewModel::select,
+                Modifier.fillMaxSize(),
+            )
             // En haut : le bas de la carte garde le logo et l'attribution d'OpenStreetMap, qui doivent rester visibles.
             Legend(current, here != null, Modifier.align(Alignment.TopStart).padding(12.dp))
             val found = hits
@@ -179,8 +203,7 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
                     }
                 }
             }
-            val chosen = focus
-            if (chosen != null && trip == null) {
+            if (chosen != null) {
                 // Au-dessus du logo et de l'attribution d'OpenStreetMap, qui doivent rester visibles.
                 FocusCard(
                     chosen,
@@ -204,6 +227,9 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
                             }
                         },
                     )
+                    if (displayed.isNotEmpty()) {
+                        FilledTonalButton(onClick = { showAll++ }) { Text(stringResource(R.string.map_show_all)) }
+                    }
                     TrackButton(status) { pickTrack.launch(arrayOf("*/*")) }
                 }
             }
@@ -269,14 +295,14 @@ private fun HitList(hits: List<MapHit>, modifier: Modifier, onPick: (MapHit) -> 
     }
 }
 
-/** Le resto choisi dans la recherche : un second appui ouvre sa fiche. */
+/** Le resto choisi, dans la recherche ou sur la carte : un second appui ouvre sa fiche. */
 @Composable
-private fun FocusCard(hit: MapHit, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+private fun FocusCard(pin: Pin, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
     Card(modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(hit.name, style = MaterialTheme.typography.titleMedium)
-                if (hit.approximate) {
+                Text(pin.name, style = MaterialTheme.typography.titleMedium)
+                if (pin.approximate) {
                     Text(
                         stringResource(R.string.map_focus_approximate),
                         style = MaterialTheme.typography.bodySmall,
@@ -360,28 +386,62 @@ private fun TripPanel(trip: Trip, onRadius: (Int) -> Unit, onClose: () -> Unit, 
 }
 
 @Composable
-private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, focus: MapHit?, frameKey: Any, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun PinMap(
+    pins: MapPins,
+    displayed: List<Pin>,
+    trip: Trip?,
+    here: Here?,
+    focus: MapHit?,
+    frameKey: Any,
+    /** Augmente à chaque appui sur « Tout voir ». */
+    showAll: Int,
+    memory: MapMemory,
+    onSelect: (Pin) -> Unit,
+    modifier: Modifier,
+) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val open by rememberUpdatedState(onOpen)
-    val view = remember { mapView(context) }
+    val select by rememberUpdatedState(onSelect)
+    val touchable by rememberUpdatedState(displayed)
+    val lastFrame by rememberUpdatedState(frameKey)
+    val view = remember { mapView(context, memory.camera) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
-    var moved by remember { mutableStateOf(false) }
-    // Ce qui est déjà cadré : la trace et les filtres. On ne recadre pas quand un resto change.
-    var framed by remember { mutableStateOf<Any?>(null) }
-    var opened by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycle, view) {
+        var started = false
+        var resumed = false
+        fun pause() {
+            if (resumed) view.onPause()
+            resumed = false
+        }
+        fun stop() {
+            pause()
+            if (started) view.onStop()
+            started = false
+        }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> view.onStart()
-                Lifecycle.Event.ON_RESUME -> view.onResume()
-                Lifecycle.Event.ON_PAUSE -> view.onPause()
-                Lifecycle.Event.ON_STOP -> view.onStop()
+                Lifecycle.Event.ON_START -> {
+                    view.onStart()
+                    started = true
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    view.onResume()
+                    resumed = true
+                }
+                Lifecycle.Event.ON_PAUSE -> pause()
+                Lifecycle.Event.ON_STOP -> stop()
                 else -> Unit
             }
         }
+        val lowMemory = object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+            @Deprecated("Remplacé par onTrimMemory, que MapLibre n'écoute pas")
+            override fun onLowMemory() = view.onLowMemory()
+        }
+        context.registerComponentCallbacks(lowMemory)
         lifecycle.addObserver(observer)
         view.getMapAsync { loaded ->
             map = loaded
@@ -400,18 +460,30 @@ private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, focus: MapHit?, fram
                 style = ready
             }
             loaded.addOnCameraMoveStartedListener { reason ->
-                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved = true
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) memory.moved = true
             }
             loaded.addOnMapClickListener { point ->
                 val screen = loaded.projection.toScreenLocation(point)
-                val id = loaded.queryRenderedFeatures(screen, LAYER).firstOrNull()?.getStringProperty(ID)
-                if (id != null) open(id)
-                id != null
+                val onScreen = touchable.map { pin ->
+                    val at = loaded.projection.toScreenLocation(LatLng(pin.latitude, pin.longitude))
+                    PinOnScreen(pin.id, at.x, at.y)
+                }
+                val id = nearestPin(onScreen, screen.x, screen.y, TOUCH_REACH_DP * view.resources.displayMetrics.density)
+                val touched = touchable.firstOrNull { it.id == id }
+                touched?.let(select)
+                touched != null
             }
         }
         onDispose {
             lifecycle.removeObserver(observer)
-            view.onStop()
+            context.unregisterComponentCallbacks(lowMemory)
+            if (memory.framed != null) {
+                memory.framed = lastFrame
+                map?.cameraPosition?.let { at ->
+                    at.target?.let { memory.camera = MapCamera(it.latitude, it.longitude, at.zoom, at.padding?.toList().orEmpty()) }
+                }
+            }
+            stop()
             view.onDestroy()
         }
     }
@@ -419,11 +491,11 @@ private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, focus: MapHit?, fram
     LaunchedEffect(style, trip?.track) {
         style?.getSourceAs<GeoJsonSource>(TRACK_SOURCE)?.setGeoJson(trackFeatures(trip?.track))
     }
-    LaunchedEffect(style, pins, trip) {
+    LaunchedEffect(style, displayed, trip) {
         val ready = style ?: return@LaunchedEffect
-        ready.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(features(trip?.nearby?.map { it.pin } ?: pins.pins))
-        if (framed != frameKey) {
-            val first = !opened
+        ready.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(features(displayed))
+        if (memory.framed != frameKey) {
+            val first = memory.framed == null
             // La carte vient de changer de hauteur : on cadre une fois la nouvelle taille connue.
             view.post {
                 map?.let {
@@ -434,15 +506,21 @@ private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, focus: MapHit?, fram
                     }
                 }
             }
-            framed = frameKey
-            opened = true
+            memory.framed = frameKey
         }
     }
-    LaunchedEffect(style, focus) {
+    LaunchedEffect(style, showAll) {
+        if (style == null || showAll == 0) return@LaunchedEffect
+        memory.moved = true
+        map?.let { frame(it, Bounds.of(displayed), view.resources.displayMetrics.density) }
+    }
+    LaunchedEffect(style, focus, displayed) {
         val ready = style ?: return@LaunchedEffect
-        val pin = focus?.let { chosen -> pins.pins.firstOrNull { it.id == chosen.id } }
+        val pin = focus?.let { chosen -> displayed.firstOrNull { it.id == chosen.id } }
         ready.getSourceAs<GeoJsonSource>(FOCUS_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(pin?.let(::feature))))
-        if (pin != null) {
+        // Déjà centrée dessus, ou touchée sur la carte : on ne bouge pas.
+        if (pin != null && memory.focused != focus) {
+            memory.focused = focus
             view.post {
                 map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(pin.latitude, pin.longitude), FOCUS_ZOOM))
             }
@@ -453,15 +531,24 @@ private fun PinMap(pins: MapPins, trip: Trip?, here: Here?, focus: MapHit?, fram
         val ready = style ?: return@LaunchedEffect
         val place = here ?: return@LaunchedEffect
         ready.getSourceAs<GeoJsonSource>(HERE_SOURCE)?.setGeoJson(Point.fromLngLat(place.longitude, place.latitude))
-        if (trip == null && (place.asked || !moved)) view.post { map?.let { center(it, place) } }
+        if (memory.centered === place) return@LaunchedEffect
+        memory.centered = place
+        if (trip == null && (place.asked || !memory.moved)) view.post { map?.let { center(it, place) } }
     }
 
     AndroidView(factory = { view }, modifier = modifier)
 }
 
-private fun mapView(context: Context): MapView {
+/** La carte, déjà placée là où on l'a laissée : aucune autre zone n'est demandée au serveur de tuiles. */
+private fun mapView(context: Context, camera: MapCamera?): MapView {
     MapLibre.getInstance(context)
-    return MapView(context).apply { onCreate(Bundle()) }
+    val options = MapLibreMapOptions.createFromAttributes(context)
+    if (camera != null) {
+        val position = CameraPosition.Builder().target(LatLng(camera.latitude, camera.longitude)).zoom(camera.zoom)
+        if (camera.padding.isNotEmpty()) position.padding(camera.padding.toDoubleArray())
+        options.camera(position.build())
+    }
+    return MapView(context, options).apply { onCreate(Bundle()) }
 }
 
 private fun kindColor() = Expression.match(
