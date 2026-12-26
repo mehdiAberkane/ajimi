@@ -102,6 +102,7 @@
     <string name="map_tried">Testé</string>
     <string name="map_here">Vous, à peu près</string>
     <string name="map_locate">Me localiser</string>
+    <string name="map_show_all">Tout voir</string>
     <string name="map_locating">Localisation…</string>
     <string name="trip_open">Virée (GPX)</string>
     <string name="trip_reading">Lecture…</string>

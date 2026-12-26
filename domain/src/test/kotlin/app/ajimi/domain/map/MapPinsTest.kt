@@ -76,6 +76,13 @@ class MapPinsTest {
     private val reunion = place("reunion", -21.1, 55.5)
 
     @Test
+    fun `see all takes in every pin, even far away`() {
+        val map = MapPins.of(listOf(place("paris", 48.85, 2.35), place("lyon", 45.76, 4.84), reunion))
+        assertEquals(Bounds(south = -21.1, west = 2.35, north = 48.85, east = 55.5), Bounds.of(map.pins))
+        assertNull(Bounds.of(emptyList()))
+    }
+
+    @Test
     fun `a far away place does not move the opening zone`() {
         val france = arrayOf(place("paris", 48.85, 2.35), place("lyon", 45.76, 4.84), place("nantes", 47.22, -1.55))
         val expected = Bounds(south = 45.76, west = -1.55, north = 48.85, east = 4.84)
