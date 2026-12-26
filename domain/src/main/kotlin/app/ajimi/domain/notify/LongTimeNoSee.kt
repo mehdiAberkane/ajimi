@@ -1,6 +1,7 @@
 package app.ajimi.domain.notify
 
 import app.ajimi.domain.journal.FieldBounds
+import app.ajimi.domain.visit.VisitDate
 import java.time.LocalDate
 import java.time.Period
 
@@ -55,7 +56,7 @@ object LongTimeNoSee {
             .filter { (it.average ?: 0.0) >= MIN_AVERAGE }
             .filter { r -> remindedOn[r.id]?.let { day - it >= SAME_AGAIN_DAYS } ?: true }
             .mapNotNull { r ->
-                val last = r.lastVisitDay?.let(FieldBounds::day) ?: return@mapNotNull null
+                val last = r.lastVisitDay?.takeIf(VisitDate::isKnown)?.let(FieldBounds::day) ?: return@mapNotNull null
                 val months = Period.between(last, today).toTotalMonths().toInt()
                 if (months < MIN_MONTHS) null else LongTimeReminder(r.id, r.name.trim(), r.average!!, months) to last
             }

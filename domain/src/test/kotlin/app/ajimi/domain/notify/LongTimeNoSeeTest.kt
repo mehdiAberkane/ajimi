@@ -1,5 +1,6 @@
 package app.ajimi.domain.notify
 
+import app.ajimi.domain.visit.VisitDate
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +21,13 @@ class LongTimeNoSeeTest {
             r("unvisited", 9.0, null),
         )
         assertEquals(LongTimeReminder("best", "Resto best", 9.0, 3), LongTimeNoSee.pick(restaurants, today))
+    }
+
+    @Test
+    fun `an unknown visit day is not 1970`() {
+        val undated = VisitedRestaurant("a", "Resto a", 9.5, VisitDate.UNKNOWN)
+        assertNull(LongTimeNoSee.pick(listOf(undated), today))
+        assertEquals("b", LongTimeNoSee.pick(listOf(undated, r("b", 8.0, today.minusMonths(4))), today)?.id)
     }
 
     @Test
