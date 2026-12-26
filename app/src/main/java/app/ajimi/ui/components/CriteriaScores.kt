@@ -38,8 +38,9 @@ fun CriteriaScores(mine: Map<Criterion, Int>, onScore: (Criterion, Int?) -> Unit
         }
         if (open) {
             Criterion.entries.forEach { criterion ->
-                Text(stringResource(criterionLabel(criterion)), style = MaterialTheme.typography.labelMedium)
-                ScoreRow(selected = mine[criterion], onSelect = { onScore(criterion, it) })
+                val label = stringResource(criterionLabel(criterion))
+                Text(label, style = MaterialTheme.typography.labelMedium)
+                ScoreRow(label, selected = mine[criterion], onSelect = { onScore(criterion, it) })
             }
         }
     }
