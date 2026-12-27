@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.domain.notebook.MemberName
+import app.ajimi.ui.backup.BackupSummary
 import app.ajimi.ui.components.InviteDialog
 import app.ajimi.update.UpdateManifest
 
@@ -132,7 +133,7 @@ fun SettingsScreen(
             modifier = Modifier.clickable(onClick = onTrash),
         ) { Text(stringResource(R.string.trash_title)) }
         ListItem(
-            supportingContent = { Text(stringResource(R.string.backup_explain)) },
+            supportingContent = { BackupSummary() },
             modifier = Modifier.clickable(onClick = onBackup),
         ) { Text(stringResource(R.string.backup_title)) }
         PlacesSection(placesViewModel)

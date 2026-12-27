@@ -111,7 +111,7 @@ class PassphraseFileTest {
         val sealed = seal(ByteArray(1))
         assertNull(header(sealed.copyOf(headerSize - 1)))
         assertNull(header(sealed.copyOf().also { it[5] = 0 }))
-        assertFailsWith<NewerCipherFormatException> { header(sealed.copyOf().also { it[5] = 2 }) }
+        assertFailsWith<NewerCipherFormatException> { header(sealed.copyOf().also { it[5] = 3 }) }
         assertNull(header(sealed.copyOf().also { it[6] = 0x7f }), "des heures de calcul")
         assertNull(header(sealed.copyOf().also { it[7] = 0 }), "clé trop facile à deviner")
     }
@@ -122,5 +122,47 @@ class PassphraseFileTest {
         assertTrue(PassphraseFile.isLongEnough("douze signes"))
         assertFailsWith<IllegalArgumentException> { PassphraseFile.create("trop court") }
         assertFalse(seal(ByteArray(10)).contentEquals(seal(ByteArray(10))))
+    }
+
+    private fun sealWith(key: PassphraseFile.StandingKey, plain: ByteArray): ByteArray =
+        ByteArrayOutputStream().also { out -> key.newFile().seal(out).use { it.write(plain) } }.toByteArray()
+
+    @Test
+    fun `a standing key writes files that only the phrase opens`() {
+        val key = PassphraseFile.standing(phrase, 100_000)
+        for (size in listOf(0, 1, block, 3 * block + 7)) {
+            val plain = Random(size).nextBytes(size)
+            assertContentEquals(plain, open(sealWith(key, plain)), "$size octets")
+        }
+        assertFailsWith<SealedFileException> { open(sealWith(key, ByteArray(9)), "tomate cheval nuage") }
+    }
+
+    @Test
+    fun `a standing key survives being stored, without the phrase in it`() {
+        val text = PassphraseFile.standing(phrase, 100_000).encode()
+        assertFalse(phrase in java.util.Base64.getDecoder().decode(text).decodeToString())
+        val again = assertNotNull(PassphraseFile.StandingKey.decode(text))
+        assertContentEquals(byteArrayOf(1, 2), open(sealWith(again, byteArrayOf(1, 2))))
+        for (bad in listOf("", "é", text.drop(4), text.dropLast(4))) assertNull(PassphraseFile.StandingKey.decode(bad))
+    }
+
+    /** Même clé et mêmes nonces, deux fichiers donneraient la différence de leurs contenus. */
+    @Test
+    fun `two files of the same standing key share nothing`() {
+        val key = PassphraseFile.standing(phrase, 100_000)
+        val (one, two) = List(2) { sealWith(key, ByteArray(64)) }
+        assertFalse(one.drop(headerSize + 16).toByteArray().contentEquals(two.drop(headerSize + 16).toByteArray()))
+        // Le contenu de l'un sous l'en-tête de l'autre ne s'ouvre pas.
+        assertFailsWith<SealedFileException> { open(one.copyOf(headerSize + 16) + two.drop(headerSize + 16)) }
+    }
+
+    @Test
+    fun `a standing key file altered or cut is refused`() {
+        val sealed = sealWith(PassphraseFile.standing(phrase, 100_000), ByteArray(block + 5))
+        for (at in listOf(headerSize - 1, headerSize, headerSize + 15, headerSize + 16, sealed.size - 1)) {
+            assertFailsWith<SealedFileException>("octet $at") { open(sealed.clone().also { it[at] = (it[at] + 1).toByte() }) }
+        }
+        assertFailsWith<SealedFileException> { open(sealed.copyOf(headerSize + 16 + block + 16)) }
+        assertNull(PassphraseFile.readHeader(ByteArrayInputStream(sealed.copyOf(headerSize + 3))))
     }
 }

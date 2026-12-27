@@ -9,7 +9,9 @@ import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import java.text.Normalizer
+import java.util.Base64
 import javax.crypto.Cipher
+import javax.crypto.Mac
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -25,11 +27,14 @@ class SealedFileException(val atStart: Boolean) : IOException("Fichier chiffré 
  * Un fichier chiffré par une phrase de passe (AJI-54).
  *
  * ```
- * "AJIMI" | version (1 octet) | tours (4) | sel (16) | bloc | bloc | …
+ * "AJIMI" | version (1 octet) | tours (4) | sel (16) | sel du fichier (16, version 2) | bloc | bloc | …
  * ```
  *
  * - **Clé** : PBKDF2-HMAC-SHA256, lent exprès pour freiner qui essaierait des phrases. Le sel est tiré à chaque fichier :
  *   une clé ne sert donc qu'une fois.
+ * - **Version 2** (AJI-156), pour écrire sans redemander la phrase : le résultat de PBKDF2 est gardé ([StandingKey]), et
+ *   chaque fichier a sa propre clé, HMAC-SHA256 de ce résultat et d'un sel tiré pour lui. Les nonces ne portant que le
+ *   rang du bloc, deux fichiers sous la même clé se trahiraient l'un l'autre.
  * - **Blocs** : 64 Kio en AES-256-GCM, pour ne jamais tenir le fichier en mémoire ni rendre un octet non vérifié. Le
  *   nonce porte le rang du bloc et dit si c'est le dernier : un fichier coupé, rallongé ou réordonné est refusé.
  */
@@ -129,7 +134,34 @@ class PassphraseFile private constructor(private val header: ByteArray, private 
     /** L'en-tête lu d'un fichier chiffré : il dit comment retrouver la clé à partir de la phrase. */
     class Header internal constructor(private val bytes: ByteArray) {
         /** Lent (de l'ordre de la seconde). */
-        fun unlock(passphrase: String): PassphraseFile = derive(bytes, passphrase)
+        fun unlock(passphrase: String): PassphraseFile {
+            val secret = stretch(bytes, passphrase)
+            return PassphraseFile(bytes, if (bytes[MAGIC.size] == VERSION) secret else fileKey(secret, bytes))
+        }
+    }
+
+    /**
+     * De quoi chiffrer d'autres fichiers sans la phrase, qui les ouvrira. La phrase ne s'en déduit pas, mais qui lit cette
+     * clé ouvre tous les fichiers écrits avec elle : à garder dans le coffre du téléphone.
+     */
+    class StandingKey internal constructor(private val prefix: ByteArray, private val secret: SecretKeySpec) {
+        /** De quoi écrire un nouveau fichier. Rapide. */
+        fun newFile(): PassphraseFile {
+            val header = prefix + ByteArray(SALT_SIZE).also(SecureRandom()::nextBytes)
+            return PassphraseFile(header, fileKey(secret, header))
+        }
+
+        fun encode(): String = Base64.getEncoder().encodeToString(prefix + secret.encoded)
+
+        companion object {
+            /** @return `null` si [text] n'est pas une clé écrite par [encode]. */
+            fun decode(text: String): StandingKey? {
+                val bytes = runCatching { Base64.getDecoder().decode(text) }.getOrNull() ?: return null
+                if (bytes.size != HEADER_SIZE + SECRET_SIZE || !bytes.copyOf(MAGIC.size).contentEquals(MAGIC)) return null
+                if (bytes[MAGIC.size] != VERSION_STANDING) return null
+                return StandingKey(bytes.copyOf(HEADER_SIZE), SecretKeySpec(bytes, HEADER_SIZE, SECRET_SIZE, "AES"))
+            }
+        }
     }
 
     companion object {
@@ -144,6 +176,8 @@ class PassphraseFile private constructor(private val header: ByteArray, private 
 
         private val MAGIC = "AJIMI".encodeToByteArray()
         private const val VERSION: Byte = 1
+        private const val VERSION_STANDING: Byte = 2
+        private const val SECRET_SIZE = 32
         private const val SALT_SIZE = 16
         private val HEADER_SIZE = MAGIC.size + 1 + Int.SIZE_BYTES + SALT_SIZE
         private const val NONCE_SIZE = 12
@@ -160,15 +194,28 @@ class PassphraseFile private constructor(private val header: ByteArray, private 
         fun create(passphrase: String): PassphraseFile = create(passphrase, ITERATIONS)
 
         internal fun create(passphrase: String, iterations: Int): PassphraseFile {
+            val header = newHeader(VERSION, passphrase, iterations)
+            return PassphraseFile(header, stretch(header, passphrase))
+        }
+
+        /** Voir [StandingKey]. Lent (de l'ordre de la seconde). */
+        fun standing(passphrase: String): StandingKey = standing(passphrase, ITERATIONS)
+
+        internal fun standing(passphrase: String, iterations: Int): StandingKey {
+            val prefix = newHeader(VERSION_STANDING, passphrase, iterations)
+            return StandingKey(prefix, stretch(prefix, passphrase))
+        }
+
+        private fun newHeader(version: Byte, passphrase: String, iterations: Int): ByteArray {
             require(isLongEnough(passphrase)) { "Phrase de passe trop courte" }
             val header = ByteArrayOutputStream()
             DataOutputStream(header).use {
                 it.write(MAGIC)
-                it.writeByte(VERSION.toInt())
+                it.writeByte(version.toInt())
                 it.writeInt(iterations)
                 it.write(ByteArray(SALT_SIZE).also(SecureRandom()::nextBytes))
             }
-            return derive(header.toByteArray(), passphrase)
+            return header.toByteArray()
         }
 
         /**
@@ -178,19 +225,28 @@ class PassphraseFile private constructor(private val header: ByteArray, private 
         fun readHeader(input: InputStream): Header? {
             val bytes = input.readUpTo(HEADER_SIZE)
             if (bytes.size < HEADER_SIZE || !bytes.copyOf(MAGIC.size).contentEquals(MAGIC)) return null
-            if (bytes[MAGIC.size] > VERSION) throw NewerCipherFormatException()
-            if (bytes[MAGIC.size] < VERSION || iterations(bytes) !in ACCEPTED_ITERATIONS) return null
-            return Header(bytes)
+            val version = bytes[MAGIC.size]
+            if (version > VERSION_STANDING) throw NewerCipherFormatException()
+            if (version < VERSION || iterations(bytes) !in ACCEPTED_ITERATIONS) return null
+            if (version == VERSION) return Header(bytes)
+            val fileSalt = input.readUpTo(SALT_SIZE)
+            return if (fileSalt.size == SALT_SIZE) Header(bytes + fileSalt) else null
         }
 
         private fun iterations(header: ByteArray) = ByteBuffer.wrap(header).getInt(MAGIC.size + 1)
 
-        private fun derive(header: ByteArray, passphrase: String): PassphraseFile {
+        /** La clé d'un seul fichier : [header] finit par le sel tiré pour lui. */
+        private fun fileKey(secret: SecretKeySpec, header: ByteArray): SecretKeySpec {
+            val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret.encoded, "HmacSHA256")) }
+            return SecretKeySpec(mac.doFinal(header), "AES")
+        }
+
+        private fun stretch(header: ByteArray, passphrase: String): SecretKeySpec {
             val salt = header.copyOfRange(HEADER_SIZE - SALT_SIZE, HEADER_SIZE)
             val spec = PBEKeySpec(normalize(passphrase).toCharArray(), salt, iterations(header), 256)
             try {
                 val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-                return PassphraseFile(header, SecretKeySpec(key, "AES"))
+                return SecretKeySpec(key, "AES")
             } finally {
                 spec.clearPassword()
             }

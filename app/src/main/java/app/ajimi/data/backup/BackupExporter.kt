@@ -15,6 +15,7 @@ import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.sync.crypto.PassphraseFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.zip.ZipEntry
@@ -34,73 +35,76 @@ class BackupExporter @Inject constructor(
 ) {
     /** @param passphrase pour chiffrer le fichier, ou `null` pour un zip lisible par tous. */
     suspend fun export(target: Uri, passphrase: String?, now: Long = System.currentTimeMillis()): BackupExport =
-        withContext(Dispatchers.IO) {
-            val status = observeStatus().first() as? NotebookStatus.Configured ?: error("Carnet pas encore configuré")
-            val photos = photoDao.referencedHashes().filter(photoFiles::exists).sorted()
-            val entries = dao.journalCount()
-            val restaurants = dao.restaurants()
-            val visits = dao.visits()
-            val csv = BackupCsv(dao.members(), restaurants, visits, dao.dishes(), dao.ratings())
+        withContext(Dispatchers.IO) { write(target, passphrase?.let(PassphraseFile::create), now) }
 
-            val lock = passphrase?.let(PassphraseFile::create)
-            // L'accès au carnet en ligne, jamais dans un fichier que tout le monde peut lire.
-            val online = if (lock != null) sync.firebaseAccess() else null
-            val file = context.contentResolver.openOutputStream(target, "wt") ?: error("Fichier inaccessible")
-            var written = 0
-            try {
-                val output = file.buffered().let { lock?.seal(it) ?: it }
-                ZipOutputStream(output).use { zip ->
-                    fun text(name: String, content: String) {
-                        zip.putNextEntry(ZipEntry(name))
-                        zip.write(content.toByteArray(Charsets.UTF_8))
-                        zip.closeEntry()
-                    }
-                    text(
-                        Backup.MANIFEST,
-                        Backup.encodeManifest(
-                            BackupManifest(
-                                notebookId = status.notebookId,
-                                createdAt = now,
-                                entries = entries,
-                                photos = photos.size,
-                                memberId = status.memberId,
-                            ),
-                        ),
-                    )
-                    online?.let { text(Backup.ONLINE, it) }
+    /** @param lock chiffre le fichier, ou `null` pour un zip lisible par tous. */
+    internal suspend fun write(target: Uri, lock: PassphraseFile?, now: Long): BackupExport = withContext(Dispatchers.IO) {
+        val status = observeStatus().first() as? NotebookStatus.Configured ?: error("Carnet pas encore configuré")
+        val photos = photoDao.referencedHashes().filter(photoFiles::exists).sorted()
+        val entries = dao.journalCount()
+        val restaurants = dao.restaurants()
+        val visits = dao.visits()
+        val csv = BackupCsv(dao.members(), restaurants, visits, dao.dishes(), dao.ratings())
 
-                    zip.putNextEntry(ZipEntry(Backup.JOURNAL))
-                    var hlc = ""
-                    var id = ""
-                    while (true) {
-                        val page = dao.journalAfter(hlc, id, PAGE)
-                        if (page.isEmpty()) break
-                        for (row in page) {
-                            zip.write((Backup.encodeEntry(row.toEntry()) + "\n").toByteArray(Charsets.UTF_8))
-                            written++
-                        }
-                        hlc = page.last().hlc
-                        id = page.last().id
-                    }
+        // L'accès au carnet en ligne, jamais dans un fichier que tout le monde peut lire.
+        val online = if (lock != null) sync.firebaseAccess() else null
+        val file = context.contentResolver.openOutputStream(target, "wt") ?: error("Fichier inaccessible")
+        var written = 0
+        try {
+            val output = file.buffered().let { lock?.seal(it) ?: it }
+            ZipOutputStream(output).use { zip ->
+                fun text(name: String, content: String) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(content.toByteArray(Charsets.UTF_8))
                     zip.closeEntry()
-
-                    for (sha in photos) {
-                        val bytes = photoFiles.read(sha) ?: continue
-                        zip.putNextEntry(ZipEntry(Backup.PHOTOS_DIR + sha + Backup.PHOTO_EXTENSION))
-                        zip.write(bytes)
-                        zip.closeEntry()
-                    }
-                    text("restaurants.csv", csv.restaurants())
-                    text("visites.csv", csv.visits())
-                    text("plats.csv", csv.dishes())
                 }
-            } catch (e: Throwable) {
-                // Un fichier à moitié écrit passerait pour une sauvegarde.
-                delete(target)
-                throw e
+                text(
+                    Backup.MANIFEST,
+                    Backup.encodeManifest(
+                        BackupManifest(
+                            notebookId = status.notebookId,
+                            createdAt = now,
+                            entries = entries,
+                            photos = photos.size,
+                            memberId = status.memberId,
+                        ),
+                    ),
+                )
+                online?.let { text(Backup.ONLINE, it) }
+
+                zip.putNextEntry(ZipEntry(Backup.JOURNAL))
+                var hlc = ""
+                var id = ""
+                while (true) {
+                    val page = dao.journalAfter(hlc, id, PAGE)
+                    if (page.isEmpty()) break
+                    for (row in page) {
+                        zip.write((Backup.encodeEntry(row.toEntry()) + "\n").toByteArray(Charsets.UTF_8))
+                        written++
+                    }
+                    hlc = page.last().hlc
+                    id = page.last().id
+                }
+                zip.closeEntry()
+
+                for (sha in photos) {
+                    ensureActive()
+                    val bytes = photoFiles.read(sha) ?: continue
+                    zip.putNextEntry(ZipEntry(Backup.PHOTOS_DIR + sha + Backup.PHOTO_EXTENSION))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+                text("restaurants.csv", csv.restaurants())
+                text("visites.csv", csv.visits())
+                text("plats.csv", csv.dishes())
             }
-            BackupExport(written, photos.size, restaurants.size, visits.size)
+        } catch (e: Throwable) {
+            // Un fichier à moitié écrit passerait pour une sauvegarde.
+            delete(target)
+            throw e
         }
+        BackupExport(written, photos.size, restaurants.size, visits.size)
+    }
 
     /** Efface le fichier que le sélecteur vient de créer, mais jamais une ancienne sauvegarde qu'on y aurait choisie. */
     suspend fun discardIfEmpty(target: Uri) {
