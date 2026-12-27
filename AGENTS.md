@@ -29,7 +29,7 @@ Règles :
 - **Aucune donnée personnelle ni secret dans le dépôt** : pas de vrai carnet, pas de keystore (`*.jks`, `*.keystore`, `keystore.properties` sont ignorés), pas de jeton.
 - **Permissions** : aucune par défaut. Chaque permission arrive avec le ticket qui en a besoin, demandée au moment de l'usage.
 - Le carnet est exclu de la sauvegarde Google et du transfert d'appareil (`data_extraction_rules.xml`).
-- Rien ne sort du téléphone en dehors du transport de synchro, de la recherche d'adresse (texte cherché uniquement) et de Google Places quand une clé est réglée (liens Maps et Place ID uniquement, voir `docs/GOOGLE_PLACES.md`).
+- Rien ne sort du téléphone en dehors du transport de synchro, de la recherche d'adresse (texte cherché uniquement), de Google Places quand une clé est réglée (liens Maps et Place ID uniquement, voir `docs/GOOGLE_PLACES.md`), du fond de carte et des mises à jour. Toute nouvelle adresse appelée a sa ligne dans `docs/SECURITY.md` (`NetworkGuardTest`).
 - Appels réseau du code d'Ajimi : toujours par `SafeHttp` (`sync/`), qui impose HTTPS, délais, taille maximale et refus des redirections. `NetworkGuardTest` refuse toute autre connexion ; seule la carte (MapLibre) a son propre client.
 - Google Places : seul le Place ID est enregistré ; le reste n'est qu'affiché, jamais en base ni synchronisé, ni sur la carte. La clé reste chiffrée sur le téléphone, hors des sauvegardes, des journaux et des adresses.
 - Tout ce qui est lu depuis le dossier de synchro est une donnée externe : valider taille, schéma et version avant de l'appliquer.

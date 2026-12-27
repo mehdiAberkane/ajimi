@@ -1,7 +1,8 @@
-# Sécurité et vie privée (V1)
+# Sécurité et vie privée
 
-Revue faite pour AJI-13, sur l'ensemble de la V1 (AJI-1 à AJI-12). À relire à chaque nouvelle
-fonctionnalité qui touche aux permissions, au réseau, aux fichiers ou à la synchro.
+Première revue d'ensemble pour AJI-13, puis complété ticket par ticket. Dernière revue de ce qui sort du téléphone :
+27/12/2026 (AJI-154), sur le code de la version 0.10.0. À relire à chaque nouvelle fonctionnalité qui touche aux
+permissions, au réseau, aux fichiers ou à la synchro.
 
 ## Signaler une faille
 
@@ -13,7 +14,7 @@ dépôt le lisent. Décrire la version d'Ajimi, ce qui est exposé et comment le
 
 | Permission | Pourquoi | Quand |
 |---|---|---|
-| `INTERNET` | Mises à jour depuis GitHub (AJI-26), recherche d'adresse Nominatim (AJI-11) | Sur action de l'utilisateur seulement |
+| `INTERNET` | Synchro Firebase (AJI-72), mises à jour (AJI-26), recherche d'adresse (AJI-11), fond de carte (AJI-14), Google Places (AJI-104) | Voir « Ce qui sort du téléphone ». Seule la synchro Firebase part en tâche de fond, si l'utilisateur l'a choisie |
 | `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) ; ouvrir la carte là où l'on est (AJI-65) | Demandée au premier appui, ou une seule fois à la première ouverture de la carte, jamais au lancement ; lue une fois, sans suivi, auprès de tous les fournisseurs à la fois (réseau, GPS : AJI-107) ; jamais la position précise, Android arrondit ce qu'il renvoie. Refusée, la carte s'ouvre sur la zone où il y a le plus de restos |
 | `POST_NOTIFICATIONS` | Rappels des sorties prévues (AJI-29) ; fiches ajoutées ou modifiées par les autres membres (AJI-30) ; rappels « ça fait longtemps » (AJI-24) ; nouveaux succès (AJI-58) ; « C'était comment ? » le lendemain d'une sortie (AJI-96) | Demandée en enregistrant une sortie avec rappel, depuis l'agenda, ou en activant « Prévenir des changements », « Rappels “ça fait longtemps” », « C'était comment ? » ou « Nouveaux succès » ; refusée, rien ne s'affiche, rien d'autre ne change |
 | `REQUEST_INSTALL_PACKAGES` | Installer une mise à jour téléchargée et vérifiée | Android la fait accorder dans ses réglages, une fois |
@@ -44,19 +45,46 @@ Le `FileProvider` et le récepteur d'installation ne sont pas exportés. HTTP en
 
 ## Ce qui sort du téléphone
 
-Rien d'autre que :
+Rien d'autre que ce qui suit. Chaque serveur voit aussi l'adresse IP du téléphone, comme tout site.
+
+| Service | Adresse appelée | Quand | Facultatif |
+|---|---|---|---|
+| Dossier partagé | aucune : fichiers écrits par Android | Synchro, dès qu'un dossier est choisi | Oui |
+| Firebase | `firestore.googleapis.com`, `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Synchro, dès que Firebase est réglé | Oui |
+| Recherche d'adresse | `nominatim.openstreetmap.org` | Appui sur « Chercher » | Oui |
+| Google Places | `places.googleapis.com`, `mapstools.googleapis.com` | Essai de la clé, recherche des lieux, ouverture d'une fiche | Oui, sans clé rien ne part |
+| Mises à jour | `github.com`, qui renvoie vers son stockage de fichiers | Appui sur « Vérifier les mises à jour », puis sur « Télécharger et installer » | Oui |
+| Fond de carte | `tiles.openfreemap.org` | Onglet « Carte » ouvert | Oui |
+
+La **synchro** (dossier ou Firebase) est la seule à partir sans geste de l'utilisateur, une fois réglée : à l'ouverture
+de l'app et à son retour au premier plan, 15 secondes après une modification, et toutes les deux heures en tâche de fond.
+
 1. **Le dossier de synchro** choisi par l'utilisateur (SAF : Ajimi n'a accès qu'à ce dossier).
-   On y écrit le journal des changements du carnet et les photos.
-2. **La recherche d'adresse** : le texte cherché seulement, envoyé à Nominatim en HTTPS, avec le
+   On y écrit le journal des changements du carnet et les photos, **en clair** (voir « Risques restants »). Ajimi n'appelle
+   aucun serveur : c'est l'outil de synchro (Syncthing, Nextcloud, Drive…) qui envoie les fichiers.
+2. **Firebase** (AJI-72), sur le projet choisi par l'utilisateur, à la place du dossier : le journal et les photos, **chiffrés
+   sur le téléphone** avant l'envoi, et un compte anonyme. Google voit les identifiants, les heures, les tailles et le
+   nombre de photos, pas le contenu. Le détail est dans la partie « Firebase ».
+3. **La recherche d'adresse** (AJI-11) : le texte cherché seulement, envoyé à Nominatim, avec le
    User-Agent générique `Ajimi-Android`, sans position, identifiant ni e-mail ; au plus une
    requête par seconde, sur appui d'un bouton. Pas de géocodage inverse : la position de
    « Je suis ici » reste sur le téléphone.
-3. **La vérification des mises à jour** : lecture de `latest.json` et de l'APK sur GitHub, en HTTPS.
-4. **Le fond de carte** (AJI-14, onglet « Carte ») : style, tuiles, polices et icônes demandés à
+4. **Google Places** (AJI-104 à AJI-106), seulement si une clé est réglée sur ce téléphone :
+   - à l'essai de la clé, un lien et un lieu d'exemple, sans rapport avec le carnet ;
+   - à la recherche des lieux, sur appui d'un bouton, les liens Google Maps des fiches, par lots de 100 au plus ;
+   - à chaque ouverture d'une fiche reliée à un lieu, son identifiant Google (Place ID). Google voit donc quelles fiches sont ouvertes.
+
+   Chaque demande porte la clé, le nom de paquet de l'app et l'empreinte de sa signature, pour une clé restreinte à Ajimi.
+   Ni notes, ni visites, ni commentaires. Ce qui est gardé de la réponse : `docs/GOOGLE_PLACES.md`.
+5. **Les mises à jour** (AJI-26) : lecture de `latest.json`, puis de l'APK, avec le User-Agent générique `Ajimi-Updater`.
+   Rien du carnet ni de la version installée n'est envoyé : la comparaison se fait sur le téléphone.
+6. **Le fond de carte** (AJI-14, onglet « Carte ») : style, tuiles, polices et icônes demandés à
    OpenFreeMap (`tiles.openfreemap.org`), en HTTPS, sans clé ni compte. Le serveur voit l'adresse IP
    et la zone affichée, jamais les restos, les épingles ni les notes : elles sont dessinées sur le
    téléphone. Rien n'est demandé tant qu'aucun resto n'a de position, ni hors de l'onglet Carte.
    MapLibre n'envoie pas de télémétrie.
+   Chaque demande porte le nom et la version de l'app, la version d'Android et le type de processeur (User-Agent de
+   MapLibre), mais ni le modèle du téléphone, ni un identifiant.
    Avec l'accès à la position, la carte s'ouvre là où l'on est (AJI-65) : OpenFreeMap peut donc en
    déduire à peu près où se trouve l'utilisateur, à l'échelle d'une ville. La position elle-même ne lui
    est pas envoyée ; elle reste en mémoire, ni enregistrée ni synchronisée. Refuser l'accès suffit à l'éviter.
@@ -65,6 +93,8 @@ Tous ces appels, sauf ceux de la carte (faits par MapLibre), passent par un seul
 (AJI-153) : HTTPS uniquement, délais bornés, taille de réponse bornée, ni cookie ni cache, redirections
 refusées. Seul le téléchargement des mises à jour en suit, cinq au plus et en HTTPS, car GitHub range
 ses fichiers sur un autre serveur.
+
+`NetworkGuardTest` échoue si le code appelle une adresse absente de ce document, ou se passe de `SafeHttp`.
 
 Un lien partagé (AJI-10) est lu hors ligne : la page n'est ouverte que si l'utilisateur touche
 « Ouvrir dans Maps » ou « Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.
@@ -191,10 +221,10 @@ Choisi le 17/12/2026 pour remplacer le dossier partagé et le serveur auto-hébe
 sans le choix de l'utilisateur** dans les Réglages. Qui peut faire quoi, et la mise en place : `docs/FIREBASE.md`.
 - **Accès** : tout est fermé par défaut (`firebase/firestore.rules`). `FirestoreRulesTest` joue dans la CI un inconnu,
   le membre d'un autre carnet, un téléphone retiré, l'usurpation d'un membre, un code expiré ou déjà utilisé.
-- **Où vont les données** : la base sera à Paris, mais Firebase Authentication traite les siennes **aux États-Unis
+- **Où vont les données** : la base se crée à Paris (`docs/FIREBASE.md`), mais Firebase Authentication traite les siennes **aux États-Unis
   seulement** (compte anonyme, adresse IP gardée quelques semaines).
-- **Ce que Google pourra lire** : ni restos, ni notes, ni photos, chiffrés sur le téléphone avant l'envoi
-  (`NotebookCipher`, AES-256-GCM, AJI-53). Il verra les identifiants, les heures, les tailles et le nombre de photos,
+- **Ce que Google peut lire** : ni restos, ni notes, ni photos, chiffrés sur le téléphone avant l'envoi
+  (`NotebookCipher`, AES-256-GCM, AJI-53). Il voit les identifiants, les heures, les tailles et le nombre de photos,
   et l'adresse IP de chaque téléphone. Les demandes ne disent rien du modèle du téléphone.
   La clé reste entre les membres. Elle protège le contenu envoyé, pas le téléphone : qui le déverrouille lit le carnet.
 - **Ce qui est gardé sur le téléphone** : de quoi se reconnecter au compte anonyme, et la clé du carnet, dans le
@@ -229,6 +259,6 @@ sans le choix de l'utilisateur** dans les Réglages. Qui peut faire quoi, et la 
   ou un autre appareil synchronisé. À préférer : Syncthing entre les téléphones du carnet, ou un dossier
   chiffré. Firebase, lui, chiffre tout sur le téléphone.
 - **Qui peut écrire dans le dossier peut se faire passer pour un membre** : rien n'est signé
-  cryptographiquement en V1. Les validations ci-dessus limitent les dégâts (tailles, forme,
+  cryptographiquement dans le dossier. Les validations ci-dessus limitent les dégâts (tailles, forme,
   chacun ses notes) mais ne remplacent pas une authentification : Firebase en a une, le dossier non.
 - **Décodage d'images reçues** : confié au décodeur d'Android, avec bornes de taille et de dimensions.
