@@ -91,7 +91,10 @@ class VisitEditViewModel @Inject constructor(
     val wishes: StateFlow<List<DishWishEntity>> = (if (isNew) dishWishes.observe(route.restaurantId) else flowOf(emptyList()))
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val mutable = MutableStateFlow(VisitEditState(loaded = isNew))
+    private val mutable = MutableStateFlow(
+        // Le jour d'une sortie passée (AJI-96), sinon aujourd'hui.
+        VisitEditState(loaded = isNew, draft = VisitDraft(route.dateEpochDay?.coerceAtMost(today()) ?: today())),
+    )
     val state: StateFlow<VisitEditState> = mutable.asStateFlow()
 
     /** Les noms du carnet de personnes, pour l'autocomplétion. */

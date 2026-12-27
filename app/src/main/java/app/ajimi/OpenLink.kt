@@ -15,6 +15,7 @@ object OpenLink {
     private const val ACTION_RESTAURANT = "app.ajimi.action.RESTAURANT"
     private const val ACTION_OUTING = "app.ajimi.action.OUTING"
     private const val ACTION_OUTING_PLACE = "app.ajimi.action.OUTING_PLACE"
+    private const val ACTION_OUTING_VISIT = "app.ajimi.action.OUTING_VISIT"
     private const val EXTRA_ID = "id"
     private const val EXTRA_NOTIFICATION = "notification"
     private const val ID_MAX = 64
@@ -28,6 +29,7 @@ object OpenLink {
             is OpenTarget.Restaurant -> ACTION_RESTAURANT to target.id
             is OpenTarget.Outing -> ACTION_OUTING to target.id
             is OpenTarget.OutingPlace -> ACTION_OUTING_PLACE to target.id
+            is OpenTarget.OutingVisit -> ACTION_OUTING_VISIT to target.id
         }
         val intent = Intent(context, MainActivity::class.java)
             .setAction(action)
@@ -50,6 +52,7 @@ object OpenLink {
             ACTION_RESTAURANT -> OpenTarget.Restaurant(id)
             ACTION_OUTING -> OpenTarget.Outing(id)
             ACTION_OUTING_PLACE -> OpenTarget.OutingPlace(id)
+            ACTION_OUTING_VISIT -> OpenTarget.OutingVisit(id)
             else -> null
         }
     }

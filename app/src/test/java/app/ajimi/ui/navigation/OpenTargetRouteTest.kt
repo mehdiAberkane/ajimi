@@ -26,8 +26,17 @@ class OpenTargetRouteTest {
     }
 
     @Test
+    fun `after an outing, its visit is ready to write, on its day`() {
+        val followUp = OpenTarget.OutingVisit("o1")
+        val past = atPaul.copy(outing = atPaul.outing.copy(dateEpochDay = 20_000))
+        assertEquals(VisitEditRoute("paul", dateEpochDay = 20_000), openRoute(followUp, past))
+        assertEquals(RestaurantRoute("paul"), openRoute(followUp, past, visited = true))
+        assertEquals(OutingEditRoute(id = "o1"), openRoute(followUp, placeDeleted))
+    }
+
+    @Test
     fun `an outing deleted since leads to the calendar, not to an empty form`() {
-        listOf(OpenTarget.Outing("o1"), OpenTarget.OutingPlace("o1")).forEach { target ->
+        listOf(OpenTarget.Outing("o1"), OpenTarget.OutingPlace("o1"), OpenTarget.OutingVisit("o1")).forEach { target ->
             assertEquals(CalendarRoute, openRoute(target, deleted))
             assertEquals(CalendarRoute, openRoute(target, null))
         }

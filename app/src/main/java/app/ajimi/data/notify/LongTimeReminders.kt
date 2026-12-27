@@ -16,6 +16,7 @@ import app.ajimi.OpenLink
 import app.ajimi.R
 import app.ajimi.data.OpenTarget
 import app.ajimi.data.local.AjimiDatabase
+import app.ajimi.data.outing.OutingFollowUps
 import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.domain.notify.LongTimeNoSee
 import app.ajimi.domain.notify.LongTimeReminder
@@ -106,16 +107,19 @@ class LongTimeReminders @Inject constructor(@param:ApplicationContext private va
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
 
-    /** Passe quelques fois par jour ; [LongTimeReminders.check] décide s'il y a quelque chose à dire. */
+    /** Passe quelques fois par jour ; [LongTimeReminders.check] et [OutingFollowUps.check] décident s'il y a quelque chose à dire. */
     class Worker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
         @EntryPoint
         @InstallIn(SingletonComponent::class)
         interface Deps {
             fun longTimeReminders(): LongTimeReminders
+            fun outingFollowUps(): OutingFollowUps
         }
 
         override suspend fun doWork(): Result {
-            EntryPointAccessors.fromApplication(applicationContext, Deps::class.java).longTimeReminders().check()
+            val deps = EntryPointAccessors.fromApplication(applicationContext, Deps::class.java)
+            deps.outingFollowUps().check()
+            deps.longTimeReminders().check()
             return Result.success()
         }
     }
