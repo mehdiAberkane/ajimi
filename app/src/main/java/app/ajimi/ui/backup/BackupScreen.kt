@@ -90,6 +90,8 @@ fun BackupScreen(viewModel: BackupViewModel = hiltViewModel()) {
             Text(stringResource(R.string.backup_export))
         }
         HorizontalDivider()
+        AutoBackupSection()
+        HorizontalDivider()
         Text(stringResource(R.string.backup_restore_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.backup_restore_how))
         OutlinedButton(onClick = { open.launch(BACKUP_TYPES) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
@@ -169,7 +171,7 @@ private fun ConfirmRestoreDialog(state: BackupState, viewModel: BackupViewModel)
 }
 
 @Composable
-private fun NewPassphrase(viewModel: BackupViewModel, enabled: Boolean) {
+internal fun NewPassphrase(viewModel: PassphraseForm, enabled: Boolean) {
     val tooShort = viewModel.passphrase.isNotEmpty() && !PassphraseFile.isLongEnough(viewModel.passphrase)
     val different = viewModel.repeated.isNotEmpty() && !tooShort && !viewModel.passphraseReady
     PassphraseField(

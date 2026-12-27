@@ -1,15 +1,11 @@
 package app.ajimi.ui.backup
 
 import android.net.Uri
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.data.backup.BackupExport
 import app.ajimi.data.backup.BackupRestore
 import app.ajimi.domain.backup.RestoreChanges
-import app.ajimi.sync.crypto.PassphraseFile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterIsInstance
@@ -36,26 +32,19 @@ sealed interface BackupState {
 }
 
 @HiltViewModel
-class BackupViewModel @Inject constructor(private val runs: BackupRuns) : ViewModel() {
+class BackupViewModel @Inject constructor(private val runs: BackupRuns) :
+    ViewModel(),
+    PassphraseForm by PassphraseInMemory() {
 
     val state: StateFlow<BackupState> = runs.state
 
     /** Voir [BackupRuns.fromWelcome]. */
     val fromWelcome get() = runs.fromWelcome
 
-    /** En mémoire seulement : ni dans l'état sauvegardé de l'écran, ni sur le disque. */
-    var passphrase by mutableStateOf("")
-    var repeated by mutableStateOf("")
-    val passphraseReady get() = PassphraseFile.isLongEnough(passphrase) &&
-        PassphraseFile.normalize(passphrase) == PassphraseFile.normalize(repeated)
-
     init {
         // Une fois l'export réussi, la phrase n'a plus à rester là ; après un échec, elle sert au nouvel essai.
         viewModelScope.launch {
-            state.filterIsInstance<BackupState.Exported>().collect {
-                passphrase = ""
-                repeated = ""
-            }
+            state.filterIsInstance<BackupState.Exported>().collect { forgetPassphrase() }
         }
     }
 

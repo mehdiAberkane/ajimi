@@ -157,6 +157,19 @@ ailleurs : un zip avec manifeste, journal complet, photos et trois CSV lisibles.
 - Elle n'est jamais enregistrée. Si Android ferme l'app pendant le choix du fichier, l'export s'arrête : il n'écrit
   jamais en clair à la place.
 
+**La sauvegarde automatique** (AJI-156), si l'utilisateur l'active : une par semaine, toujours chiffrée, dans un dossier qu'il
+choisit une fois.
+- La phrase n'est pas enregistrée. Le téléphone garde une clé qui en est tirée (le résultat de PBKDF2), fermée par une clé
+  du Keystore d'Android, dans un dossier exclu des sauvegardes. Chaque fichier a ensuite sa propre clé, dérivée de celle-ci
+  et d'un sel tiré pour lui (`PassphraseFile`, version 2 du format).
+- Qui force ce téléphone peut donc ouvrir les sauvegardes automatiques, mais n'apprend pas la phrase, sauf à l'essayer
+  comme sur un fichier volé. Une sauvegarde manuelle a un autre sel : cette clé ne l'ouvre pas.
+- Sans la clé, rien n'est écrit : jamais de sauvegarde en clair à la place.
+- Le fichier est écrit sous un nom provisoire, relu en entier, puis renommé. L'app n'efface ensuite que les sauvegardes
+  automatiques de ce téléphone au-delà des trois dernières, reconnues à un repère tiré au hasard dans leur nom.
+- Le dossier de synchro est refusé. Si le dossier choisi est un nuage, son hébergeur voit les dates et les tailles, pas le contenu.
+- « Arrêter » efface la clé ; les sauvegardes restent, et la phrase les ouvre toujours.
+
 Sans phrase, au choix de l'utilisateur, le zip est en clair (l'écran le dit) : qui l'a lit tout le carnet. Les cellules CSV qui commencent par
 `=`, `+`, `-` ou `@` sont préfixées d'une apostrophe contre l'injection de formules dans un tableur.
 
