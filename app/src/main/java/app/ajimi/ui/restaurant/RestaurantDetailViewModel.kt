@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import app.ajimi.AppShortcuts
 import app.ajimi.data.DishRepository
 import app.ajimi.data.DishWishRepository
 import app.ajimi.data.DishWithRatings
@@ -145,8 +146,13 @@ class RestaurantDetailViewModel @Inject constructor(
     private val themeLists: ThemeListRepository,
     private val dishWishes: DishWishRepository,
     private val undo: UndoInbox,
+    shortcuts: AppShortcuts,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<RestaurantRoute>().id
+
+    init {
+        shortcuts.opened(id)
+    }
 
     /** Demandé une fois à l'ouverture de l'écran (et si le Place ID change), jamais écrit en base (AJI-106). */
     @OptIn(ExperimentalCoroutinesApi::class)

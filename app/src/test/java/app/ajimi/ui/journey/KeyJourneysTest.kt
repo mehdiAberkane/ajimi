@@ -9,12 +9,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.ajimi.AjimiApplication
 import app.ajimi.MainActivity
+import app.ajimi.OpenLink
 import org.junit.Rule
 import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
@@ -23,6 +25,7 @@ import org.junit.runners.model.Statement
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /**
  * Les parcours clés, dans l'appli entière (AJI-77) : vraie activité, vraie injection, vraie base.
@@ -77,6 +80,33 @@ class KeyJourneysTest {
             onNodeWithText("Testés").performClick()
             // … pour « Testés ».
             waitUntilShown("Le Bistrot Inventé")
+        }
+    }
+
+    /** AJI-158 : appui long sur l'icône, « Nouvelle visite ». */
+    @Test
+    fun theNewVisitShortcutAsksForThePlaceThenOpensTheVisit() {
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+            waitUntilShown("À tester")
+            onNodeWithContentDescription("Ajouter un resto").performClick()
+            waitUntilShown("Nom")
+            onNodeWithText("Nom").performTextInput("Le Bistrot Inventé")
+            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            waitUntilShown("Ajouter une visite")
+
+            waitUntil(10_000) { ShortcutManagerCompat.getDynamicShortcuts(activity).any { it.shortLabel == "Le Bistrot Inventé" } }
+            val shortcuts = ShortcutManagerCompat.getDynamicShortcuts(activity).sortedBy { it.rank }
+            assertEquals(
+                listOf("Nouvelle visite", "Ce soir ?", "Autour de moi", "Ajouter un resto", "Le Bistrot Inventé"),
+                shortcuts.map { it.shortLabel },
+            )
+            activity.openInbox.offer(OpenLink.read(shortcuts.first().intent)!!)
+            waitUntilShown("Dernier resto ouvert")
+            onNodeWithText("Dernier resto ouvert").performClick()
+            waitUntilShown("Ta note")
         }
     }
 

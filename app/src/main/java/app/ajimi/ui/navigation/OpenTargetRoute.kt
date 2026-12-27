@@ -4,7 +4,7 @@ import app.ajimi.data.OpenTarget
 import app.ajimi.data.local.OutingRow
 
 /**
- * L'écran où mène une notification ou le widget. [outing] est la sortie visée, telle qu'elle est
+ * L'écran où mène une notification, un widget ou un raccourci. [outing] est la sortie visée, telle qu'elle est
  * maintenant : elle a pu changer de resto ou être supprimée depuis la notification.
  * @param visited le resto a déjà une visite de ce jour-là, ou d'après.
  */
@@ -12,6 +12,9 @@ internal fun openRoute(target: OpenTarget, outing: OutingRow?, visited: Boolean 
     OpenTarget.Tonight -> TonightRoute
     OpenTarget.Calendar -> CalendarRoute
     OpenTarget.Achievements -> AchievementsRoute
+    OpenTarget.Nearby -> NearbyRoute
+    OpenTarget.AddRestaurant -> RestaurantEditRoute()
+    OpenTarget.NewVisit -> VisitPlaceRoute
     is OpenTarget.Restaurant -> RestaurantRoute(target.id)
     is OpenTarget.Outing -> outingRoute(outing)
     // Le nom est nul si le resto a été supprimé : il ne reste alors que la sortie.

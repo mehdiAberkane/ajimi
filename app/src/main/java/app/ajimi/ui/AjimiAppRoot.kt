@@ -69,6 +69,7 @@ import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TrashRoute
 import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.VisitEditRoute
+import app.ajimi.ui.navigation.VisitPlaceRoute
 import app.ajimi.ui.nearby.NearbyScreen
 import app.ajimi.ui.notebook.DevicesScreen
 import app.ajimi.ui.outing.CalendarScreen
@@ -85,6 +86,7 @@ import app.ajimi.ui.stats.StatsScreen
 import app.ajimi.ui.takeout.TakeoutImportScreen
 import app.ajimi.ui.tonight.TonightScreen
 import app.ajimi.ui.trash.TrashScreen
+import app.ajimi.ui.visit.VisitPlaceScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,6 +121,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(RestaurantRoute::class) -> R.string.restaurant_title
         destination.has(RestaurantEditRoute::class) -> R.string.restaurant_edit_title
         destination.has(VisitEditRoute::class) -> R.string.visit_title
+        destination.has(VisitPlaceRoute::class) -> R.string.shortcut_new_visit
         destination.has(PeopleRoute::class) -> R.string.people_title
         destination.has(CuisinesRoute::class) -> R.string.cuisines_title
         destination.has(ThemeListsRoute::class) -> R.string.lists_title
@@ -250,6 +253,18 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             }
             composable<DishEditRoute> { entry -> DishEditScreen(onDone = entry::leave) }
             composable<VisitEditRoute> { entry -> VisitEditScreen(onSaved = entry::leave) }
+            composable<VisitPlaceRoute> { entry ->
+                VisitPlaceScreen(
+                    onPick = { id ->
+                        // La fiche dessous : une fois la visite enregistrée, on y ajoute plats et photos.
+                        if (entry.leave()) {
+                            navController.navigate(RestaurantRoute(id))
+                            navController.navigate(VisitEditRoute(id))
+                        }
+                    },
+                    onAdd = { if (entry.leave()) navController.navigate(RestaurantEditRoute()) },
+                )
+            }
             composable<RestaurantEditRoute> { entry ->
                 val editing = entry.toRoute<RestaurantEditRoute>().id != null
                 RestaurantEditScreen(
@@ -276,12 +291,15 @@ private fun NavHostController.go(from: NavBackStackEntry?, route: Any) {
  */
 private fun NavHostController.leave(entry: NavBackStackEntry): Boolean = currentBackStackEntry?.id == entry.id && popBackStack()
 
-/** Cette fiche, cette sortie ou les succès : déjà à l'écran. */
+/** Cet écran, avec les mêmes données : déjà devant. */
 private fun NavHostController.isShowing(route: Any): Boolean {
     val entry = currentBackStackEntry ?: return false
     return when {
         entry.destination.has(RestaurantRoute::class) -> entry.toRoute<RestaurantRoute>() == route
         entry.destination.has(AchievementsRoute::class) -> route == AchievementsRoute
+        entry.destination.has(NearbyRoute::class) -> route == NearbyRoute
+        entry.destination.has(VisitPlaceRoute::class) -> route == VisitPlaceRoute
+        entry.destination.has(RestaurantEditRoute::class) -> entry.toRoute<RestaurantEditRoute>() == route
         entry.destination.has(OutingEditRoute::class) -> entry.toRoute<OutingEditRoute>() == route
         else -> false
     }
