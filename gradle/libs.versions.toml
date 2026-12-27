@@ -14,7 +14,6 @@ navigation = "2.10.2"
 coreKtx = "1.19.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
-junit = "4.13.2"
 zxing = "3.5.4"
 documentfile = "1.1.0"
 work = "2.12.0"
@@ -36,8 +35,6 @@ androidx-navigation-compose = { module = "androidx.navigation:navigation-compose
 
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 # Tests d'écran sous Robolectric (AJI-77).
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
@@ -45,7 +42,6 @@ compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 compose-material-icons-core = { module = "androidx.compose.material:material-icons-core", version.ref = "materialIcons" }
 
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
@@ -58,7 +54,6 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 
 ktlint-cli = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
-junit = { module = "junit:junit", version.ref = "junit" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }

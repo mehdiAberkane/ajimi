@@ -1,8 +1,7 @@
 package app.ajimi.data.places
 
 import app.ajimi.domain.restaurant.GooglePlace
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import app.ajimi.sync.http.SafeHttp
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -11,11 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.putJsonArray
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 class PlacesReply(val status: Int, val body: String)
 
@@ -220,44 +215,10 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
     }
 }
 
-/** HTTPS uniquement, sans cookie ni cache, redirections refusées, réponse bornée, et rien qui décrive le téléphone. */
+/** Les garde-fous sont ceux de [SafeHttp]. */
 object UrlConnectionPlacesHttp : PlacesHttp {
-    private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+    private const val MAX_RESPONSE_BYTES = 2L * 1024 * 1024
 
-    override suspend fun send(url: String, headers: Map<String, String>, body: String?): PlacesReply = withContext(Dispatchers.IO) {
-        require(url.startsWith("https://")) { "HTTPS obligatoire" }
-        val connection = URL(url).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = if (body == null) "GET" else "POST"
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 30_000
-            connection.useCaches = false
-            connection.setRequestProperty("User-Agent", "Ajimi-Android")
-            connection.setRequestProperty("Accept", "application/json")
-            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            if (body != null) {
-                val bytes = body.encodeToByteArray()
-                connection.doOutput = true
-                connection.setFixedLengthStreamingMode(bytes.size)
-                connection.outputStream.use { it.write(bytes) }
-            }
-            val status = connection.responseCode
-            val stream = if (status < 400) connection.inputStream else connection.errorStream
-            PlacesReply(status, stream?.use(::read).orEmpty())
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun read(stream: InputStream): String {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(16 * 1024)
-        while (true) {
-            val count = stream.read(buffer)
-            if (count < 0) return out.toByteArray().decodeToString()
-            if (out.size() + count > MAX_RESPONSE_BYTES) throw IOException("Réponse trop grosse")
-            out.write(buffer, 0, count)
-        }
-    }
+    override suspend fun send(url: String, headers: Map<String, String>, body: String?): PlacesReply =
+        SafeHttp.https.send(url, headers, body, MAX_RESPONSE_BYTES).let { PlacesReply(it.status, it.body) }
 }

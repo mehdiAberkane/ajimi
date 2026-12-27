@@ -4,6 +4,7 @@ import app.ajimi.data.takeout.TakeoutImporter
 import app.ajimi.domain.takeout.ListDestination
 import app.ajimi.domain.takeout.SavedList
 import app.ajimi.domain.takeout.TakeoutImportPlanner
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,8 +17,10 @@ import javax.inject.Singleton
  * L'import en cours, gardé hors de l'écran (AJI-132) : quitter l'écran ne le coupe pas, et y revenir montre où il en est.
  */
 @Singleton
-class TakeoutImports @Inject constructor(private val importer: TakeoutImporter) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+class TakeoutImports(private val importer: TakeoutImporter, dispatcher: CoroutineDispatcher) {
+    @Inject constructor(importer: TakeoutImporter) : this(importer, Dispatchers.Default)
+
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     val state = MutableStateFlow<TakeoutImportState>(TakeoutImportState.Pick())
 
