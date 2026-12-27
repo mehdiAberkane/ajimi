@@ -5,7 +5,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Réseau : mises à jour depuis GitHub (AJI-26) et recherche d'adresse Nominatim (AJI-11), sur action de l'utilisateur ; synchro Firebase (AJI-72), si choisie. -->
+    <!-- Réseau : mises à jour (AJI-26), recherche d'adresse (AJI-11), fond de carte (AJI-14), Google Places si une clé est réglée (AJI-104) ;
+         synchro Firebase en tâche de fond, si choisie (AJI-72). Le détail : « Ce qui sort du téléphone », docs/SECURITY.md. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Rappels des sorties prévues (AJI-29) : demandée quand on prévoit une sortie avec rappel. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

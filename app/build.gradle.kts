@@ -63,6 +63,8 @@ android {
         all {
             // Les schémas exportés : MigrationTest part de chacun d'eux.
             it.inputs.dir("schemas")
+            // NetworkGuardTest y cherche chaque adresse appelée par le code.
+            it.inputs.file("../docs/SECURITY.md")
             // FirebaseSwitchTest ne tourne que si l'émulateur Firestore est là.
             it.inputs.property("firestore", providers.environmentVariable("FIRESTORE_EMULATOR_HOST").orElse(""))
             it.systemProperty("ajimi.schemas", "$projectDir/schemas/app.ajimi.data.local.AjimiDatabase")
