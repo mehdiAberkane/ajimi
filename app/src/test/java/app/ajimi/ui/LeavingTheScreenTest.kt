@@ -25,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -47,12 +49,15 @@ class LeavingTheScreenTest {
     private val restaurants = RestaurantRepository(phone.db.restaurantDao(), phone.session)
     private val visits = VisitRepository(phone.db.visitDao(), phone.session, RatingWriter(phone.db.visitDao(), phone.session))
     private val importer = TakeoutImporter(restaurants, visits, phone.session)
-    private val imports = TakeoutImports(importer)
-    private val runs = BackupRuns(phone.exporter, phone.importer)
+
+    /** Le travail ne commence que quand le test se met en attente : l'écran est donc toujours vu avant la fin. */
+    private val scheduler = TestCoroutineScheduler()
+    private val imports = TakeoutImports(importer, StandardTestDispatcher(scheduler))
+    private val runs = BackupRuns(phone.exporter, phone.importer, StandardTestDispatcher(scheduler))
     private val folder = Files.createTempDirectory("ajimi-ecran").toFile()
 
     @BeforeTest
-    fun main() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    fun main() = Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
 
     @AfterTest
     fun close() {

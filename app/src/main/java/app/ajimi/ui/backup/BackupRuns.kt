@@ -4,6 +4,7 @@ import android.net.Uri
 import app.ajimi.data.backup.BackupExporter
 import app.ajimi.data.backup.BackupImporter
 import app.ajimi.data.backup.BackupRestore
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,8 +20,10 @@ import javax.inject.Singleton
  * montre où on en est. Pas une tâche de fond d'Android : la phrase de passe devrait alors être écrite sur le disque.
  */
 @Singleton
-class BackupRuns @Inject constructor(private val exporter: BackupExporter, private val importer: BackupImporter) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+class BackupRuns(private val exporter: BackupExporter, private val importer: BackupImporter, dispatcher: CoroutineDispatcher) {
+    @Inject constructor(exporter: BackupExporter, importer: BackupImporter) : this(exporter, importer, Dispatchers.Default)
+
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
     private val mutable = MutableStateFlow<BackupState>(BackupState.Idle)
     val state: StateFlow<BackupState> = mutable.asStateFlow()
