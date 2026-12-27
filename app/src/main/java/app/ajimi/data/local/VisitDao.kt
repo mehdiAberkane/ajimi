@@ -82,6 +82,10 @@ interface VisitDao {
     )
     fun observeCriterionAverages(): Flow<List<CriterionAverageRow>>
 
+    /** Le jour de la dernière visite datée d'un resto ; `null` s'il n'y en a pas. */
+    @Query("SELECT MAX(NULLIF(dateEpochDay, 0)) FROM visit WHERE restaurantId = :restaurantId AND deletedAt IS NULL")
+    suspend fun lastVisitDay(restaurantId: String): Long?
+
     @Query("SELECT * FROM visit WHERE id = :id AND deletedAt IS NULL")
     suspend fun get(id: String): VisitEntity?
 

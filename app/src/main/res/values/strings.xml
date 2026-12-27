@@ -28,6 +28,9 @@
     <string name="notify_changes_explain">Une notification quand d\'autres membres ajoutent ou modifient des fiches.</string>
     <string name="notify_changes_by">%1$s a mis à jour le carnet</string>
     <string name="notify_changes">Le carnet a été mis à jour</string>
+    <string name="follow_up_title">C\'était comment ?</string>
+    <string name="follow_up_explain">Le lendemain d\'une sortie dans un resto du carnet, une notification pour ajouter la visite.</string>
+    <string name="follow_up_text">%1$s : ajouter la visite et une note.</string>
     <string name="long_time_setting">Rappels « ça fait longtemps »</string>
     <string name="long_time_setting_explain">Au plus une fois par semaine, un resto que vous avez aimé (8/10 et plus) et où vous n\'êtes pas retournés depuis 3 mois.</string>
     <string name="long_time_title">Ça fait longtemps !</string>

@@ -16,6 +16,9 @@ sealed interface OpenTarget {
 
     /** Le resto d'une sortie, ou la sortie elle-même s'il n'est pas choisi. */
     data class OutingPlace(val id: String) : OpenTarget
+
+    /** La visite à écrire après une sortie (AJI-96). */
+    data class OutingVisit(val id: String) : OpenTarget
 }
 
 /** La dernière demande d'ouverture, en attente que la navigation la prenne. */

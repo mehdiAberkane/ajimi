@@ -15,7 +15,7 @@ dépôt le lisent. Décrire la version d'Ajimi, ce qui est exposé et comment le
 |---|---|---|
 | `INTERNET` | Mises à jour depuis GitHub (AJI-26), recherche d'adresse Nominatim (AJI-11) | Sur action de l'utilisateur seulement |
 | `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) ; ouvrir la carte là où l'on est (AJI-65) | Demandée au premier appui, ou une seule fois à la première ouverture de la carte, jamais au lancement ; lue une fois, sans suivi, auprès de tous les fournisseurs à la fois (réseau, GPS : AJI-107) ; jamais la position précise, Android arrondit ce qu'il renvoie. Refusée, la carte s'ouvre sur la zone où il y a le plus de restos |
-| `POST_NOTIFICATIONS` | Rappels des sorties prévues (AJI-29) ; fiches ajoutées ou modifiées par les autres membres (AJI-30) ; rappels « ça fait longtemps » (AJI-24) ; nouveaux succès (AJI-58) | Demandée en enregistrant une sortie avec rappel, depuis l'agenda, ou en activant « Prévenir des changements », « Rappels “ça fait longtemps” » ou « Nouveaux succès » ; refusée, rien ne s'affiche, rien d'autre ne change |
+| `POST_NOTIFICATIONS` | Rappels des sorties prévues (AJI-29) ; fiches ajoutées ou modifiées par les autres membres (AJI-30) ; rappels « ça fait longtemps » (AJI-24) ; nouveaux succès (AJI-58) ; « C'était comment ? » le lendemain d'une sortie (AJI-96) | Demandée en enregistrant une sortie avec rappel, depuis l'agenda, ou en activant « Prévenir des changements », « Rappels “ça fait longtemps” », « C'était comment ? » ou « Nouveaux succès » ; refusée, rien ne s'affiche, rien d'autre ne change |
 | `REQUEST_INSTALL_PACKAGES` | Installer une mise à jour téléchargée et vérifiée | Android la fait accorder dans ses réglages, une fois |
 | `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` | Ajoutées par WorkManager pour la synchro en arrière-plan | Permissions « normales », sans demande à l'utilisateur |
 
@@ -26,6 +26,8 @@ Les notifications de changements sont calculées sur le téléphone, après la s
 reçu ; rien ne sort du téléphone. Elles montrent le prénom de l'auteur et le nom des restos.
 Les rappels « ça fait longtemps » sont choisis sur le téléphone, à partir du carnet, au plus un
 par semaine et en journée ; les jours des rappels restent dans les préférences du téléphone.
+« C'était comment ? » (AJI-96) est calculé sur le téléphone, à partir des sorties et des visites du carnet ; les sorties
+déjà demandées restent une semaine dans les préférences du téléphone. Le nom du resto peut s'afficher sur l'écran verrouillé.
 Les succès (AJI-58) sont calculés sur le téléphone, à partir du carnet : ils ne sont ni enregistrés dans le
 journal ni synchronisés. Ceux déjà annoncés restent dans les préférences du téléphone.
 Pas d'`SCHEDULE_EXACT_ALARM` : un rappel peut arriver quelques minutes en retard, c'est assumé.

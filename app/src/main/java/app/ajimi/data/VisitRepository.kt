@@ -67,6 +67,10 @@ class VisitRepository @Inject constructor(
 
     suspend fun get(id: String): VisitEntity? = dao.get(id)
 
+    /** Le resto a une visite datée de [epochDay] ou d'après. */
+    suspend fun visitedSince(restaurantId: String, epochDay: Long): Boolean =
+        dao.lastVisitDay(restaurantId).let { it != null && it >= epochDay }
+
     /**
      * Crée une visite ([id] nul) ou en modifie une. [inProgress] : vrai pour la garder « en cours » (AJI-99), faux pour
      * la terminer, `null` pour ne pas y toucher. @return son id.

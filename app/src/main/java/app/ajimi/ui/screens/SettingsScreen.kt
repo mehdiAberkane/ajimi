@@ -96,6 +96,7 @@ fun SettingsScreen(
             modifier = Modifier.clickable(onClick = onAppearance),
         ) { Text(stringResource(R.string.appearance_title)) }
         NotifyChangesItem(viewModel)
+        FollowUpItem(viewModel)
         LongTimeItem(viewModel)
         AchievementsItem(viewModel)
         ListItem(
@@ -243,6 +244,13 @@ private fun UpdateSection(state: UpdateUiState, onCheck: () -> Unit, onInstall: 
 private fun NotifyChangesItem(viewModel: SettingsViewModel) {
     val enabled by viewModel.notifyChanges.collectAsStateWithLifecycle()
     NotificationSwitch(R.string.notify_changes_title, R.string.notify_changes_explain, enabled, viewModel::setNotifyChanges)
+}
+
+/** « C'était comment ? » (AJI-96). */
+@Composable
+private fun FollowUpItem(viewModel: SettingsViewModel) {
+    val enabled by viewModel.followUp.collectAsStateWithLifecycle()
+    NotificationSwitch(R.string.follow_up_title, R.string.follow_up_explain, enabled, viewModel::setFollowUp)
 }
 
 /** « Rappels “ça fait longtemps” » (AJI-24). */

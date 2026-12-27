@@ -102,7 +102,12 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         when {
             tab != null -> navController.navigateToTab(tab)
             // Pas launchSingleTop : il garderait l'écran du resto déjà ouvert, avec ses données.
-            !navController.isShowing(route) -> navController.navigate(route)
+            !navController.isShowing(route) -> {
+                // La fiche dessous : une fois la visite enregistrée, on y ajoute plats et photos.
+                val place = (route as? VisitEditRoute)?.let { RestaurantRoute(it.restaurantId) }
+                if (place != null && !navController.isShowing(place)) navController.navigate(place)
+                navController.navigate(route)
+            }
         }
         shareViewModel.consumeOpenTarget()
     }

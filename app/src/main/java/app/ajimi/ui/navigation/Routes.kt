@@ -85,9 +85,9 @@ data object StatsRoute
 @Serializable
 data object AchievementsRoute
 
-/** Création (visitId nul) ou modification d'une visite d'un resto. */
+/** Création (visitId nul, préremplie par [dateEpochDay]) ou modification d'une visite d'un resto. */
 @Serializable
-data class VisitEditRoute(val restaurantId: String, val visitId: String? = null)
+data class VisitEditRoute(val restaurantId: String, val visitId: String? = null, val dateEpochDay: Long? = null)
 
 /** Les onglets de la barre du bas, dans leur ordre d'affichage. */
 enum class TopLevelTab(val route: Any, @param:StringRes val label: Int, val icon: ImageVector) {
