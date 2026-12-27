@@ -22,18 +22,20 @@ import app.ajimi.domain.tonight.TonightFilter
 import app.ajimi.domain.tonight.TonightVotes
 import app.ajimi.domain.tonight.Vote
 import app.ajimi.domain.visit.Criterion
+import app.ajimi.ui.Today
 import app.ajimi.ui.restaurant.Memberships
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 import javax.inject.Inject
 
 data class TonightState(
@@ -95,6 +97,7 @@ internal fun votesState(votes: List<Vote>, candidates: List<Candidate>, names: M
     return VotesState(votes.firstOrNull { it.memberId == me }?.restaurantIds.orEmpty().toSet(), tally)
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TonightViewModel @Inject constructor(
     restaurants: RestaurantRepository,
@@ -104,6 +107,7 @@ class TonightViewModel @Inject constructor(
     private val votes: TonightVoteRepository,
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
+    private val today: Today,
 ) : ViewModel() {
     private val filter = MutableStateFlow(TonightFilter())
     private val pickedId = MutableStateFlow<String?>(null)
@@ -116,7 +120,8 @@ class TonightViewModel @Inject constructor(
         ::candidates,
     ).flowOn(Dispatchers.Default) // les horaires de chaque resto sont analysés ici (AJI-94)
 
-    val state: StateFlow<TonightState> = combine(
+    /** `null` le temps de la première lecture : le carnet n'est pas vide pour autant. */
+    val state: StateFlow<TonightState?> = combine(
         all,
         persons.observeAll(),
         filter,
@@ -135,11 +140,11 @@ class TonightViewModel @Inject constructor(
             total = all.size,
             picked = results.firstOrNull { it.id == picked },
         )
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TonightState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Les votes de ce soir (AJI-103) : la soirée est fixée à l'ouverture de l'écran, elle court jusqu'à 6 h. */
+    /** Les votes de ce soir (AJI-103) : la soirée court jusqu'à 6 h, puis laisse la place à la suivante (AJI-131). */
     val votesState: StateFlow<VotesState> = combine(
-        votes.observe(TonightVotes.evening(LocalDateTime.now())),
+        today.observe(TonightVotes::evening).flatMapLatest(votes::observe),
         all,
         memberDao.observeActive(),
         observeNotebookStatus(),
@@ -150,7 +155,7 @@ class TonightViewModel @Inject constructor(
 
     /** Ajoute ou retire mon vote ; [onFull] si j'ai déjà mes 3 choix. */
     fun vote(restaurantId: String, onFull: () -> Unit) {
-        viewModelScope.launch { if (!votes.toggle(restaurantId)) onFull() }
+        viewModelScope.launch { if (!votes.toggle(restaurantId, today.now())) onFull() }
     }
 
     private fun change(block: (TonightFilter) -> TonightFilter) {
@@ -170,7 +175,7 @@ class TonightViewModel @Inject constructor(
 
     /** « Au hasard » : un autre resto à chaque appui, tant qu'il y a le choix. */
     fun pick() {
-        pickedId.value = Tonight.pick(state.value.results, previous = pickedId.value)?.id
+        pickedId.value = Tonight.pick(state.value?.results.orEmpty(), previous = pickedId.value)?.id
     }
 
     private fun <T> Set<T>.toggle(value: T) = if (value in this) this - value else this + value

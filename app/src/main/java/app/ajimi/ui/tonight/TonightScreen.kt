@@ -48,10 +48,11 @@ import app.ajimi.ui.restaurant.priceLabel
 /** « Où on mange ce soir ? » : des filtres, les restos qui conviennent, et un tirage au sort. */
 @Composable
 fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val loaded by viewModel.state.collectAsStateWithLifecycle()
     val votes by viewModel.votesState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val onVote: (String) -> Unit = { id -> viewModel.vote(id) { Toast.makeText(context, R.string.vote_full, Toast.LENGTH_SHORT).show() } }
+    val state = loaded ?: return
     if (state.total == 0) {
         EmptyState(stringResource(R.string.tonight_empty_title), stringResource(R.string.tonight_empty_body))
         return
