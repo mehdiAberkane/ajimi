@@ -1,20 +1,20 @@
 package app.ajimi.ui.outing
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.data.OutingRepository
 import app.ajimi.data.local.OutingRow
 import app.ajimi.domain.outing.MonthGrid
+import app.ajimi.ui.Today
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -34,36 +34,47 @@ data class CalendarState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class CalendarViewModel @Inject constructor(repository: OutingRepository) : ViewModel() {
-    private val today = LocalDate.now()
-    private val month = MutableStateFlow(YearMonth.from(today))
-    private val selected = MutableStateFlow(today)
+class CalendarViewModel @Inject constructor(
+    private val repository: OutingRepository,
+    private val saved: SavedStateHandle,
+    private val today: Today,
+) : ViewModel() {
+    /** Le jour choisi (epoch), `null` pour aujourd'hui : il avance alors avec lui. Le mois affiché est toujours le sien. */
+    private val chosen = saved.getStateFlow<Long?>(KEY_DAY, null)
 
-    private val ofMonth = month.flatMapLatest { m ->
-        repository.observeBetween(m.atDay(1), m.atEndOfMonth()).map { m to it }
+    val state: StateFlow<CalendarState?> = combine(today.date, chosen) { now, day -> now to (day?.let(LocalDate::ofEpochDay) ?: now) }
+        .flatMapLatest { (now, day) -> observe(now, day) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private fun observe(now: LocalDate, day: LocalDate): Flow<CalendarState> {
+        val month = YearMonth.from(day)
+        return combine(repository.observeBetween(month.atDay(1), month.atEndOfMonth()), repository.observeFrom(now)) { rows, upcoming ->
+            CalendarState(
+                month = month,
+                selected = day,
+                today = now,
+                weeks = MonthGrid.of(month),
+                outings = rows.groupBy { it.outing.dateEpochDay },
+                hasUpcomingReminder = upcoming.any { it.outing.reminderMinutes != null },
+            )
+        }
     }
-    private val upcomingReminder = repository.observeFrom(today).map { rows -> rows.any { it.outing.reminderMinutes != null } }
-
-    val state: StateFlow<CalendarState?> = combine(ofMonth, selected, upcomingReminder) { (m, rows), day, reminder ->
-        CalendarState(
-            month = m,
-            selected = day,
-            today = today,
-            weeks = MonthGrid.of(m),
-            outings = rows.groupBy { it.outing.dateEpochDay },
-            hasUpcomingReminder = reminder,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun previousMonth() = changeMonth(-1)
     fun nextMonth() = changeMonth(1)
 
     private fun changeMonth(delta: Long) {
-        val next = month.value.plusMonths(delta)
-        month.value = next
+        val now = today.now().toLocalDate()
+        val next = YearMonth.from(chosen.value?.let(LocalDate::ofEpochDay) ?: now).plusMonths(delta)
         // Le jour choisi suit : aujourd'hui dans le mois courant, sinon le 1er.
-        selected.value = if (YearMonth.from(today) == next) today else next.atDay(1)
+        select(if (YearMonth.from(now) == next) now else next.atDay(1))
     }
 
-    fun select(day: LocalDate) = selected.update { day }
+    fun select(day: LocalDate) {
+        saved[KEY_DAY] = day.toEpochDay().takeIf { day != today.now().toLocalDate() }
+    }
+
+    private companion object {
+        const val KEY_DAY = "day"
+    }
 }
