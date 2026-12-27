@@ -61,6 +61,11 @@ Rien d'autre que :
    déduire à peu près où se trouve l'utilisateur, à l'échelle d'une ville. La position elle-même ne lui
    est pas envoyée ; elle reste en mémoire, ni enregistrée ni synchronisée. Refuser l'accès suffit à l'éviter.
 
+Tous ces appels, sauf ceux de la carte (faits par MapLibre), passent par un seul client, `SafeHttp`
+(AJI-153) : HTTPS uniquement, délais bornés, taille de réponse bornée, ni cookie ni cache, redirections
+refusées. Seul le téléchargement des mises à jour en suit, cinq au plus et en HTTPS, car GitHub range
+ses fichiers sur un autre serveur.
+
 Un lien partagé (AJI-10) est lu hors ligne : la page n'est ouverte que si l'utilisateur touche
 « Ouvrir dans Maps » ou « Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.
 

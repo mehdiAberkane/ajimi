@@ -2,17 +2,13 @@ package app.ajimi.data.geo
 
 import app.ajimi.domain.geo.Nominatim
 import app.ajimi.domain.geo.Place
-import kotlinx.coroutines.Dispatchers
+import app.ajimi.sync.http.SafeHttp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
-import javax.net.ssl.HttpsURLConnection
 
 /** Une requête HTTPS GET qui renvoie du texte, bornée en taille. */
 fun interface HttpsGet {
@@ -51,32 +47,11 @@ class AddressSearch(private val http: HttpsGet, private val now: () -> Long) {
     }
 }
 
-/** HTTPS uniquement, sans cookie ni cache, redirections refusées. */
+/** Les garde-fous sont ceux de [SafeHttp]. */
 object UrlConnectionHttpsGet : HttpsGet {
-    override suspend fun get(url: String, userAgent: String, maxBytes: Long): String = withContext(Dispatchers.IO) {
-        require(url.startsWith("https://")) { "HTTPS obligatoire" }
-        val connection = URL(url).openConnection() as HttpsURLConnection
-        try {
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 15_000
-            connection.useCaches = false
-            connection.setRequestProperty("User-Agent", userAgent)
-            connection.setRequestProperty("Accept", "application/json")
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
-            connection.inputStream.use { stream ->
-                val out = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(16 * 1024)
-                while (true) {
-                    val read = stream.read(buffer)
-                    if (read < 0) break
-                    if (out.size() + read > maxBytes) throw IOException("Réponse trop grosse")
-                    out.write(buffer, 0, read)
-                }
-                out.toByteArray().decodeToString()
-            }
-        } finally {
-            connection.disconnect()
-        }
+    override suspend fun get(url: String, userAgent: String, maxBytes: Long): String {
+        val reply = SafeHttp.https.send(url, mapOf("User-Agent" to userAgent), maxBytes = maxBytes, readTimeoutMillis = 15_000)
+        if (reply.status != 200) throw IOException("HTTP ${reply.status}")
+        return reply.body
     }
 }
