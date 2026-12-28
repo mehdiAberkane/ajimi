@@ -85,9 +85,9 @@ class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, p
     /** Les liens des fiches supprimées, fusions comprises. */
     suspend fun deletedLinks(): List<DeletedLinkRow> = dao.deletedLinks()
 
-    /** Crée un resto ([id] nul) ou modifie le sien. @return son id. */
+    /** Crée un resto ([id] nul) ou modifie le sien. @return son id. @throws DeletedMeanwhileException s'il a été supprimé. */
     suspend fun save(id: String?, fields: RestaurantFields, now: Long = System.currentTimeMillis()): String {
-        val before = id?.let { dao.get(it) }
+        val before = toEdit(id, id?.let { dao.get(it) })
         val base = before ?: RestaurantEntity(id = UuidV7.generate(now), createdAt = now)
         val after = base.with(fields)
         session.save(EntityType.RESTAURANT, after.id, before, after, RestaurantEntity.serializer())

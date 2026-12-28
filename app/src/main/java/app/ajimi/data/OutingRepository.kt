@@ -26,7 +26,7 @@ class OutingRepository @Inject constructor(private val dao: OutingDao, private v
 
     /** Crée une sortie ([id] nul) ou la modifie. @return son id. */
     suspend fun save(id: String?, fields: OutingFields, now: Long = System.currentTimeMillis()): String {
-        val before = id?.let { dao.get(it) }
+        val before = toEdit(id, id?.let { dao.get(it) })
         val base = before ?: OutingEntity(id = UuidV7.generate(now), createdAt = now)
         val after = base.copy(
             restaurantId = fields.restaurantId,

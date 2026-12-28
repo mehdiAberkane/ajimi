@@ -306,6 +306,7 @@
     <string name="leave_body">Ce que tu as saisi n\'est pas enregistré.</string>
     <string name="leave_yes">Abandonner</string>
     <string name="leave_no">Continuer la saisie</string>
+    <string name="save_deleted">Supprimé entre-temps, peut-être par un autre membre : rien n\'a été enregistré. Restaure-le dans Réglages → Corbeille, puis réessaie : ta saisie est toujours là.</string>
     <string name="save_failed">L\'enregistrement a échoué. Ta saisie est toujours là : réessaie.</string>
     <string name="edit">Modifier</string>
     <string name="delete">Supprimer</string>

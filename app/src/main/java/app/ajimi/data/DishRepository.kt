@@ -42,7 +42,7 @@ class DishRepository @Inject constructor(
      * n'est plus une envie (AJI-98). @return son id.
      */
     suspend fun save(id: String?, visitId: String, fields: DishFields, now: Long = System.currentTimeMillis()): String = session.together {
-        val before = id?.let { dao.get(it) }
+        val before = toEdit(id, id?.let { dao.get(it) })
         val base = before ?: DishEntity(id = UuidV7.generate(now), visitId = visitId, createdAt = now)
         val after = base.copy(name = fields.name, comment = fields.comment)
         session.save(EntityType.DISH, after.id, before, after, DishEntity.serializer())

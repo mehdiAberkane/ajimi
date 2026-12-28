@@ -17,6 +17,7 @@ import app.ajimi.domain.outing.OutingTime
 import app.ajimi.domain.outing.Reminder
 import app.ajimi.domain.text.TextKey
 import app.ajimi.ui.components.FormDraft
+import app.ajimi.ui.components.SaveFailure
 import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.OutingEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,7 +49,7 @@ data class OutingEditState(
     val errors: Set<OutingError> = emptySet(),
     val busy: Boolean = false,
     /** Le dernier enregistrement a échoué : la saisie est gardée. */
-    val failed: Boolean = false,
+    val failed: SaveFailure? = null,
 )
 
 /** Les restos du carnet dont le nom contient [query], accents et casse ignorés. */
@@ -209,8 +210,8 @@ class OutingEditViewModel @Inject constructor(
         when (val result = OutingForm.validate(current.draft)) {
             is OutingForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
             is OutingForm.Result.Valid -> {
-                mutable.update { it.copy(busy = true, failed = false) }
-                launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
+                mutable.update { it.copy(busy = true, failed = null) }
+                launchSave(onFailed = { why -> mutable.update { it.copy(busy = false, failed = why) } }) {
                     outings.save(route.id, result.fields)
                     onDone()
                 }
@@ -221,8 +222,8 @@ class OutingEditViewModel @Inject constructor(
     fun delete(onDone: () -> Unit) {
         val id = route.id ?: return
         if (mutable.value.busy) return
-        mutable.update { it.copy(busy = true, failed = false) }
-        launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
+        mutable.update { it.copy(busy = true, failed = null) }
+        launchSave(onFailed = { why -> mutable.update { it.copy(busy = false, failed = why) } }) {
             undo.deleting(EntityType.OUTING, id) { outings.delete(id) }
             onDone()
         }
