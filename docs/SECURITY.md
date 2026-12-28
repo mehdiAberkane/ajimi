@@ -158,7 +158,8 @@ pour la sauvegarde Google comme pour le transfert d'appareil. Décision : le car
 dans un nuage que l'utilisateur n'a pas choisi. L'autre membre en garde une copie complète ;
 l'export (AJI-19) donne une sauvegarde explicite.
 
-L'export (Réglages → Sauvegarde) écrit un fichier à l'endroit choisi par l'utilisateur, et nulle part
+L'export (Réglages → Sauvegarde) prépare le fichier dans le cache privé de l'app (déjà chiffré, s'il doit l'être), le
+copie, le relit, puis efface ce brouillon (AJI-124). Il écrit à l'endroit choisi par l'utilisateur, et nulle part
 ailleurs : un zip avec manifeste, journal complet, photos et trois CSV lisibles.
 
 **Par défaut, il est chiffré par une phrase de passe** (`PassphraseFile`, AJI-54) :

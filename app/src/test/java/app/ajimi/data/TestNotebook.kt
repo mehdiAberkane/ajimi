@@ -46,8 +46,12 @@ class TestNotebook(val notebookId: String, val memberId: String) : AutoCloseable
     /** La même base après un redémarrage de l'app. */
     fun newSession() = NotebookSession(db, persistence, status) { syncRequests++ }
     private var runner: SyncRunner = syncRunner(NoTransports())
-    val exporter get() = BackupExporter(context, db.backupDao(), db.photoDao(), photos, status, runner)
+    val exporter get() = BackupExporter(context, db, photos, status, runner)
     val importer get() = BackupImporter(context, session, photos, status, meta, runner)
+
+    /** Le même, qui accepte de lire bien moins. */
+    fun boundedImporter(maxFiles: Int = 1_000, maxJournalBytes: Long = 1_000_000) =
+        BackupImporter(context, session, photos, status, meta, runner, maxFiles, maxJournalBytes)
 
     fun syncRunner(transports: SyncTransports): SyncRunner = SyncRunner(
         context, db, meta, session, status, photos,

@@ -11,6 +11,7 @@ import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.sync.Sha256
 import app.ajimi.sync.firebase.TextStore
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
@@ -106,6 +107,24 @@ class AutoBackupsTest {
             assertIs<BackupRestore.Done>(other.importer.restore(file, phrase) {})
             assertEquals("Chez Lu", other.db.backupDao().restaurants().single().name)
         }
+    }
+
+    @Test
+    fun `photos not received yet are told, until a backup has them all`() = runTest {
+        fill()
+        val photo = "une photo".encodeToByteArray()
+        phone.session.patch(EntityType.VISIT, "v1", mapOf("restaurantId" to JsonPrimitive("r1")))
+        phone.session.patch(
+            EntityType.PHOTO,
+            "p1",
+            mapOf("visitId" to JsonPrimitive("v1"), "sha256" to JsonPrimitive(Sha256.of(photo))),
+        )
+        autos().enable(folder, phrase, start)
+        autos().runIfDue(start)
+        assertEquals(1, autos().state.value.missingPhotos)
+        phone.photos.write(Sha256.of(photo), photo)
+        autos().runIfDue(start + 7 * day)
+        assertEquals(0, autos().state.value.missingPhotos)
     }
 
     @Test
