@@ -40,7 +40,10 @@ private val TAKEOUT_TYPES = arrayOf(
     "application/x-zip-compressed",
     "text/csv",
     "text/comma-separated-values",
+    "text/tab-separated-values",
     "text/plain",
+    // Ce que répondent certains téléphones pour un .csv, dès qu'un tableur y est installé.
+    "application/vnd.ms-excel",
     "application/octet-stream",
 )
 
@@ -131,6 +134,12 @@ private fun ListChoiceCard(choice: ListChoice, onDestination: (ListDestination) 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (choice.list.isTable && choice.list.skipped > 0) {
+                Text(
+                    pluralStringResource(R.plurals.takeout_rows_skipped, choice.list.skipped, choice.list.skipped),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             val options = listOf(
                 ListDestination.TO_TRY to R.string.takeout_to_try,
                 ListDestination.TRIED to R.string.takeout_tried,
@@ -156,6 +165,9 @@ private fun SameNameCard(question: SameNameQuestion, onAnswer: (Boolean) -> Unit
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(question.place.name, style = MaterialTheme.typography.titleMedium)
+            question.place.fields?.let { it.address.ifEmpty { it.district } }?.takeIf { it.isNotEmpty() }?.let {
+                Text(stringResource(R.string.takeout_same_name_file, it), style = MaterialTheme.typography.bodySmall)
+            }
             val address = question.existing.address
             Text(
                 if (address.isEmpty()) {
@@ -176,9 +188,11 @@ private fun SameNameCard(question: SameNameQuestion, onAnswer: (Boolean) -> Unit
                     ) { Text(stringResource(label), maxLines = 1) }
                 }
             }
-            TextButton(
-                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, question.place.url.toUri())) } },
-            ) { Text(stringResource(R.string.takeout_same_name_open)) }
+            if (question.place.url.isNotEmpty()) {
+                TextButton(
+                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, question.place.url.toUri())) } },
+                ) { Text(stringResource(R.string.takeout_same_name_open)) }
+            }
         }
     }
 }
@@ -201,7 +215,7 @@ private fun Summary(plan: TakeoutImportPlan, @StringRes title: Int) {
     }
     lines.forEach { Text("• $it") }
     if (plan.isEmpty) Text(stringResource(R.string.takeout_nothing_to_do))
-    if (plan.toCreate.isNotEmpty()) {
+    if (plan.toCreate.any { it.place.fields == null }) {
         Text(
             stringResource(R.string.takeout_no_address),
             style = MaterialTheme.typography.bodySmall,

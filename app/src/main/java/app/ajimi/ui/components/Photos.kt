@@ -1,8 +1,6 @@
 package app.ajimi.ui.components
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -30,13 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import app.ajimi.R
 import app.ajimi.data.photo.LocalPhotoFiles
-import app.ajimi.domain.photo.PhotoSize
+import app.ajimi.data.photo.decode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
-
-private const val MAX_DECODE_SIDE = 4 * PhotoSize.MAX_SIDE
 
 /** Taille de vignette au-delà de laquelle une image n'est pas gardée en mémoire (la visionneuse, en 1600 px). */
 private const val THUMBNAIL_MAX_PX = 256
@@ -75,25 +71,12 @@ fun rememberPhoto(sha256: String, targetPx: Int): ImageBitmap? {
             value = hit
             return@produceState
         }
-        val loaded = withContext(Dispatchers.IO) { loadPhoto(context, sha256, targetPx)?.asImageBitmap() }
+        val loaded = withContext(Dispatchers.IO) { LocalPhotoFiles.of(context).decode(sha256, targetPx)?.asImageBitmap() }
         // Une photo absente n'est pas retenue : elle peut arriver par la synchro.
         if (loaded != null && cacheable) ThumbnailCache[key] = loaded
         value = loaded
     }
     return bitmap
-}
-
-private fun loadPhoto(context: Context, sha256: String, targetPx: Int): Bitmap? {
-    val files = LocalPhotoFiles.of(context)
-    if (!files.exists(sha256)) return null
-    val path = files.file(sha256).path
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, bounds)
-    // Une photo reçue par la synchro peut avoir été déposée par n'importe qui dans le dossier :
-    // on refuse les dimensions qui n'ont rien à voir avec nos copies de 1600 px.
-    if (bounds.outWidth !in 1..MAX_DECODE_SIDE || bounds.outHeight !in 1..MAX_DECODE_SIDE) return null
-    val options = BitmapFactory.Options().apply { inSampleSize = PhotoSize.sampleSize(bounds.outWidth, bounds.outHeight, targetPx) }
-    return BitmapFactory.decodeFile(path, options)
 }
 
 /** Une vignette carrée ; un nuage tant que la photo d'un autre membre n'est pas arrivée. */

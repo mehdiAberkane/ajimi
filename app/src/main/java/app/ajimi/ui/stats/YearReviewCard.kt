@@ -26,6 +26,7 @@ import app.ajimi.R
 import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.stats.YearReview
 import app.ajimi.domain.visit.Money
+import app.ajimi.ui.booklet.rememberBookletExport
 import app.ajimi.ui.restaurant.ShareColors
 import app.ajimi.ui.restaurant.ShareRestaurant
 import kotlinx.coroutines.launch
@@ -88,6 +89,7 @@ internal fun YearReviewCard(state: YearReviewState, onSelect: (Int) -> Unit, onO
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    val booklet = rememberBookletExport()
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(YearReviewText.title(context, review), style = MaterialTheme.typography.titleLarge)
@@ -131,6 +133,9 @@ internal fun YearReviewCard(state: YearReviewState, onSelect: (Int) -> Unit, onO
                 },
                 modifier = Modifier.padding(top = 6.dp),
             ) { Text(stringResource(R.string.year_share)) }
+            OutlinedButton(onClick = { booklet.ofYear(review.year, YearReviewText.title(context, review)) }) {
+                Text(stringResource(R.string.booklet_year))
+            }
         }
     }
 }

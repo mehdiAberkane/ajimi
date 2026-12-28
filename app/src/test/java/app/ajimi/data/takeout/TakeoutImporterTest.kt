@@ -5,10 +5,15 @@ import app.ajimi.data.RatingWriter
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.TestNotebook
 import app.ajimi.data.VisitRepository
+import app.ajimi.data.backup.BackupCsv
+import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.restaurant.PlaceStatus
+import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.domain.takeout.GoogleSavedLists
 import app.ajimi.domain.takeout.ListDestination
 import app.ajimi.domain.takeout.NewRestaurant
+import app.ajimi.domain.takeout.RestaurantTable
 import app.ajimi.domain.takeout.SavedList
 import app.ajimi.domain.takeout.SavedPlace
 import app.ajimi.domain.takeout.TakeoutImportPlan
@@ -20,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** L'import Takeout écrit par paquets, chacun en une transaction (AJI-92). Lieux inventés. */
 @RunWith(RobolectricTestRunner::class)
@@ -89,5 +95,44 @@ class TakeoutImporterTest {
         val deleted = plan(places)
         assertEquals(0, deleted.toCreate.size)
         assertEquals(3, deleted.discarded)
+    }
+
+    /** AJI-165 : le fichier de la sauvegarde, relu tel quel, ici puis dans un autre carnet. */
+    @Test
+    fun `the notebook's own spreadsheet comes back without a duplicate, and fills another notebook`() = runTest {
+        phone.start()
+        val cards = listOf(
+            RestaurantFields(
+                "Chez Lu", "1 rue A; au fond", "Centre", "Thaï", 2, listOf("terrasse", "calme"), "Zoé", "Midi\nou soir",
+                sourceUrl = "https://exemple.test/lu", latitude = 40.75, longitude = -73.98,
+                openingHours = "Mo-Fr 12:00-14:30", status = PlaceStatus.WORKS,
+                phone = "+33 4 00 00 00 00", bookingUrl = "https://exemple.test/r",
+            ),
+            RestaurantFields("=Pizza", "1 rue B", "", "", null, emptyList(), "", ""),
+            RestaurantFields("=Pizza", "2 rue C", "", "", null, emptyList(), "", ""),
+            RestaurantFields("Rien d'autre", "", "", "", null, emptyList(), "", ""),
+            RestaurantFields("Quartier seul", "", "Presqu'île", "", null, emptyList(), "", "'note"),
+        )
+        cards.forEach { restaurants.save(null, it) }
+        val csv = BackupCsv(emptyList(), phone.db.backupDao().restaurants(), emptyList(), emptyList(), emptyList()).restaurants()
+        val list = RestaurantTable.parseAny("restaurants.csv", csv)!!
+
+        val here = TakeoutImportPlanner.plan(listOf(list to TakeoutImportPlanner.guess(list)), importer.notebook())
+        assertTrue(here.isEmpty && here.questions.isEmpty())
+        assertEquals(cards.size, here.alreadyPresent)
+
+        TestNotebook(UuidV7.generate(), UuidV7.generate()).use { other ->
+            other.start()
+            val theirs = RestaurantRepository(other.db.restaurantDao(), other.session)
+            val visits = VisitRepository(other.db.visitDao(), other.session, RatingWriter(other.db.visitDao(), other.session))
+            val there = TakeoutImporter(theirs, visits, other.session)
+            there.apply(TakeoutImportPlanner.plan(listOf(list to ListDestination.TO_TRY), there.notebook())) { _, _ -> }
+            val blank = { r: RestaurantEntity -> r.copy(id = "", createdAt = 0) }
+            assertEquals(
+                phone.db.backupDao().restaurants().map(blank).toSet(),
+                other.db.backupDao().restaurants().map(blank).toSet(),
+            )
+            assertEquals(cards.size, other.db.backupDao().restaurants().size)
+        }
     }
 }

@@ -1,18 +1,21 @@
 package app.ajimi.domain.takeout
 
+import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.text.TextKey
 import java.net.URI
 import java.net.URLDecoder
 
-/** Un lieu d'une liste enregistrée de Google Maps. */
+/** Un lieu d'une liste enregistrée de Google Maps, ou d'un tableur ([RestaurantTable]). */
 data class SavedPlace(
     val name: String,
     val url: String,
     val note: String,
     /** Ce qui identifie le lieu d'un import à l'autre : voir [GoogleSavedLists.placeKey]. */
     val key: String,
+    /** La fiche entière, quand elle vient d'un tableur ; une liste Google n'a que le nom, le lien et la note. */
+    val fields: RestaurantFields? = null,
 )
 
 /** Une liste enregistrée de Google Maps, telle que l'exporte Google Takeout (« Enregistré »). */
@@ -21,6 +24,7 @@ data class SavedList(
     val places: List<SavedPlace>,
     /** Lignes qui ne sont pas des lieux Google Maps (articles enregistrés, lignes sans nom…). */
     val skipped: Int,
+    val isTable: Boolean = false,
 )
 
 /**

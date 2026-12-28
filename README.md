@@ -16,7 +16,8 @@ nos plats, nos photos et nos sorties.
 - « Autour de moi » : les restos à tester dans un rayon choisi.
 - « Ce soir ? », pour choisir où aller ; un agenda des sorties prévues ; des statistiques et des succès.
 - Sur l'écran d'accueil : un widget « Ce soir ? », un widget « Prochaine sortie », et des raccourcis sur l'icône.
-- L'import des listes enregistrées de Google Maps (Google Takeout), et une sauvegarde chiffrée du carnet.
+- L'import des listes enregistrées de Google Maps (Google Takeout) ou d'un tableur CSV, et une sauvegarde chiffrée du carnet.
+- Un livret PDF d'une liste ou d'une année, avec notes, plats et photos.
 - Les fiches en double repérées, et fusionnées si on le demande, sans perdre visites, plats ni photos.
 - En option, avec une clé personnelle : les infos Google Places d'un resto, affichées sans être gardées
   ([docs/GOOGLE_PLACES.md](docs/GOOGLE_PLACES.md)).

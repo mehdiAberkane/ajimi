@@ -60,7 +60,7 @@ class TakeoutImportViewModel @Inject constructor(
                 return@launch
             }
             notebook = importer.notebook()
-            val choices = lists.map { ListChoice(it, TakeoutImportPlanner.guess(it.name)) }
+            val choices = lists.map { ListChoice(it, TakeoutImportPlanner.guess(it)) }
             mutable.value = TakeoutImportState.Choose(choices, plan(choices, emptyMap()), read.unreadable)
         }
     }

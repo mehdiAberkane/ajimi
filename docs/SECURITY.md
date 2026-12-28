@@ -114,6 +114,10 @@ l'utilisateur : rien n'est envoyé à Google ni ailleurs, et l'archive n'est pas
 CSV sont décompressés, chacun borné à 2 Mo et 5 000 lignes, 20 Mo et 5 000 entrées au plus par
 archive ; seuls les liens Google Maps sont gardés.
 
+Un tableur CSV de restos (AJI-165) passe par le même chemin et les mêmes bornes. Chaque ligne est
+vérifiée comme une saisie dans la fiche : longueurs bornées, numéro et liens refusés s'ils ne sont pas
+valables (ils rejoignent alors la note, en texte), seuls les liens `http`, `https` et `geo` sont gardés.
+
 Une trace GPX ouverte depuis la carte (AJI-59) est lue hors ligne, bornée à 10 Mo et 200 000 balises,
 sans analyseur XML (ni entité, ni référence externe). Elle n'est gardée qu'en mémoire : ni enregistrée,
 ni synchronisée, ni sauvegardée. La carte se cadre sur elle : le serveur de tuiles voit donc la région
@@ -125,6 +129,11 @@ le quartier, l'adresse, la moyenne du carnet, les plats recommandés et un lien 
 de la fiche, sinon une recherche Google Maps que l'ami ouvrira s'il veut) ; jamais les notes libres,
 les commentaires, « Recommandé par » ni « Avec qui ». L'image est écrite dans le cache
 (`cache/share/`), prêtée en lecture seule par FileProvider, et effacée au partage suivant.
+
+Le livret PDF d'une liste ou d'une année (AJI-165) est dessiné sur le téléphone et écrit dans le
+fichier que l'utilisateur choisit avec le sélecteur du système : aucune permission, aucun envoi. Il
+contient en clair les noms, adresses, dates de visite, notes de chaque membre (avec son prénom), plats
+et photos ; jamais les notes libres, les commentaires, les avis, « Recommandé par » ni « Avec qui ».
 
 Le widget « Ce soir ? » (AJI-25) lit le carnet sur le téléphone et affiche sur l'écran d'accueil le
 nom, la cuisine, le quartier et la note d'un resto : visible de qui voit l'écran d'accueil. Son
