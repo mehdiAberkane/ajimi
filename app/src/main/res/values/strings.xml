@@ -930,6 +930,12 @@
         <item quantity="many">%d liens non reconnus par Google, laissés tels quels</item>
         <item quantity="other">%d liens non reconnus par Google, laissés tels quels</item>
     </plurals>
+    <string name="places_retry">Réessayer les liens non reconnus</string>
+    <plurals name="places_later">
+        <item quantity="one">%d lien sans réponse de Google cette fois, à relancer plus tard</item>
+        <item quantity="many">%d liens sans réponse de Google cette fois, à relancer plus tard</item>
+        <item quantity="other">%d liens sans réponse de Google cette fois, à relancer plus tard</item>
+    </plurals>
     <plurals name="places_found">
         <item quantity="one">%d fiche retrouvée par le dernier lot</item>
         <item quantity="many">%d fiches retrouvées par le dernier lot</item>

@@ -52,7 +52,7 @@ class GooglePlacesTest {
         )
         val ids = GooglePlaces(http, app).resolve(KEY, listOf("https://maps.app.goo.gl/a", "https://maps.app.goo.gl/b", "c"))
 
-        assertEquals(listOf(Resolution.Found("ChIJAAAAAAAAAAAAAAAAAAAAAA"), Resolution.Unknown, Resolution.Unknown), ids)
+        assertEquals(listOf(Resolution.Found("ChIJAAAAAAAAAAAAAAAAAAAAAA"), Resolution.Unknown, Resolution.Later), ids)
         val call = http.calls.single()
         assertEquals("https://mapstools.googleapis.com/v1:resolveMapsUrls", call.url)
         assertEquals("""{"urls":["https://maps.app.goo.gl/a","https://maps.app.goo.gl/b","c"]}""", call.body)
