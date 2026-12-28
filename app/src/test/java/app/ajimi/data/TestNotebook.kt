@@ -50,8 +50,12 @@ class TestNotebook(val notebookId: String, val memberId: String) : AutoCloseable
     val importer get() = BackupImporter(context, session, photos, status, meta, runner)
 
     /** Le même, qui accepte de lire bien moins. */
-    fun boundedImporter(maxFiles: Int = 1_000, maxJournalBytes: Long = 1_000_000) =
-        BackupImporter(context, session, photos, status, meta, runner, maxFiles, maxJournalBytes)
+    fun boundedImporter(
+        maxFiles: Int = 1_000,
+        maxJournalBytes: Long = 1_000_000,
+        maxPhotosBytes: Long = 1_000_000,
+        freeBytes: Long = Long.MAX_VALUE,
+    ) = BackupImporter(context, session, photos, status, meta, runner, maxFiles, maxJournalBytes, maxPhotosBytes) { freeBytes }
 
     fun syncRunner(transports: SyncTransports): SyncRunner = SyncRunner(
         context, db, meta, session, status, photos,

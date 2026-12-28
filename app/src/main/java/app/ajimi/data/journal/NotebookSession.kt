@@ -74,6 +74,9 @@ class NotebookSession @Inject constructor(
         (outcome != ApplyOutcome.REJECTED).also { if (it) adopt() }
     }
 
+    /** Les empreintes de toutes les photos dont parle le journal. */
+    suspend fun knownPhotos(): List<String> = db.photoDao().knownHashes()
+
     /** Pour savoir ce qu'une sauvegarde changerait, sans rien écrire. */
     fun restorePreview(notebookId: String) = RestorePreview(persistence, notebookId) { wallClock() }
 

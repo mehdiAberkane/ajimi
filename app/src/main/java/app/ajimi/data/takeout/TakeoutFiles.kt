@@ -47,7 +47,7 @@ class TakeoutFiles @Inject constructor(@param:ApplicationContext private val con
         return RestaurantTable.parseAny(name, decode(bytes))
     }
 
-    /** Les CSV de l'archive ; le reste (photos, JSON…) est sauté sans être décompressé. */
+    /** Les CSV de l'archive ; le reste (photos, JSON…) est décompressé au fil de l'eau pour être sauté, sans rien en garder. */
     private fun readZip(input: InputStream): List<SavedList> {
         val lists = mutableListOf<SavedList>()
         var entries = 0

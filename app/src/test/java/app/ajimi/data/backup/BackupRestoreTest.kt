@@ -229,6 +229,46 @@ class BackupRestoreTest {
         assertEquals(BackupRestore.OtherNotebook, a.restore())
     }
 
+    /** AJI-125 */
+    @Test
+    fun `photos the journal does not know are not written`() = runTest {
+        fill()
+        export()
+        val strangers = List(20) { "inconnue $it" }
+        val whole = listOf(manifest(notebook), Backup.JOURNAL to journalLines().joinToString("\n"), "photos/$sha.webp" to "une photo")
+        file.writeBytes(zip(*(whole + strangers.map { "photos/${Sha256.of(it.encodeToByteArray())}.webp" to it }).toTypedArray()))
+        otherPhone { b ->
+            val done = b.restore() as BackupRestore.Done
+            assertEquals(listOf(1, 0, 20), listOf(done.photos, done.badPhotos, done.unusedPhotos))
+            assertEquals(listOf(sha), b.photos.all())
+        }
+    }
+
+    /** AJI-125 */
+    @Test
+    fun `a restore stops writing photos past the limit, or when the phone is almost full, and says so`() = runTest {
+        fill()
+        val more = "une autre photo".encodeToByteArray()
+        a.photos.write(Sha256.of(more), more)
+        a.put(EntityType.PHOTO, "p2", "visitId" to "v1", "sha256" to Sha256.of(more))
+        export()
+        otherPhone { b ->
+            val done = b.boundedImporter(maxPhotosBytes = more.size.toLong()).restore(Uri.fromFile(file), null) {} as BackupRestore.Done
+            assertEquals(listOf(true, false, false), listOf(done.cutShort, done.lowSpace, done.complete))
+            assertEquals(listOf(1, 1), listOf(done.photos, done.missingPhotos))
+            assertEquals(1, b.photos.all().size)
+        }
+        otherPhone { b ->
+            val done = b.boundedImporter(freeBytes = Backup.MIN_FREE_BYTES).restore(Uri.fromFile(file), null) {} as BackupRestore.Done
+            assertEquals(listOf(false, true, false), listOf(done.cutShort, done.lowSpace, done.complete))
+            assertEquals(10, done.applied, "le journal, lui, revient en entier")
+            assertEquals(emptyList(), b.photos.all())
+            // La place revenue, la relancer remet les photos.
+            assertTrue((b.restore() as BackupRestore.Done).complete)
+            assertEquals(2, b.photos.all().size)
+        }
+    }
+
     @Test
     fun `bad lines and bad photos are counted, the rest comes back`() = runTest {
         fill()

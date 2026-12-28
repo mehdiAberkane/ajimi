@@ -562,6 +562,8 @@
     <string name="backup_restore_missing">Annoncés par la sauvegarde mais introuvables : %1$d changements, %2$d photos.</string>
     <string name="backup_restore_cut">Elle est plus grosse que ce que l\'application sait lire : la fin a été laissée de côté.</string>
     <string name="backup_bad_photos">Photos abîmées ignorées : %1$d.</string>
+    <string name="backup_unused_photos">Photos sans visite dans le carnet, ignorées : %1$d.</string>
+    <string name="backup_restore_low_space">Il n\'y a presque plus de place sur ce téléphone : les photos suivantes n\'ont pas été restaurées. Libérez de la place, puis recommencez.</string>
     <string name="backup_not_a_backup">Ce fichier n\'est pas une sauvegarde Ajimi.</string>
     <string name="backup_other_notebook">Cette sauvegarde est celle d\'un autre carnet. Rejoignez-le d\'abord avec son invitation, puis restaurez.</string>
     <string name="backup_unknown_member">Cette sauvegarde est trop ancienne pour un téléphone sans carnet. Rejoignez d\'abord le carnet avec une invitation, puis restaurez-la depuis les réglages.</string>
