@@ -33,6 +33,9 @@ enum class EntityType(val wire: String) {
 
     /** « Le même resto » (fusion) ou « pas le même », dit de deux fiches (AJI-57). */
     RESTAURANT_VERDICT("restaurant_verdict"),
+
+    /** L'avis d'un membre sur une visite (AJI-164). Une version plus ancienne de l'app le garde pour plus tard. */
+    VISIT_OPINION("visit_opinion"),
     ;
 
     companion object {

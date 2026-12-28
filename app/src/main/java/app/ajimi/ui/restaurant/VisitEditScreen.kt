@@ -99,14 +99,26 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
         )
         ReceiptPrice(state.receipt, onPhoto = viewModel::readReceipt, onAmount = viewModel::price)
         OutlinedTextField(
-            value = state.draft.comment,
-            onValueChange = { v -> viewModel.edit { it.copy(comment = v.take(VisitForm.COMMENT_MAX + 20)) } },
-            label = { Text(stringResource(R.string.visit_comment)) },
-            isError = VisitError.TOO_LONG in state.errors,
+            value = state.draft.opinion,
+            onValueChange = { v -> viewModel.edit { it.copy(opinion = v.take(VisitForm.OPINION_MAX + 20)) } },
+            label = { Text(stringResource(R.string.opinion_mine)) },
+            supportingText = { Text(stringResource(R.string.opinion_help)) },
+            isError = VisitError.OPINION_TOO_LONG in state.errors,
             minLines = 3,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
+        if (state.hasComment) {
+            OutlinedTextField(
+                value = state.draft.comment,
+                onValueChange = { v -> viewModel.edit { it.copy(comment = v.take(VisitForm.COMMENT_MAX + 20)) } },
+                label = { Text(stringResource(R.string.visit_comment_shared)) },
+                isError = VisitError.TOO_LONG in state.errors,
+                minLines = 3,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         if (viewModel.isNew) {
             Text(stringResource(R.string.your_score), style = MaterialTheme.typography.labelLarge)

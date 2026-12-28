@@ -97,6 +97,7 @@ internal fun searchIndex(restaurants: List<RestaurantEntity>, texts: List<Search
                 listOf(
                     SearchField.DISH to it.dish,
                     SearchField.DISH_COMMENT to it.dishComment,
+                    SearchField.OPINION to it.opinion,
                     SearchField.VISIT_COMMENT to it.visitComment,
                 )
             }

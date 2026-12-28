@@ -191,4 +191,9 @@ interface EntityDao {
     suspend fun restaurantVerdict(id: String): RestaurantVerdictEntity?
 
     @Upsert suspend fun upsert(entity: RestaurantVerdictEntity)
+
+    @Query("SELECT * FROM visit_opinion WHERE id = :id")
+    suspend fun visitOpinion(id: String): VisitOpinionEntity?
+
+    @Upsert suspend fun upsert(entity: VisitOpinionEntity)
 }

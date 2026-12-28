@@ -338,6 +338,7 @@ private fun fieldLabel(field: SearchField): Int = when (field) {
     SearchField.DISTRICT -> R.string.restaurant_district
     SearchField.DISH -> R.string.search_in_dish
     SearchField.DISH_COMMENT -> R.string.search_in_dish_comment
+    SearchField.OPINION -> R.string.search_in_opinion
     SearchField.VISIT_COMMENT -> R.string.search_in_comment
     SearchField.NOTE -> R.string.restaurant_note
     SearchField.RECOMMENDED_BY -> R.string.restaurant_recommended_by

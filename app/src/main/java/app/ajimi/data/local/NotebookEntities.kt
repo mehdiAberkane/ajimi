@@ -93,6 +93,24 @@ data class RatingEntity(
     }
 }
 
+/**
+ * L'avis d'un membre sur une visite (AJI-164). Son id est déduit de (visite, membre) : chacun n'écrit que sa ligne, et deux
+ * avis donnés hors ligne ne s'écrasent pas, contrairement au commentaire commun de la visite.
+ */
+@Serializable
+@Entity(tableName = "visit_opinion", indices = [Index("visitId")])
+data class VisitOpinionEntity(
+    @PrimaryKey val id: String,
+    val visitId: String = "",
+    val memberId: String = "",
+    val text: String = "",
+    val deletedAt: Long? = null,
+) {
+    companion object {
+        fun idFor(visitId: String, memberId: String) = "opinion:$visitId:$memberId"
+    }
+}
+
 @Serializable
 @Entity(tableName = "person", indices = [Index("deletedAt")])
 data class PersonEntity(@PrimaryKey val id: String, val name: String = "", val createdAt: Long = 0, val deletedAt: Long? = null)

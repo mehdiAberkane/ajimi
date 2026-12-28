@@ -27,4 +27,7 @@ interface BackupDao {
 
     @Query("SELECT * FROM rating WHERE deletedAt IS NULL")
     suspend fun ratings(): List<RatingEntity>
+
+    @Query("SELECT * FROM visit_opinion WHERE deletedAt IS NULL")
+    suspend fun opinions(): List<VisitOpinionEntity>
 }

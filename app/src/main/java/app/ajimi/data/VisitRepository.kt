@@ -5,6 +5,7 @@ import app.ajimi.data.local.CriterionAverageRow
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.VisitDao
 import app.ajimi.data.local.VisitEntity
+import app.ajimi.data.local.VisitOpinionEntity
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
@@ -18,12 +19,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Une visite et la note de chaque membre (id du membre → note de 1 à 10). */
+/** Une visite, avec la note (de 1 à 10) et l'avis de chaque membre, par id de membre. */
 data class VisitWithRatings(
     val visit: VisitEntity,
     val scores: Map<String, Int>,
     /** Les notes par critère : critère → (id du membre → note). */
     val criteria: Map<Criterion, Map<String, Int>> = emptyMap(),
+    val opinions: Map<String, String> = emptyMap(),
 ) {
     val average: Double? get() = Score.average(scores.values)
 }
@@ -32,15 +34,22 @@ internal fun visitsWithRatings(
     visits: List<VisitEntity>,
     ratings: List<RatingEntity>,
     criterionRatings: List<RatingEntity> = emptyList(),
+    opinions: List<VisitOpinionEntity> = emptyList(),
 ): List<VisitWithRatings> {
     val byVisit = ratings.filter { Score.isValid(it.score) }.groupBy { it.targetId }
     val criteriaByVisit = criterionRatings.filter { Score.isValid(it.score) }.groupBy { it.targetId }
+    val opinionsByVisit = opinions.groupBy { it.visitId }
     return visits.map { visit ->
         val criteria = criteriaByVisit[visit.id].orEmpty()
             .mapNotNull { rating -> Criterion.of(rating.targetType)?.let { it to rating } }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, list) -> list.associate { it.memberId to it.score } }
-        VisitWithRatings(visit, byVisit[visit.id].orEmpty().associate { it.memberId to it.score }, criteria)
+        VisitWithRatings(
+            visit,
+            byVisit[visit.id].orEmpty().associate { it.memberId to it.score },
+            criteria,
+            opinionsByVisit[visit.id].orEmpty().associate { it.memberId to it.text },
+        )
     }
 }
 
@@ -59,6 +68,7 @@ class VisitRepository @Inject constructor(
         dao.observeForRestaurant(restaurantId),
         dao.observeVisitRatings(restaurantId),
         dao.observeCriterionRatings(restaurantId),
+        dao.observeOpinions(restaurantId),
         ::visitsWithRatings,
     )
 
@@ -100,6 +110,25 @@ class VisitRepository @Inject constructor(
 
     /** Plusieurs écritures d'une visite (fiche, personnes, notes) : toutes ou aucune, en une transaction (AJI-92). */
     suspend fun <R> together(block: suspend () -> R): R = session.together(block)
+
+    /** Mon avis sur une visite ; vide si je n'en ai pas donné. */
+    suspend fun myOpinion(visitId: String): String =
+        dao.opinion(VisitOpinionEntity.idFor(visitId, session.memberId()))?.takeIf { it.deletedAt == null }?.text.orEmpty()
+
+    /** Écrit mon avis sur une visite ; vide, il est retiré. Celui des autres membres n'est jamais touché (AJI-164). */
+    suspend fun giveOpinion(visitId: String, text: String, now: Long = System.currentTimeMillis()) {
+        val me = session.memberId()
+        val id = VisitOpinionEntity.idFor(visitId, me)
+        val before = dao.opinion(id)
+        val base = before ?: VisitOpinionEntity(id = id, visitId = visitId, memberId = me)
+        val after = if (text.isEmpty()) {
+            if (before == null || before.deletedAt != null) return
+            base.copy(text = "", deletedAt = now)
+        } else {
+            base.copy(text = text, deletedAt = null)
+        }
+        session.save(EntityType.VISIT_OPINION, id, before, after, VisitOpinionEntity.serializer())
+    }
 
     /** Ma note actuelle pour une visite, ou sur un de ses critères. */
     suspend fun myScore(visitId: String, criterion: Criterion? = null): Int? =

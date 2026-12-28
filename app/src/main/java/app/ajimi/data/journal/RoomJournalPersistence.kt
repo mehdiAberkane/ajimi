@@ -18,6 +18,7 @@ import app.ajimi.data.local.ThemeListEntity
 import app.ajimi.data.local.ThemeListItemEntity
 import app.ajimi.data.local.TonightVoteEntity
 import app.ajimi.data.local.VisitEntity
+import app.ajimi.data.local.VisitOpinionEntity
 import app.ajimi.data.local.VisitPersonEntity
 import app.ajimi.domain.journal.DeferredSize
 import app.ajimi.domain.journal.EntityType
@@ -55,6 +56,7 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
         EntityType.THEME_LIST_ITEM to Adapter(ThemeListItemEntity.serializer(), entities::themeListItem, entities::upsert),
         EntityType.TONIGHT_VOTE to Adapter(TonightVoteEntity.serializer(), entities::tonightVote, entities::upsert),
         EntityType.DISH_WISH to Adapter(DishWishEntity.serializer(), entities::dishWish, entities::upsert),
+        EntityType.VISIT_OPINION to Adapter(VisitOpinionEntity.serializer(), entities::visitOpinion, entities::upsert),
         EntityType.RESTAURANT_VERDICT to
             Adapter(RestaurantVerdictEntity.serializer(), entities::restaurantVerdict, entities::upsert),
     )

@@ -51,6 +51,9 @@ import javax.inject.Inject
 /** La note d'un autre membre, avec son prénom. */
 data class MemberScore(val name: String, val score: Int)
 
+/** L'avis d'un autre membre, avec son prénom. */
+data class MemberOpinion(val name: String, val text: String)
+
 /** Un plat d'une visite, avec ma note, celles des autres et leur moyenne. */
 data class DishUi(val dish: DishEntity, val myScore: Int?, val others: List<MemberScore>, val average: Double?)
 
@@ -66,6 +69,8 @@ data class VisitUi(
     /** Mes notes par critère. */
     val myCriteria: Map<Criterion, Int> = emptyMap(),
     val criteria: Map<Criterion, Double> = emptyMap(),
+    val myOpinion: String = "",
+    val opinions: List<MemberOpinion> = emptyList(),
 )
 
 sealed interface RestaurantDetailState {
@@ -114,6 +119,9 @@ internal fun detailState(
             photos = photosByVisit[v.visit.id].orEmpty(),
             myCriteria = v.criteria.mapNotNull { (criterion, scores) -> scores[me]?.let { criterion to it } }.toMap(),
             criteria = Criterion.averages(criterionScores(v)),
+            myOpinion = v.opinions[me].orEmpty(),
+            opinions = v.opinions.filterKeys { it != me }.map { (id, text) -> MemberOpinion(names[id].orEmpty(), text) }
+                .sortedBy { it.name.lowercase() },
         )
     }
     return RestaurantDetailState.Loaded(

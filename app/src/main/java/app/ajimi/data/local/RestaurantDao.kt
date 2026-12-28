@@ -48,14 +48,17 @@ interface RestaurantDao {
     @Query("SELECT * FROM restaurant WHERE id = :id AND deletedAt IS NULL")
     suspend fun get(id: String): RestaurantEntity?
 
-    /** Plats et commentaires des visites actives, pour la recherche ; les plus récents d'abord. */
+    /** Plats, commentaires et avis des visites actives, pour la recherche ; les plus récents d'abord. */
     @Query(
         """
-        SELECT v.restaurantId, d.name AS dish, d.comment AS dishComment, '' AS visitComment, v.dateEpochDay
+        SELECT v.restaurantId, d.name AS dish, d.comment AS dishComment, '' AS visitComment, v.dateEpochDay, '' AS opinion
             FROM dish d JOIN visit v ON d.visitId = v.id
             WHERE d.deletedAt IS NULL AND v.deletedAt IS NULL
         UNION ALL
-        SELECT restaurantId, '', '', comment, dateEpochDay FROM visit WHERE deletedAt IS NULL AND comment <> ''
+        SELECT restaurantId, '', '', comment, dateEpochDay, '' FROM visit WHERE deletedAt IS NULL AND comment <> ''
+        UNION ALL
+        SELECT v.restaurantId, '', '', '', v.dateEpochDay, o.text FROM visit_opinion o JOIN visit v ON o.visitId = v.id
+            WHERE o.deletedAt IS NULL AND v.deletedAt IS NULL AND o.text <> ''
         ORDER BY dateEpochDay DESC
         """,
     )
@@ -88,13 +91,14 @@ interface RestaurantDao {
 
 data class DeletedLinkRow(val id: String, val url: String, val mergedInto: String?)
 
-/** Un plat et son commentaire, ou le commentaire d'une visite. */
+/** Un plat et son commentaire, le commentaire d'une visite, ou l'avis d'un membre. */
 data class SearchTextRow(
     val restaurantId: String,
     val dish: String,
     val dishComment: String,
     val visitComment: String,
     val dateEpochDay: Long,
+    val opinion: String = "",
 )
 
 data class StatRestaurantRow(val id: String, val name: String, val cuisine: String)

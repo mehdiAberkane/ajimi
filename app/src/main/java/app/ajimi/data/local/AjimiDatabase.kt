@@ -34,8 +34,9 @@ import androidx.room.migration.AutoMigrationSpec
         DishWishEntity::class,
         RestaurantVerdictEntity::class,
         CuisineEntity::class,
+        VisitOpinionEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -52,6 +53,7 @@ import androidx.room.migration.AutoMigrationSpec
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
     ],
 )
 @TypeConverters(Converters::class)
