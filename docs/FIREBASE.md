@@ -133,8 +133,8 @@ Réglages → « Téléphones du carnet » → « Effacer le carnet de Firebase 
 
 ## Place en ligne (AJI-81)
 
-Les Réglages disent la place prise par les photos, et préviennent à 80 % du gigaoctet gratuit. Le reste est une marge pour le
-journal et les index, que Firebase ne laisse pas mesurer depuis l'appli.
+Les Réglages disent la place prise par les photos et par l'instantané du journal (arrondi au Mo), et préviennent à 80 % du gigaoctet gratuit. Le reste est une marge pour le
+journal lui-même et les index, que Firebase ne laisse pas mesurer depuis l'appli.
 
 Mesuré en décembre 2026 sur dix photographies (1600 × 900 une fois réduites, WebP 80) : de 90 à 270 Ko, **200 Ko en
 moyenne**. Une photo 4:3 a un tiers de pixels en plus : compter 270 Ko, soit environ 3 000 photos avant l'alerte et 3 900
@@ -146,6 +146,7 @@ Un nouveau téléphone ne relit pas tout l'historique.
 
 - **Où en est chaque téléphone** : après une lecture complète, une fois tout appliqué et sa position enregistrée (AJI-116), chaque téléphone écrit `seenUntil` sur sa fiche (`devices/<uid>`), au plus toutes les six heures. Cela veut dire : « j'ai lu tout ce qui est arrivé avant ».
 - **Instantané** : une fois par jour, le téléphone du propriétaire regarde le plus petit `seenUntil` des téléphones actifs. Si un téléphone n'en a jamais écrit (par exemple une ancienne version de l'app), rien ne se fait. L'instantané contient les entrées du journal local qui comptent encore : celles qui donnent sa valeur actuelle à au moins un champ, plus celles pas encore appliquées ou pas encore envoyées. Il est compressé, chiffré avec la clé du carnet, puis rangé dans `snapshots/<id>/parts/<n>` (20 morceaux de 1 Mo au plus). La fiche `snapshots/<id>` et le pointeur du carnet (`snapshot`, `compactedUntil`) sont écrits ensemble. L'instantané précédent est ensuite effacé.
+- **Restes (AJI-117)** : avant le premier morceau, le téléphone note l'instantané qu'il commence à envoyer. Au début de chaque compaction, il efface les morceaux des envois qui n'ont pas abouti, et tout instantané qui n'est plus celui en cours. « Effacer le carnet en ligne » les efface aussi. Seul le téléphone qui a commencé un envoi le sait : si l'app y est désinstallée juste après une coupure, ces morceaux (20 Mo au plus) ne se retirent plus que dans la console.
 - **Lecture** : un téléphone sans position, ou dont la position est avant `compactedUntil` (même au milieu d'une lecture coupée), lit l'instantané (3 lectures pour un petit carnet), puis les entrées arrivées après. Sinon, il lit comme avant. Cela ajoute une lecture du carnet au début de chaque synchro, et de chaque page de 2 000 entrées.
 - **Rien de perdu pour les autres (AJI-113)** : une entrée que le propriétaire refuse est notée, et reprise telle quelle dans chaque instantané ; au-delà de 2 000, il ne compacte plus. Un téléphone qui a mis de côté des entrées chiffrées par une version plus récente n'avance pas son `seenUntil` : la compaction attend sa mise à jour.
 - **Effacement en ligne** : les règles laissent le propriétaire effacer les entrées arrivées avant `compactedUntil`. Il en efface au plus 2 000 par jour.

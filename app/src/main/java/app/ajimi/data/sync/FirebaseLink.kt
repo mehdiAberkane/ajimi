@@ -15,6 +15,7 @@ import app.ajimi.sync.firebase.FirebaseConfig
 import app.ajimi.sync.firebase.FirebaseHttp
 import app.ajimi.sync.firebase.FirebaseNotebook
 import app.ajimi.sync.firebase.FirebaseSyncBackend
+import app.ajimi.sync.firebase.SnapshotMemory
 import app.ajimi.sync.firebase.TextStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -208,12 +209,13 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
             save(link.copy(closing = true))
         }
         try {
-            online.erase()
+            online.erase(snapshotMemory(link.projectId, notebookId).started())
         } catch (e: AccessRefusedException) {
             // En reprenant : tout était déjà parti, seule la dernière réponse s'était perdue.
             if (!link.closing) throw e
         }
         photoMemory(link.projectId, notebookId).save("")
+        snapshotMemory(link.projectId, notebookId).clear()
         savedLink.save("")
     }
 
@@ -228,7 +230,7 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
             // Le propriétaire envoie tout ce qu'il connaît : un membre qui n'a plus de téléphone ne le fera pas.
             ownEntriesOnly = !link.owner,
             members = { members(link, notebook.notebookId) },
-            onlineBytes = backend::photoBytes,
+            onlineBytes = backend::onlineBytes,
             compaction = if (link.owner) Compaction { refused, entries -> compact(backend, refused, entries) } else null,
         )
     }
@@ -238,6 +240,7 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
      * chaque fois pour ménager le quota gratuit (AJI-110).
      */
     private suspend fun compact(backend: FirebaseSyncBackend, refused: Set<String>, entries: suspend () -> List<SyncEnvelope>) {
+        backend.tidySnapshots()
         backend.compactionPoint()?.let { point -> backend.publishSnapshot(entries(), point, refused) }
         repeat(PURGE_ROUNDS) { if (backend.purgeCovered(PURGE_PAGE) < PURGE_PAGE) return }
     }
@@ -284,10 +287,14 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
         knownPhotos: suspend () -> Collection<String>,
     ): FirebaseSyncBackend {
         val photoMemory = photoMemory(config.projectId, notebookId)
-        return FirebaseSyncBackend(config, notebookId, NotebookCipher(key, notebookId), account, photoMemory, knownPhotos, http)
+        val snapshotMemory = snapshotMemory(config.projectId, notebookId)
+        val cipher = NotebookCipher(key, notebookId)
+        return FirebaseSyncBackend(config, notebookId, cipher, account, photoMemory, snapshotMemory, knownPhotos, http)
     }
 
     private fun photoMemory(projectId: String, notebookId: String) = store("photos-$projectId-$notebookId")
+
+    private fun snapshotMemory(projectId: String, notebookId: String) = SnapshotMemory(store("snapshots-$projectId-$notebookId"))
 
     private fun accountStore(projectId: String) = store("account-$projectId")
 

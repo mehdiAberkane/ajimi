@@ -267,8 +267,8 @@
     <string name="firebase_error_update">Un autre téléphone utilise une version plus récente d\'Ajimi. Mets l\'appli à jour pour continuer la synchro.</string>
     <string name="firebase_error_not_allowed">Firebase refuse ce carnet. Vérifie l\'identifiant du projet et le document créé dans « openings ».</string>
     <string name="firebase_error_closing">Le carnet en ligne est en cours d\'effacement. Finis-le depuis « Téléphones du carnet ».</string>
-    <string name="firebase_space">Photos en ligne : %1$s sur 1 Go gratuit.</string>
-    <string name="firebase_almost_full">Photos en ligne : %1$s sur 1 Go gratuit. C\'est presque plein : une fois la limite atteinte, plus rien ne partira. Retire des photos (la place se libère après 30 jours), ou passe le projet Firebase à l\'offre payante.</string>
+    <string name="firebase_space">Place prise en ligne : %1$s sur 1 Go gratuit.</string>
+    <string name="firebase_almost_full">Place prise en ligne : %1$s sur 1 Go gratuit. C\'est presque plein : une fois la limite atteinte, plus rien ne partira. Retire des photos (la place se libère après 30 jours), ou passe le projet Firebase à l\'offre payante.</string>
     <string name="firebase_error_config">L\'identifiant du projet ou la clé d\'API n\'a pas la bonne forme.</string>
     <plurals name="map_without_position">
         <item quantity="one">%d resto sans position, absent de la carte</item>

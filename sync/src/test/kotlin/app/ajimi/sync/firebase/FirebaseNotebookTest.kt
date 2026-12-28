@@ -195,6 +195,21 @@ class FirebaseNotebookTest {
         assertEquals(404, emulator.console.get("$photo/parts/4"))
     }
 
+    /** AJI-117 : ils n'ont pas de fiche, donc ne sont dans aucune liste. */
+    @Test
+    fun `erasing also takes the parts of a snapshot never published`() = runTest {
+        open()
+        val a = Phone()
+        assertTrue(a.notebook.found(owner))
+        val cut = uuidV7()
+        val part = "notebooks/$id/snapshots/$cut/parts/0"
+        assertEquals(200, emulator.console.commit(Write(part, mapOf("data" to byteArrayOf(1)))))
+        a.notebook.close()
+        a.notebook.erase(setOf(cut))
+        assertEquals(404, emulator.console.get(part))
+        assertEquals(emptyList(), emulator.console.below("notebooks/$id"))
+    }
+
     @Test
     fun `the owner removes a member with all their phones, once and for good`() = runTest {
         open()
