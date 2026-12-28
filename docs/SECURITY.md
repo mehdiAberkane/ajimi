@@ -40,7 +40,9 @@ Retirées ou évitées :
 
 Composants exposés : `MainActivity` (lanceur, lien `ajimi://join`, partage de texte), et ceux de
 WorkManager et ProfileInstaller, protégés par des permissions système (`BIND_JOB_SERVICE`, `DUMP`).
-Le `FileProvider` et le récepteur d'installation ne sont pas exportés. HTTP en clair interdit
+Le `FileProvider`, le récepteur d'installation et `OpenActivity` ne sont pas exportés : une autre appli ne peut donc pas
+demander un écran précis d'Ajimi ni retirer ses notifications (AJI-127). Rouvrir l'app depuis les récentes ne rejoue ni
+partage ni invitation. HTTP en clair interdit
 (`usesCleartextTraffic="false"`).
 
 ## Ce qui sort du téléphone
@@ -138,7 +140,7 @@ et photos ; jamais les notes libres, les commentaires, les avis, « Recommandé 
 Le widget « Ce soir ? » (AJI-25) lit le carnet sur le téléphone et affiche sur l'écran d'accueil le
 nom, la cuisine, le quartier et la note d'un resto : visible de qui voit l'écran d'accueil. Son
 récepteur n'est pas exporté ; l'écran qu'il ouvre (« Ce soir ? » ou une fiche) passe par une
-intention explicite vers l'activité, et l'id reçu ne sert qu'à naviguer.
+intention explicite vers `OpenActivity`, et l'id reçu ne sert qu'à naviguer.
 
 La lecture du ticket de caisse (AJI-23) se fait sur le téléphone, avec ML Kit de Google et son modèle
 embarqué dans l'application : ni la photo ni le texte lu ne sortent, ni ne sont gardés (la photo prise
@@ -169,6 +171,7 @@ ailleurs : un zip avec manifeste, journal complet, photos et trois CSV lisibles.
   essayer autant qu'il veut. Oubliée, la sauvegarde est perdue.
 - Elle contient aussi l'accès au carnet sur Firebase : la clé et le compte du téléphone (AJI-81). Qui a le fichier **et** la
   phrase peut donc lire la suite du carnet et y écrire, comme ce téléphone. Retirer ce téléphone du carnet y met fin.
+- Affichée en clair (« Voir »), elle rend l'écran noir dans les captures et les applis récentes (AJI-127).
 - Elle n'est jamais enregistrée. Si Android ferme l'app pendant le choix du fichier, l'export s'arrête : il n'écrit
   jamais en clair à la place.
 

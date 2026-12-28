@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var shareInbox: ShareInbox
 
+    /** Rempli par [OpenActivity]. */
     @Inject lateinit var openInbox: OpenInbox
 
     @Inject lateinit var appearanceStore: AppearanceStore
@@ -99,14 +100,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        when (intent?.action) {
+        // Rouverte depuis les récentes, l'app reçoit de nouveau le partage ou l'invitation d'avant (AJI-127).
+        if (intent == null || OpenLink.isReplayed(intent)) return
+        when (intent.action) {
             Intent.ACTION_VIEW -> handleInvitation(intent)
             Intent.ACTION_SEND -> handleShare(intent)
-            null -> Unit
-            else -> OpenLink.read(intent)?.let {
-                openInbox.offer(it)
-                OpenLink.dismissNotification(this, intent)
-            }
         }
     }
 

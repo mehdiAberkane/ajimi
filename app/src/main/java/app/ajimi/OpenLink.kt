@@ -30,7 +30,7 @@ object OpenLink {
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    /** Les écrans déjà ouverts restent dessous, avec leur saisie. */
+    /** Passe par [OpenActivity], que seule l'app et le système peuvent ouvrir. */
     fun intent(context: Context, target: OpenTarget): Intent {
         val (action, id) = when (target) {
             OpenTarget.Tonight -> ACTION_TONIGHT to null
@@ -44,18 +44,21 @@ object OpenLink {
             is OpenTarget.OutingPlace -> ACTION_OUTING_PLACE to target.id
             is OpenTarget.OutingVisit -> ACTION_OUTING_VISIT to target.id
         }
-        val intent = Intent(context, MainActivity::class.java)
+        val intent = Intent(context, OpenActivity::class.java)
             .setAction(action)
             // Android confond deux demandes qui ne diffèrent que par leurs extras : l'adresse les distingue.
             .setData("ajimi-open:$action/${id.orEmpty()}".toUri())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         id?.let { intent.putExtra(EXTRA_ID, it) }
         return intent
     }
 
+    /** Android rejoue l'intent d'origine quand on rouvre l'app depuis les récentes. */
+    fun isReplayed(intent: Intent): Boolean = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
     /** L'écran demandé par [intent], ou `null`. Relancer l'appli depuis les récentes ne le rouvre pas. */
     fun read(intent: Intent): OpenTarget? {
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        if (isReplayed(intent)) return null
         if (intent.action == ACTION_TONIGHT) return OpenTarget.Tonight
         if (intent.action == ACTION_CALENDAR) return OpenTarget.Calendar
         if (intent.action == ACTION_ACHIEVEMENTS) return OpenTarget.Achievements
