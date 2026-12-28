@@ -1,5 +1,9 @@
 package app.ajimi.ui.journey
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -9,6 +13,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -24,6 +31,8 @@ import org.junit.runner.RunWith
 import org.junit.runners.model.Statement
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -63,13 +72,13 @@ class KeyJourneysTest {
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
             onNodeWithText("Nom").performTextInput("Le Bistrot Inventé")
-            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            onNodeWithText("Enregistrer").performClick()
 
             waitUntilShown("Ajouter une visite")
             onNodeWithText("Ajouter une visite").performScrollTo().performClick()
             waitUntilShown("Ta note")
             onAllNodesWithText("8").onFirst().performScrollTo().performClick()
-            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            onNodeWithText("Enregistrer").performClick()
 
             // De retour sur la fiche, restée défilée jusqu'aux visites : le nom du resto est plus haut, hors de l'écran.
             waitUntilShown("Ajouter une visite")
@@ -94,7 +103,7 @@ class KeyJourneysTest {
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
             onNodeWithText("Nom").performTextInput("Le Bistrot Inventé")
-            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            onNodeWithText("Enregistrer").performClick()
             waitUntilShown("Ajouter une visite")
 
             waitUntil(10_000) { ShortcutManagerCompat.getDynamicShortcuts(activity).any { it.shortLabel == "Le Bistrot Inventé" } }
@@ -110,6 +119,36 @@ class KeyJourneysTest {
         }
     }
 
+    /** AJI-166 : l'agenda se feuillette au doigt, et « Aujourd'hui » y ramène. */
+    @Test
+    fun swipingTheCalendarChangesTheMonth() {
+        fun title(month: YearMonth): String {
+            val locale = compose.activity.resources.configuration.locales[0]
+            return month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)).replaceFirstChar { it.titlecase(locale) }
+        }
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+            waitUntilShown("À tester")
+            onNodeWithText("Agenda").performClick()
+            val now = YearMonth.now()
+            waitUntilShown(title(now))
+            onNodeWithText("Aujourd'hui").assertIsNotEnabled()
+            onNodeWithText("15").performTouchInput { swipeLeft(startX = 0f, endX = -400f) }
+            waitUntilShown(title(now.plusMonths(1)))
+            waitForIdle()
+            onNodeWithText("15").performTouchInput { swipeRight(startX = 0f, endX = 400f) }
+            waitUntilShown(title(now))
+            waitForIdle()
+            onNodeWithText("15").performTouchInput { swipeRight(startX = 0f, endX = 400f) }
+            waitUntilShown(title(now.minusMonths(1)))
+            waitForIdle()
+            onNodeWithText("Aujourd'hui").performScrollTo().performClick()
+            waitUntilShown(title(now))
+        }
+    }
+
     @Test
     fun aRestaurantNeedsAName() {
         with(compose) {
@@ -120,11 +159,16 @@ class KeyJourneysTest {
             waitUntilShown("À tester")
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
-            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            // En bas de la fiche, « Enregistrer » est toujours là, et ramène au nom, remonté à l'écran (AJI-166).
+            onNodeWithText("Note libre").performScrollTo().performClick()
+            onNodeWithText("Nom").assertIsNotDisplayed()
+            onNodeWithText("Enregistrer").assertIsDisplayed().performClick()
             waitUntilShown(NAME_REQUIRED)
+            waitForIdle()
+            onNodeWithText("Nom").assertIsDisplayed().assertIsFocused()
             // Toujours sur le formulaire : rien n'a été ajouté.
             onNodeWithText("Nom").performTextInput("Chez Personne")
-            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            onNodeWithText("Enregistrer").performClick()
             waitUntilShown("Ajouter une visite")
         }
     }
@@ -139,7 +183,7 @@ class KeyJourneysTest {
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
             onNodeWithText("Nom").performTextInput("Chez Personne")
-            onNodeWithText("Enregistrer").performScrollTo().performClick()
+            onNodeWithText("Enregistrer").performClick()
             waitUntilShown("Ajouter une visite")
 
             onNodeWithText("Supprimer").performScrollTo().performClick()

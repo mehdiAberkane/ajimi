@@ -8,6 +8,18 @@ import kotlin.test.assertTrue
 class RestaurantFormTest {
 
     @Test
+    fun `the inputs to fix come from top to bottom, whatever the reason`() {
+        fun inputs(draft: RestaurantDraft) = assertIs<RestaurantForm.Result.Invalid>(RestaurantForm.validate(draft)).inputs
+        assertEquals(listOf(RestaurantInput.NAME), inputs(RestaurantDraft()))
+        assertEquals(
+            listOf(RestaurantInput.DISTRICT, RestaurantInput.PHONE, RestaurantInput.NOTE, RestaurantInput.LINK),
+            inputs(
+                RestaurantDraft(name = "A", note = "x".repeat(2001), sourceUrl = "ftp://x", phone = "abc", district = "x".repeat(61)),
+            ),
+        )
+    }
+
+    @Test
     fun `a draft is cleaned`() {
         val result = RestaurantForm.validate(
             RestaurantDraft(

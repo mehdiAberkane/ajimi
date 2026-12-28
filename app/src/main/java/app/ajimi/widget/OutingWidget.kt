@@ -11,7 +11,7 @@ import android.net.Uri
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.net.toUri
+import app.ajimi.ExternalLink
 import app.ajimi.OpenLink
 import app.ajimi.R
 import app.ajimi.data.OpenTarget
@@ -22,7 +22,6 @@ import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.outing.NextOuting
 import app.ajimi.domain.outing.OutingTime
-import app.ajimi.domain.restaurant.Directions
 import app.ajimi.domain.restaurant.PhoneNumber
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -91,7 +90,6 @@ class OutingWidget : AppWidgetProvider() {
     companion object {
         private const val ACTION_REFRESH = "app.ajimi.action.OUTING_WIDGET_REFRESH"
         private const val REQUEST_REFRESH = 4
-        private const val REQUEST_DIRECTIONS = 5
         private const val REQUEST_CALL = 6
 
         /** Assez pour qu'Android regroupe les réveils, pas assez pour se voir. */
@@ -130,11 +128,10 @@ class OutingWidget : AppWidgetProvider() {
             val name = place?.name?.ifBlank { null } ?: outing.title.ifBlank { context.getString(R.string.outing_untitled) }
             views.setTextViewText(R.id.outing_name, name)
             views.setOnClickPendingIntent(R.id.outing_root, OpenLink.pending(context, OpenTarget.OutingPlace(outing.id)))
-            val directions = place?.let { Directions.uri(it.name, it.address, it.latitude, it.longitude, it.sourceUrl) }
-                ?.let { external(context, REQUEST_DIRECTIONS, Intent(Intent.ACTION_VIEW, it.toUri())) }
+            val directions = place?.let { ExternalLink.directions(context, it) }
             // ACTION_DIAL ouvre le clavier avec le numéro : c'est l'utilisateur qui lance l'appel.
             val call = place?.let { PhoneNumber.dial(it.phone) }
-                ?.let { external(context, REQUEST_CALL, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) }
+                ?.let { ExternalLink.pending(context, REQUEST_CALL, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) }
             action(views, R.id.outing_directions, directions)
             action(views, R.id.outing_call, call)
             views.setViewVisibility(R.id.outing_actions, if (directions == null && call == null) View.GONE else View.VISIBLE)
@@ -144,13 +141,6 @@ class OutingWidget : AppWidgetProvider() {
         private fun action(views: RemoteViews, id: Int, intent: PendingIntent?) {
             views.setViewVisibility(id, if (intent == null) View.GONE else View.VISIBLE)
             intent?.let { views.setOnClickPendingIntent(id, it) }
-        }
-
-        /** Une autre appli, ou `null` si aucune ne sait ouvrir : le bouton ne ferait rien. */
-        private fun external(context: Context, request: Int, intent: Intent): PendingIntent? {
-            if (intent.resolveActivity(context.packageManager) == null) return null
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            return PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         }
 
         private fun moment(context: Context, epochDay: Long, minuteOfDay: Int, today: LocalDate): String {

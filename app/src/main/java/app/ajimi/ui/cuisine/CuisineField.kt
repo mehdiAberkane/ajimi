@@ -42,7 +42,13 @@ import app.ajimi.domain.cuisine.Cuisines
 
 /** Le type de cuisine d'un resto : il se choisit dans la liste, il ne se tape pas. */
 @Composable
-fun CuisineField(value: String, cuisines: List<Cuisine>, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun CuisineField(
+    value: String,
+    cuisines: List<Cuisine>,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    invalid: Boolean = false,
+) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     val interactions = remember { MutableInteractionSource() }
     LaunchedEffect(interactions) {
@@ -52,6 +58,8 @@ fun CuisineField(value: String, cuisines: List<Cuisine>, onChange: (String) -> U
         value = value,
         onValueChange = {},
         readOnly = true,
+        isError = invalid,
+        supportingText = if (invalid) ({ Text(stringResource(R.string.field_too_long, Cuisines.MAX_LENGTH)) }) else null,
         singleLine = true,
         label = { Text(stringResource(R.string.restaurant_cuisine)) },
         // Un vrai bouton : un lecteur d'écran ne peut pas ouvrir la liste en touchant le champ.

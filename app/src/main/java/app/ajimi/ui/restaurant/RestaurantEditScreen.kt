@@ -10,16 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -50,10 +45,12 @@ import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
+import app.ajimi.domain.restaurant.RestaurantInput
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.ui.components.ConfirmLeave
-import app.ajimi.ui.components.SaveFailed
+import app.ajimi.ui.components.LongForm
+import app.ajimi.ui.components.rememberFieldFocus
 import app.ajimi.ui.cuisine.CuisineField
 
 @Composable
@@ -78,24 +75,34 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
         )
     }
 
-    Column(
-        Modifier
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val focus = rememberFieldFocus<RestaurantInput>()
+    LongForm(
+        saveLabel = stringResource(R.string.save),
+        onSave = { viewModel.save(onInvalid = focus::show, onSaved = onSaved) },
+        busy = state.busy,
+        failed = state.failed,
+        spacing = 8.dp,
     ) {
         TextInput(
             value = draft.name,
             onChange = { v -> viewModel.edit { it.copy(name = v) } },
             label = R.string.restaurant_name,
             max = RestaurantForm.NAME_MAX,
+            modifier = focus.on(RestaurantInput.NAME),
+            invalid = RestaurantInput.NAME in state.invalid,
             error = when {
                 RestaurantError.NAME_REQUIRED in state.errors -> R.string.restaurant_name_required
                 else -> null
             },
         )
-        TextInput(draft.address, { v -> viewModel.edit { it.copy(address = v) } }, R.string.restaurant_address, RestaurantForm.ADDRESS_MAX)
+        TextInput(
+            draft.address,
+            { v -> viewModel.edit { it.copy(address = v) } },
+            R.string.restaurant_address,
+            RestaurantForm.ADDRESS_MAX,
+            modifier = focus.on(RestaurantInput.ADDRESS),
+            invalid = RestaurantInput.ADDRESS in state.invalid,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = viewModel::openSearch) { Text(stringResource(R.string.address_search)) }
             OutlinedButton(
@@ -117,8 +124,21 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
             LocationState.FOUND -> Hint(R.string.location_found)
             LocationState.UNAVAILABLE -> Hint(R.string.location_unavailable)
         }
-        TextInput(draft.district, { v -> viewModel.edit { it.copy(district = v) } }, R.string.restaurant_district, RestaurantForm.SHORT_MAX)
-        CuisineField(draft.cuisine, cuisines, onChange = { v -> viewModel.edit { it.copy(cuisine = v) } })
+        TextInput(
+            draft.district,
+            { v -> viewModel.edit { it.copy(district = v) } },
+            R.string.restaurant_district,
+            RestaurantForm.SHORT_MAX,
+            modifier = focus.on(RestaurantInput.DISTRICT),
+            invalid = RestaurantInput.DISTRICT in state.invalid,
+        )
+        CuisineField(
+            draft.cuisine,
+            cuisines,
+            onChange = { v -> viewModel.edit { it.copy(cuisine = v) } },
+            modifier = focus.on(RestaurantInput.CUISINE),
+            invalid = RestaurantInput.CUISINE in state.invalid,
+        )
 
         Text(stringResource(R.string.restaurant_price), style = MaterialTheme.typography.labelLarge)
         val levels = listOf(null, 1, 2, 3, 4)
@@ -156,6 +176,8 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
             { v -> viewModel.edit { it.copy(openingHours = v) } },
             R.string.restaurant_hours,
             OpeningHours.MAX_LENGTH,
+            modifier = focus.on(RestaurantInput.HOURS),
+            invalid = RestaurantInput.HOURS in state.invalid,
             help = if (draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null) {
                 R.string.restaurant_hours_help
             } else {
@@ -185,6 +207,8 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
             { v -> viewModel.edit { it.copy(phone = v) } },
             R.string.restaurant_phone,
             PhoneNumber.MAX_LENGTH,
+            modifier = focus.on(RestaurantInput.PHONE),
+            invalid = RestaurantInput.PHONE in state.invalid,
             error = if (RestaurantError.INVALID_PHONE in state.errors) R.string.restaurant_phone_error else null,
             keyboard = KeyboardType.Phone,
         )
@@ -193,17 +217,26 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
             { v -> viewModel.edit { it.copy(bookingUrl = v.trim()) } },
             R.string.restaurant_booking,
             SharedLink.URL_MAX,
+            modifier = focus.on(RestaurantInput.BOOKING),
+            invalid = RestaurantInput.BOOKING in state.invalid,
             error = if (RestaurantError.INVALID_BOOKING in state.errors) R.string.restaurant_link_error else null,
             keyboard = KeyboardType.Uri,
         )
-        TextInput(draft.recommendedBy, { v ->
-            viewModel.edit { it.copy(recommendedBy = v) }
-        }, R.string.restaurant_recommended_by, RestaurantForm.SHORT_MAX)
+        TextInput(
+            draft.recommendedBy,
+            { v -> viewModel.edit { it.copy(recommendedBy = v) } },
+            R.string.restaurant_recommended_by,
+            RestaurantForm.SHORT_MAX,
+            modifier = focus.on(RestaurantInput.RECOMMENDED_BY),
+            invalid = RestaurantInput.RECOMMENDED_BY in state.invalid,
+        )
         TextInput(
             draft.note,
             { v -> viewModel.edit { it.copy(note = v) } },
             R.string.restaurant_note,
             RestaurantForm.NOTE_MAX,
+            modifier = focus.on(RestaurantInput.NOTE),
+            invalid = RestaurantInput.NOTE in state.invalid,
             singleLine = false,
         )
 
@@ -212,19 +245,12 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
             { v -> viewModel.edit { it.copy(sourceUrl = v.trim()) } },
             R.string.restaurant_link,
             SharedLink.URL_MAX,
+            modifier = focus.on(RestaurantInput.LINK),
+            invalid = RestaurantInput.LINK in state.invalid,
             error = if (RestaurantError.INVALID_LINK in state.errors) R.string.restaurant_link_error else null,
         )
         if (draft.latitude != null && draft.longitude != null && state.location == LocationState.IDLE) {
             Hint(R.string.restaurant_position_known)
-        }
-
-        if (RestaurantError.TOO_LONG in state.errors) {
-            Text(stringResource(R.string.restaurant_too_long), color = MaterialTheme.colorScheme.error)
-        }
-
-        SaveFailed(state.failed)
-        Button(onClick = { viewModel.save(onSaved) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.save))
         }
     }
 }
@@ -285,6 +311,9 @@ private fun TextInput(
     onChange: (String) -> Unit,
     label: Int,
     max: Int,
+    modifier: Modifier = Modifier,
+    invalid: Boolean = false,
+    /** Pourquoi le champ est refusé, quand ce n'est pas sa longueur. */
     error: Int? = null,
     help: Int? = null,
     singleLine: Boolean = true,
@@ -295,11 +324,16 @@ private fun TextInput(
         // On laisse dépasser un peu pour que le collage ne soit pas tronqué en silence ; la validation tranche.
         onValueChange = { onChange(it.take(max + 20)) },
         label = { Text(stringResource(label)) },
-        isError = error != null,
-        supportingText = (error ?: help)?.let { { Text(stringResource(it)) } },
+        isError = invalid || error != null,
+        supportingText = when {
+            error != null -> ({ Text(stringResource(error)) })
+            invalid -> ({ Text(stringResource(R.string.field_too_long, max)) })
+            help != null -> ({ Text(stringResource(help)) })
+            else -> null
+        },
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 3,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, keyboardType = keyboard),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }

@@ -70,6 +70,9 @@ class CalendarViewModel @Inject constructor(
         select(if (YearMonth.from(now) == next) now else next.atDay(1))
     }
 
+    /** Revient au jour et au mois en cours. */
+    fun backToToday() = select(today.now().toLocalDate())
+
     fun select(day: LocalDate) {
         saved[KEY_DAY] = day.toEpochDay().takeIf { day != today.now().toLocalDate() }
     }
