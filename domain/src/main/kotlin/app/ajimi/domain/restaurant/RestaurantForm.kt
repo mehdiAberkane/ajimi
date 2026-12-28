@@ -84,9 +84,10 @@ object RestaurantForm {
         val cuisine = line(draft.cuisine)
         val recommendedBy = line(draft.recommendedBy)
         val note = text(draft.note)
-        // Des horaires lisibles sont réécrits au format OSM ; les autres sont gardés tels quels, sans « ouvert maintenant ».
+        // Des horaires lisibles sont réécrits au format OSM, sauf s'ils parlent des jours fériés, qui seraient perdus.
+        // Les autres sont gardés tels quels, sans « ouvert maintenant ».
         val hoursText = line(draft.openingHours)
-        val openingHours = OpeningHours.parse(hoursText)?.toOsm() ?: hoursText
+        val openingHours = OpeningHours.parse(hoursText)?.takeIf { !it.holidays }?.toOsm() ?: hoursText
         val inputs = mapOf(
             RestaurantInput.NAME to name,
             RestaurantInput.ADDRESS to address,
