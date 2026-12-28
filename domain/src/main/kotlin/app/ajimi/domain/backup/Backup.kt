@@ -70,14 +70,16 @@ data class BackupManifest(
 /**
  * Un CSV pour les tableurs français : point-virgule, guillemets si besoin, BOM UTF-8.
  * Une cellule qui commence par `=`, `+`, `-`, `@` est préfixée d'une apostrophe pour qu'un tableur
- * ne l'exécute pas comme une formule (injection de formule).
+ * ne l'exécute pas comme une formule (injection de formule). Un nombre négatif reste tel quel (AJI-142).
  */
 object CsvWriter {
     const val SEPARATOR = ';'
     const val BOM = "\uFEFF"
 
+    private val negativeNumber = Regex("-\\d+([.,]\\d+)?([eE]-?\\d+)?")
+
     fun cell(value: String): String {
-        val safe = if (value.firstOrNull() in setOf('=', '+', '-', '@', '\t', '\r')) "'$value" else value
+        val safe = if (!negativeNumber.matches(value) && value.firstOrNull() in setOf('=', '+', '-', '@', '\t', '\r')) "'$value" else value
         val needsQuotes = safe.any { it == SEPARATOR || it == '"' || it == '\n' || it == '\r' || it == ',' }
         return if (needsQuotes) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
     }

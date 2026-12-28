@@ -80,6 +80,18 @@ class BackupTest {
         assertEquals("\"23,50\"", CsvWriter.cell("23,50"))
         assertEquals("'=HYPERLINK(\"x\")".let { "\"" + it.replace("\"", "\"\"") + "\"" }, CsvWriter.cell("=HYPERLINK(\"x\")"))
         assertEquals("'+33", CsvWriter.cell("+33"))
+        assertEquals("'=1+1", CsvWriter.cell("=1+1"))
+        for (number in listOf("-1.5536", "-33", "-1.0E-4")) assertEquals(number, CsvWriter.cell(number))
+        for (formula in listOf(
+            "-1+1",
+            "-A1",
+            "--1",
+            "-1.5;=1",
+            "-",
+            "-1\n=1",
+        )) {
+            assertEquals('\'', CsvWriter.cell(formula).trimStart('"').first(), formula)
+        }
         assertEquals("\uFEFFNom;Note\r\nA;8\r\n", CsvWriter.table(listOf("Nom", "Note"), listOf(listOf("A", "8"))))
     }
 }

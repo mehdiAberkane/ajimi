@@ -21,47 +21,60 @@ internal class BackupCsv(
     ratings: List<RatingEntity>,
     opinions: List<VisitOpinionEntity> = emptyList(),
 ) {
-    private val restaurantNames = restaurants.associate { it.id to it.name }
+    private val restaurantsById = restaurants.associateBy { it.id }
     private val visitsById = visits.associateBy { it.id }
     private val scores = ratings.groupBy { it.targetType to it.targetId }
         .mapValues { (_, list) -> list.associate { it.memberId to it.score } }
     private val opinionTexts = opinions.associate { (it.visitId to it.memberId) to it.text }
-    private val raters = members.filter { it.deletedAt == null }
+
+    /** Les membres d'aujourd'hui, et les anciens qui ont laissé une note ou un avis (AJI-142). */
+    private val raters = (ratings.map { it.memberId } + opinions.map { it.memberId }).toSet()
+        .let { authors -> members.filter { it.deletedAt == null || it.id in authors } }
+
+    /** Le titre des colonnes de chacun : son nom, numéroté si plusieurs ont le même. */
+    private val raterNames = raters.map { member ->
+        val sameName = raters.filter { it.name == member.name }.sortedBy { it.id }
+        if (sameName.size == 1) member.name else "${member.name} (${sameName.indexOf(member) + 1})"
+    }
 
     fun restaurants(): String = CsvWriter.table(
         listOf(
             "Nom", "Adresse", "Quartier", "Cuisine", "Prix",
             "Tags", "Recommandé par", "Note", "Horaires", "Lien",
-            "Latitude", "Longitude", "État", "Téléphone", "Réservation",
+            "Latitude", "Longitude", "État", "Téléphone", "Réservation", "Identifiant",
         ),
         restaurants.map {
             listOf(
                 it.name, it.address, it.district, it.cuisine, it.priceLevel?.let { level -> "€".repeat(level) }.orEmpty(),
                 it.tags.joinToString(", "), it.recommendedBy, it.note, it.openingHours, it.sourceUrl,
                 it.latitude?.toString().orEmpty(), it.longitude?.toString().orEmpty(),
-                statusName(it.status), it.phone, it.bookingUrl,
+                statusName(it.status), it.phone, it.bookingUrl, it.id,
             )
         },
     )
 
     fun visits(): String = CsvWriter.table(
-        listOf("Restaurant", "Date", "Prix payé (€)") + raters.map { "Note ${it.name}" } + raters.map { "Critères ${it.name}" } +
-            raters.map { "Avis ${it.name}" } + "Commentaire",
-        visits.filter { it.restaurantId in restaurantNames }.map {
-            listOf(restaurantNames.getValue(it.restaurantId), date(it.dateEpochDay), euros(it.pricePaidCents)) +
+        listOf("Restaurant", "Date", "Prix payé (€)") + raterNames.map { "Note $it" } + raterNames.map { "Critères $it" } +
+            raterNames.map { "Avis $it" } + "Commentaire" + PLACE,
+        visits.filter { it.restaurantId in restaurantsById }.map {
+            val restaurant = restaurantsById.getValue(it.restaurantId)
+            listOf(restaurant.name, date(it.dateEpochDay), euros(it.pricePaidCents)) +
                 notes(RatingEntity.TARGET_VISIT, it.id) + criteria(it.id) +
-                raters.map { member -> opinionTexts[it.id to member.id].orEmpty() } + it.comment
+                raters.map { member -> opinionTexts[it.id to member.id].orEmpty() } + it.comment + place(restaurant)
         },
     )
 
     fun dishes(): String = CsvWriter.table(
-        listOf("Restaurant", "Date", "Plat") + raters.map { "Note ${it.name}" } + "Commentaire",
+        listOf("Restaurant", "Date", "Plat") + raterNames.map { "Note $it" } + "Commentaire" + PLACE,
         dishes.mapNotNull { dish ->
             val visit = visitsById[dish.visitId] ?: return@mapNotNull null
-            val restaurant = restaurantNames[visit.restaurantId] ?: return@mapNotNull null
-            listOf(restaurant, date(visit.dateEpochDay), dish.name) + notes(RatingEntity.TARGET_DISH, dish.id) + dish.comment
+            val restaurant = restaurantsById[visit.restaurantId] ?: return@mapNotNull null
+            listOf(restaurant.name, date(visit.dateEpochDay), dish.name) + notes(RatingEntity.TARGET_DISH, dish.id) + dish.comment +
+                place(restaurant)
         },
     )
+
+    private fun place(restaurant: RestaurantEntity) = listOf(restaurant.district, restaurant.id)
 
     private fun notes(type: String, id: String): List<String> = raters.map { scores[type to id]?.get(it.id)?.toString().orEmpty() }
 
@@ -87,6 +100,9 @@ internal class BackupCsv(
     }
 
     companion object {
+        /** De quoi distinguer deux restos de même nom ; l'identifiant est aussi dans `restaurants.csv`. */
+        private val PLACE = listOf("Quartier", "Identifiant du resto")
+
         fun date(epochDay: Long): String = if (VisitDate.isKnown(epochDay)) FieldBounds.day(epochDay).toString() else ""
 
         /** 2350 → « 23,50 ». */
