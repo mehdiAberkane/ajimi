@@ -67,6 +67,11 @@
     <string name="outing_title">Sortie</string>
     <string name="outing_plan">Prévoir une sortie</string>
     <string name="calendar_today">Aujourd\'hui</string>
+    <string name="price_spoken">prix %1$d sur 4</string>
+    <plurals name="outing_day_count">
+        <item quantity="one">%1$d sortie prévue</item>
+        <item quantity="other">%1$d sorties prévues</item>
+    </plurals>
     <string name="outing_none">Rien de prévu ce jour-là.</string>
     <string name="outing_untitled">Sortie</string>
     <string name="outing_previous_month">Mois précédent</string>

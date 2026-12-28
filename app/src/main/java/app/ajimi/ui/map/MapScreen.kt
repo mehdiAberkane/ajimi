@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -85,6 +88,7 @@ import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -95,7 +99,8 @@ import org.maplibre.geojson.Point
  * Fond de carte OpenFreeMap : tuiles vectorielles des données OpenStreetMap, sans clé ni compte.
  * Le serveur voit la zone affichée, jamais les restos ni les notes (voir docs/SECURITY.md).
  */
-private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+private const val LIGHT_STYLE = "https://tiles.openfreemap.org/styles/liberty"
+private const val DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
 private const val SOURCE = "ajimi-pins"
 private const val LAYER = "ajimi-pins-layer"
 private const val TRACK_SOURCE = "ajimi-track"
@@ -104,16 +109,14 @@ private const val HERE_SOURCE = "ajimi-here"
 private const val HERE_LAYER = "ajimi-here-layer"
 private const val FOCUS_SOURCE = "ajimi-focus"
 private const val FOCUS_LAYER = "ajimi-focus-layer"
-private const val KIND = "kind"
-private const val APPROXIMATE = "approximate"
+private const val IMAGE = "image"
 private const val ID = "id"
 
-private val TO_TRY_COLOR = Color(0xFFE0892B)
-private val TRIED_COLOR = Color(0xFF5B7DB1)
-private val LOVED_COLOR = Color(0xFFB7472A)
 private val TRACK_COLOR = Color(0xFF6A3FA0)
+private val TRACK_COLOR_ON_DARK = Color(0xFFC3A2F0)
 private val HERE_COLOR = Color(0xFF1E8E5A)
 private val FOCUS_COLOR = Color(0xFF1B1B1F)
+private val FOCUS_COLOR_ON_DARK = Color(0xFFF4F0EA)
 
 /** Assez près pour voir les rues autour du resto choisi. */
 private const val FOCUS_ZOOM = 15.0
@@ -400,6 +403,8 @@ private fun PinMap(
     modifier: Modifier,
 ) {
     val context = LocalContext.current
+    // Le thème de l'app, qui peut différer de celui du téléphone.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val select by rememberUpdatedState(onSelect)
     val touchable by rememberUpdatedState(displayed)
@@ -447,18 +452,6 @@ private fun PinMap(
             map = loaded
             loaded.uiSettings.isRotateGesturesEnabled = false
             loaded.uiSettings.isTiltGesturesEnabled = false
-            loaded.setStyle(Style.Builder().fromUri(STYLE_URL)) { ready ->
-                // Le tracé d'abord : les épingles se dessinent par-dessus.
-                ready.addSource(GeoJsonSource(TRACK_SOURCE))
-                ready.addLayer(trackLayer())
-                ready.addSource(GeoJsonSource(SOURCE))
-                ready.addLayer(pinLayer())
-                ready.addSource(GeoJsonSource(HERE_SOURCE))
-                ready.addLayer(hereLayer())
-                ready.addSource(GeoJsonSource(FOCUS_SOURCE))
-                ready.addLayer(focusLayer())
-                style = ready
-            }
             loaded.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) memory.moved = true
             }
@@ -488,6 +481,26 @@ private fun PinMap(
         }
     }
 
+    // Au premier affichage, puis si le thème change : l'ancien style emporte ses épingles, elles sont remises ensuite.
+    LaunchedEffect(map, dark) {
+        val loaded = map ?: return@LaunchedEffect
+        style = null
+        loaded.setStyle(Style.Builder().fromUri(if (dark) DARK_STYLE else LIGHT_STYLE)) { ready ->
+            PinKind.entries.forEach { kind ->
+                for (approximate in listOf(false, true)) ready.addImage(pinImage(kind, approximate), pinBitmap(context, kind, approximate))
+            }
+            // Le tracé d'abord : les épingles se dessinent par-dessus.
+            ready.addSource(GeoJsonSource(TRACK_SOURCE))
+            ready.addLayer(trackLayer(dark))
+            ready.addSource(GeoJsonSource(SOURCE))
+            ready.addLayer(pinLayer())
+            ready.addSource(GeoJsonSource(HERE_SOURCE))
+            ready.addLayer(hereLayer())
+            ready.addSource(GeoJsonSource(FOCUS_SOURCE))
+            ready.addLayer(focusLayer(dark))
+            style = ready
+        }
+    }
     LaunchedEffect(style, trip?.track) {
         style?.getSourceAs<GeoJsonSource>(TRACK_SOURCE)?.setGeoJson(trackFeatures(trip?.track))
     }
@@ -551,29 +564,17 @@ private fun mapView(context: Context, camera: MapCamera?): MapView {
     return MapView(context, options).apply { onCreate(Bundle()) }
 }
 
-private fun kindColor() = Expression.match(
-    Expression.get(KIND),
-    Expression.color(TRIED_COLOR.toArgb()),
-    Expression.stop(PinKind.TO_TRY.name, Expression.color(TO_TRY_COLOR.toArgb())),
-    Expression.stop(PinKind.LOVED.name, Expression.color(LOVED_COLOR.toArgb())),
+/** Toutes visibles, même serrées : MapLibre cacherait sinon celles qui se touchent. */
+private fun pinLayer() = SymbolLayer(LAYER, SOURCE).withProperties(
+    PropertyFactory.iconImage(Expression.get(IMAGE)),
+    PropertyFactory.iconAllowOverlap(true),
+    PropertyFactory.iconIgnorePlacement(true),
 )
 
-/** Une épingle pleine ; placée grâce au lien Google Maps, un anneau de la même couleur (AJI-109). */
-private fun pinLayer(): CircleLayer {
-    val approximate = Expression.toBool(Expression.get(APPROXIMATE))
-    val white = Expression.color(Color.White.toArgb())
-    return CircleLayer(LAYER, SOURCE).withProperties(
-        PropertyFactory.circleRadius(8f),
-        PropertyFactory.circleStrokeWidth(Expression.switchCase(approximate, Expression.literal(3f), Expression.literal(2f))),
-        PropertyFactory.circleStrokeColor(Expression.switchCase(approximate, kindColor(), white)),
-        PropertyFactory.circleColor(Expression.switchCase(approximate, white, kindColor())),
-    )
-}
-
-private fun focusLayer() = CircleLayer(FOCUS_LAYER, FOCUS_SOURCE).withProperties(
-    PropertyFactory.circleRadius(14f),
+private fun focusLayer(dark: Boolean) = CircleLayer(FOCUS_LAYER, FOCUS_SOURCE).withProperties(
+    PropertyFactory.circleRadius(16f),
     PropertyFactory.circleStrokeWidth(4f),
-    PropertyFactory.circleStrokeColor(FOCUS_COLOR.toArgb()),
+    PropertyFactory.circleStrokeColor((if (dark) FOCUS_COLOR_ON_DARK else FOCUS_COLOR).toArgb()),
     PropertyFactory.circleOpacity(0f),
 )
 
@@ -584,8 +585,8 @@ private fun hereLayer() = CircleLayer(HERE_LAYER, HERE_SOURCE).withProperties(
     PropertyFactory.circleColor(HERE_COLOR.toArgb()),
 )
 
-private fun trackLayer() = LineLayer(TRACK_LAYER, TRACK_SOURCE).withProperties(
-    PropertyFactory.lineColor(TRACK_COLOR.toArgb()),
+private fun trackLayer(dark: Boolean) = LineLayer(TRACK_LAYER, TRACK_SOURCE).withProperties(
+    PropertyFactory.lineColor((if (dark) TRACK_COLOR_ON_DARK else TRACK_COLOR).toArgb()),
     PropertyFactory.lineWidth(4f),
     PropertyFactory.lineOpacity(0.8f),
 )
@@ -600,8 +601,7 @@ private fun features(pins: List<Pin>): FeatureCollection = FeatureCollection.fro
 
 private fun feature(pin: Pin): Feature = Feature.fromGeometry(Point.fromLngLat(pin.longitude, pin.latitude)).apply {
     addStringProperty(ID, pin.id)
-    addStringProperty(KIND, pin.kind.name)
-    addBooleanProperty(APPROXIMATE, pin.approximate)
+    addStringProperty(IMAGE, pinImage(pin.kind, pin.approximate))
 }
 
 private fun center(map: MapLibreMap, here: Here) {
@@ -630,9 +630,9 @@ private fun frame(map: MapLibreMap, bounds: Bounds?, density: Float) {
 private fun Legend(pins: MapPins, located: Boolean, modifier: Modifier) {
     Card(modifier) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            LegendRow(TO_TRY_COLOR, stringResource(R.string.map_to_try))
-            LegendRow(TRIED_COLOR, stringResource(R.string.map_tried))
-            LegendRow(LOVED_COLOR, stringResource(R.string.map_loved))
+            PinLegendRow(PinKind.TO_TRY, stringResource(R.string.map_to_try))
+            PinLegendRow(PinKind.TRIED, stringResource(R.string.map_tried))
+            PinLegendRow(PinKind.LOVED, stringResource(R.string.map_loved))
             if (located) LegendRow(HERE_COLOR, stringResource(R.string.map_here))
             if (pins.pins.any { it.approximate }) {
                 LegendRow(MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.map_approximate), ring = true)
@@ -653,6 +653,14 @@ private fun LegendRow(color: Color, label: String, ring: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val dot = Modifier.size(12.dp)
         Box(if (ring) dot.border(2.dp, color, CircleShape) else dot.background(color, CircleShape))
+        Text(label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun PinLegendRow(kind: PinKind, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.size(12.dp)) { drawPath(pinPath(kind, size.width / 2, size.width / 2).asComposePath(), kind.color) }
         Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }

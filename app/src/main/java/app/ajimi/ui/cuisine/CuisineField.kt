@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -146,7 +148,7 @@ private fun Choice(name: String, checked: Boolean, onClick: () -> Unit) {
         headlineContent = { Text(name) },
         trailingContent = if (checked) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
         colors = onDialog(),
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.selectable(checked, role = Role.RadioButton, onClick = onClick),
     )
 }
 

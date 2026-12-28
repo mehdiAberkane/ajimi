@@ -74,6 +74,9 @@ import app.ajimi.domain.search.SearchExcerpt
 import app.ajimi.domain.search.SearchField
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.components.Shown
+import app.ajimi.ui.components.SpokenText
+import app.ajimi.ui.components.announcedAsCheckbox
+import app.ajimi.ui.components.spokenPrice
 import app.ajimi.ui.cuisine.CuisineDialog
 
 /**
@@ -397,7 +400,7 @@ private fun PersonFilter(people: List<PersonSummary>, selected: PersonSummary?, 
 }
 
 @Composable
-private fun RestaurantRow(
+internal fun RestaurantRow(
     summary: RestaurantSummary,
     tried: Boolean,
     modifier: Modifier,
@@ -420,7 +423,15 @@ private fun RestaurantRow(
             val status = placeStatusLabel(r.status)
             if (line.isNotEmpty() || status != null || excerpt != null) {
                 Column {
-                    if (line.isNotEmpty()) Text(line)
+                    if (line.isNotEmpty()) {
+                        val spoken = listOfNotNull(
+                            r.cuisine.takeIf { it.isNotEmpty() },
+                            r.district.takeIf { it.isNotEmpty() },
+                            r.priceLevel?.let { spokenPrice(it) },
+                            visits,
+                        ).joinToString(", ")
+                        SpokenText(line, if (r.priceLevel == null) line else spoken)
+                    }
                     excerpt?.let {
                         Text(
                             stringResource(R.string.search_excerpt, stringResource(fieldLabel(it.field)), it.text),
@@ -436,7 +447,7 @@ private fun RestaurantRow(
                 AverageScore(summary.averageScore, MaterialTheme.typography.titleMedium)
             }
         },
-        modifier = modifier,
+        modifier = if (selected != null) modifier.announcedAsCheckbox(selected) else modifier,
     )
 }
 

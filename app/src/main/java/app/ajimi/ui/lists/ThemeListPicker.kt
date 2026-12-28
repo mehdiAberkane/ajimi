@@ -1,13 +1,12 @@
 package app.ajimi.ui.lists
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
@@ -27,10 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.ajimi.R
 import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.lists.ThemeLists
+import app.ajimi.ui.components.touchRow
 
 /** Les listes où le resto est rangé, et de quoi en changer (AJI-100). */
 @Composable
@@ -77,7 +78,9 @@ private fun ThemeListPicker(
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 all.forEach { list ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { chosen = if (list.id in chosen) chosen - list.id else chosen + list.id },
+                        Modifier.touchRow().toggleable(list.id in chosen, role = Role.Checkbox) { checked ->
+                            chosen = if (checked) chosen + list.id else chosen - list.id
+                        },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = list.id in chosen, onCheckedChange = null)

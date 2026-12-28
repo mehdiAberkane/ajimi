@@ -36,6 +36,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.ajimi.R
+import app.ajimi.ui.components.SpokenText
+import app.ajimi.ui.components.announcedAsCheckbox
+import app.ajimi.ui.components.spokenPrice
 
 // La recherche et les filtres par champ, partagés par les listes (AJI-68) et la carte (AJI-108).
 
@@ -56,11 +59,12 @@ internal fun FieldFilter(
         chosen.size == 1 -> valueLabel(field, chosen.single())
         else -> stringResource(R.string.filter_many, name, chosen.size)
     }
+    val spoken = if (chosen.size == 1) valueSpoken(field, chosen.single()) else label
     Box {
         FilterChip(
             selected = keys.isNotEmpty(),
             onClick = { open = true },
-            label = { Text(label) },
+            label = { SpokenText(label, spoken) },
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 400.dp)) {
@@ -72,9 +76,15 @@ internal fun FieldFilter(
             }
             values.forEach { value ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.filter_value_count, valueLabel(field, value), value.count)) },
+                    text = {
+                        SpokenText(
+                            stringResource(R.string.filter_value_count, valueLabel(field, value), value.count),
+                            stringResource(R.string.filter_value_count, valueSpoken(field, value), value.count),
+                        )
+                    },
                     leadingIcon = { Checkbox(checked = value.key in keys, onCheckedChange = null) },
                     onClick = { onToggle(field, value.key) },
+                    modifier = Modifier.announcedAsCheckbox(value.key in keys),
                 )
             }
         }
@@ -99,6 +109,10 @@ internal fun valueLabel(field: FilterField, value: FilterValue): String = when {
     field == FilterField.PRICE -> priceLabel(value.key.toInt())
     else -> value.label
 }
+
+@Composable
+private fun valueSpoken(field: FilterField, value: FilterValue): String =
+    if (field == FilterField.PRICE && value.key.isNotEmpty()) spokenPrice(value.key.toInt()) else valueLabel(field, value)
 
 /** « 12 restos sur 340 » et de quoi tout effacer. */
 @Composable

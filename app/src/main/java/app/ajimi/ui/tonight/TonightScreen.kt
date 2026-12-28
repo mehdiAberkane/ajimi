@@ -43,6 +43,8 @@ import app.ajimi.domain.tonight.TonightFilter
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.components.Shown
+import app.ajimi.ui.components.SpokenText
+import app.ajimi.ui.components.spokenPrice
 import app.ajimi.ui.restaurant.priceLabel
 
 /** « Où on mange ce soir ? » : des filtres, les restos qui conviennent, et un tirage au sort. */
@@ -150,7 +152,12 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
                 FilterChip(
                     selected = f.maxPrice == level,
                     onClick = { viewModel.maxPrice(level) },
-                    label = { Text(stringResource(R.string.tonight_up_to, priceLabel(level))) },
+                    label = {
+                        SpokenText(
+                            stringResource(R.string.tonight_up_to, priceLabel(level)),
+                            stringResource(R.string.tonight_up_to, spokenPrice(level)),
+                        )
+                    },
                 )
             }
         }

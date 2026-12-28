@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,7 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -199,8 +204,9 @@ private fun MonthGridView(state: CalendarState, locale: Locale, onSelect: (Local
         state.weeks.forEach { week ->
             Row {
                 week.forEach { day ->
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
-                        if (day != null) DayCell(day, state, onSelect)
+                    // Toute la case se touche, pas seulement le rond : 48 dp de haut au moins, même sur un petit écran (AJI-134).
+                    Box(Modifier.weight(1f).height(52.dp)) {
+                        if (day != null) DayCell(day, state, locale, onSelect)
                     }
                 }
             }
@@ -208,32 +214,46 @@ private fun MonthGridView(state: CalendarState, locale: Locale, onSelect: (Local
     }
 }
 
+/** « lundi 28 décembre, aujourd'hui, 1 sortie prévue » : à l'écran, seuls le chiffre et un point le disent. */
 @Composable
-private fun DayCell(day: LocalDate, state: CalendarState, onSelect: (LocalDate) -> Unit) {
+private fun daySpoken(day: LocalDate, state: CalendarState, outings: Int, locale: Locale): String = listOfNotNull(
+    day.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)),
+    stringResource(R.string.calendar_today).takeIf { day == state.today },
+    if (outings > 0) pluralStringResource(R.plurals.outing_day_count, outings, outings) else null,
+).joinToString(", ")
+
+@Composable
+internal fun DayCell(day: LocalDate, state: CalendarState, locale: Locale, onSelect: (LocalDate) -> Unit) {
     val selected = day == state.selected
-    val hasOuting = state.outings[day.toEpochDay()].orEmpty().isNotEmpty()
+    val outings = state.outings[day.toEpochDay()].orEmpty().size
+    val hasOuting = outings > 0
+    val spoken = daySpoken(day, state, outings, locale)
     val colors = MaterialTheme.colorScheme
     val modifier = Modifier
         .size(40.dp)
         .clip(CircleShape)
         .then(if (selected) Modifier.background(colors.primary) else Modifier)
         .then(if (day == state.today && !selected) Modifier.border(BorderStroke(1.dp, colors.primary), CircleShape) else Modifier)
-        .clickable { onSelect(day) }
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(day.dayOfMonth.toString(), color = if (selected) colors.onPrimary else colors.onSurface)
-            Box(
-                Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            !hasOuting -> androidx.compose.ui.graphics.Color.Transparent
-                            selected -> colors.onPrimary
-                            else -> colors.primary
-                        },
-                    ),
-            )
+    Box(
+        Modifier.fillMaxSize().selectable(selected) { onSelect(day) }.semantics { contentDescription = spoken },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(day.dayOfMonth.toString(), color = if (selected) colors.onPrimary else colors.onSurface)
+                Box(
+                    Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                !hasOuting -> androidx.compose.ui.graphics.Color.Transparent
+                                selected -> colors.onPrimary
+                                else -> colors.primary
+                            },
+                        ),
+                )
+            }
         }
     }
 }
