@@ -148,8 +148,8 @@ def journey(shot):
     tap("Retour")
 
     tap("Carte")
-    # Le nom que MapLibre donne à sa vue ; puis le temps de dessiner, là où le code natif planterait.
-    find(r"Showing a Map created with MapLibre.*")
+    # Le nom que MapLibre donne à sa vue, dans la langue de l'app ; puis le temps de dessiner, là où le code natif planterait.
+    find(r"Affichage d.une carte créée avec MapLibre.*")
     time.sleep(10)
     check_alive()
     shot("carte")
