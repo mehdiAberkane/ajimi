@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.Instant
+import java.util.Base64
 import java.util.UUID
 import java.util.zip.GZIPOutputStream
 import kotlin.random.Random
@@ -51,8 +52,13 @@ class FirebaseSyncBackendTest {
         var network = Network.OK
         val requests = mutableListOf<String>()
         val memory = Memory()
+        val snapshotMemory = SnapshotMemory(Memory())
+
+        /** Combien d'écritures passent encore avant la coupure. */
+        var commitsLeft = Int.MAX_VALUE
         val http = FirebaseHttp { url, type, token, body ->
             requests += url.substringAfterLast(':')
+            if (url.endsWith(":commit") && commitsLeft-- <= 0) throw IOException("coupure")
             if (network == Network.REQUEST_LOST) throw IOException("coupure")
             val reply = UrlConnectionFirebaseHttp.send(url, type, token, body)
             if (network == Network.REPLY_LOST) throw IOException("coupure")
@@ -72,6 +78,7 @@ class FirebaseSyncBackendTest {
             NotebookCipher(key, notebook),
             this,
             memory,
+            snapshotMemory,
             {
                 shas
             },
@@ -195,6 +202,82 @@ class FirebaseSyncBackendTest {
         b.pullAll()
         assertNull(a.backend.compactionPoint(), "rien ne sera effacé avant la mise à jour")
         assertFalse("commit" in a.requests)
+    }
+
+    /** Deux morceaux et demi, que la compression ne réduit pas. */
+    private fun heavy(phone: Phone) = phone.entry(Base64.getEncoder().encodeToString(Random(1).nextBytes(2_500_000)))
+
+    private fun snapshotDocuments() = firestore.console.below(root).filter { "/snapshots/" in it }
+
+    /** AJI-117 */
+    @Test
+    fun `a snapshot cut while being sent leaves nothing once the next one is made`() = runTest {
+        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        val until = Instant.now().minusSeconds(3600)
+        val entry = heavy(a)
+        // Coupé après chaque morceau tour à tour, puis juste avant la fiche.
+        for (sent in 1..3) {
+            a.commitsLeft = sent
+            assertFailsWith<IOException> { a.backend.publishSnapshot(listOf(entry), until) }
+            a.commitsLeft = Int.MAX_VALUE
+            assertEquals(sent, snapshotDocuments().size, "des morceaux sans fiche")
+            assertEquals(1, a.snapshotMemory.started().size)
+            // Un nouveau transport, comme à la synchro suivante.
+            a.backend(key).tidySnapshots()
+            assertEquals(emptyList(), snapshotDocuments())
+            assertEquals(emptySet(), a.snapshotMemory.started())
+        }
+        assertTrue(a.backend.publishSnapshot(listOf(entry), until))
+        assertEquals(4, snapshotDocuments().size)
+        a.backend.tidySnapshots()
+        assertEquals(4, snapshotDocuments().size, "celui en cours reste")
+        assertEquals(listOf(entry), Phone().pullAll().first)
+    }
+
+    @Test
+    fun `a snapshot whose reply was lost is kept, and the one it replaced is erased later`() = runTest {
+        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        val until = Instant.now().minusSeconds(3600)
+        assertTrue(a.backend.publishSnapshot(listOf(a.entry("Ancien")), until))
+        val old = snapshotDocuments().toSet()
+        // Publié, mais la coupure arrive avant l'effacement de l'ancien.
+        a.commitsLeft = 2
+        val entry = a.entry("Nouveau")
+        assertFailsWith<IOException> { a.backend.publishSnapshot(listOf(entry), until.plusSeconds(60)) }
+        a.commitsLeft = Int.MAX_VALUE
+        assertEquals(4, snapshotDocuments().size)
+        // Un simple membre n'efface rien.
+        b.backend.tidySnapshots()
+        assertEquals(4, snapshotDocuments().size)
+        a.backend.tidySnapshots()
+        assertEquals(2, snapshotDocuments().size)
+        assertTrue(snapshotDocuments().none { it in old })
+        assertEquals(listOf(entry), Phone().pullAll().first)
+
+        // La fiche est passée, seule sa réponse s'est perdue : c'est l'instantané en cours, on n'y touche pas.
+        val id = snapshotDocuments().first().substringAfter("/snapshots/").substringBefore('/')
+        a.snapshotMemory.start(id)
+        a.backend.tidySnapshots()
+        assertEquals(2, snapshotDocuments().size)
+        assertEquals(emptySet(), a.snapshotMemory.started())
+    }
+
+    @Test
+    fun `the space taken online counts the snapshot, asked once`() = runTest {
+        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        b.pullAll()
+        assertEquals(0, b.backend.onlineBytes())
+        assertTrue(a.backend.publishSnapshot(listOf(heavy(a)), Instant.now().minusSeconds(3600)))
+        val (sha, photo) = photo(1000)
+        a.backend.putPhoto(sha, photo)
+        val (_, cursor) = b.pullAll()
+        b.backend.photos()
+        assertEquals(3_000_000 + b.backend.photoBytes(), b.backend.onlineBytes())
+        val next = b.backend(key)
+        next.pull(cursor)
+        b.requests.clear()
+        assertEquals(b.backend.onlineBytes(), next.onlineBytes())
+        assertEquals(emptyList(), b.requests)
     }
 
     /** Toute une série de lectures, page par page, depuis [cursor]. */

@@ -30,6 +30,7 @@ import java.time.Instant
  * **Peu de lectures** : le quota gratuit les compte une par une. On ne lit que ce qui a changé, photos comprises.
  *
  * @param photoMemory ce que ce téléphone sait des photos présentes. Perdu, il est relu en entier.
+ * @param snapshotMemory les envois d'instantanés commencés : perdu, leurs morceaux peuvent rester en ligne.
  * @param knownPhotos les empreintes que le carnet connaît : le nom d'une photo sur le serveur ne les donne pas.
  */
 class FirebaseSyncBackend internal constructor(
@@ -38,6 +39,7 @@ class FirebaseSyncBackend internal constructor(
     private val cipher: NotebookCipher,
     private val account: TokenSource,
     private val photoMemory: TextStore,
+    snapshotMemory: SnapshotMemory,
     private val knownPhotos: suspend () -> Collection<String>,
     private val firestore: Firestore,
 ) : SyncBackend {
@@ -48,16 +50,17 @@ class FirebaseSyncBackend internal constructor(
         cipher: NotebookCipher,
         account: TokenSource,
         photoMemory: TextStore,
+        snapshotMemory: SnapshotMemory,
         knownPhotos: suspend () -> Collection<String>,
         http: FirebaseHttp = UrlConnectionFirebaseHttp,
-    ) : this(config, notebookId, cipher, account, photoMemory, knownPhotos, Firestore(config, account, http))
+    ) : this(config, notebookId, cipher, account, photoMemory, snapshotMemory, knownPhotos, Firestore(config, account, http))
 
     init {
         require(NOTEBOOK.matches(notebookId)) { "Identifiant de carnet invalide" }
     }
 
     private val root = "notebooks/$notebookId"
-    private val snapshots = Snapshots(root, notebookId, cipher, account, firestore)
+    private val snapshots = Snapshots(root, notebookId, cipher, account, firestore, snapshotMemory)
 
     // --- Journal ---
 
@@ -220,6 +223,9 @@ class FirebaseSyncBackend internal constructor(
 
     // --- Compaction (AJI-110), par le propriétaire ---
 
+    /** Efface les restes d'instantanés remplacés ou jamais publiés (AJI-117). À faire avant d'en publier un autre. */
+    suspend fun tidySnapshots() = snapshots.tidy()
+
     /** Jusqu'où un nouvel instantané peut aller, ou `null` s'il est trop tôt (voir [Snapshots.nextPoint]). */
     suspend fun compactionPoint(): Instant? = snapshots.nextPoint()
 
@@ -375,8 +381,16 @@ class FirebaseSyncBackend internal constructor(
         return knownPhotos().filter { Sha256.isValid(it) && cipher.photoName(it) in present }.toSet()
     }
 
-    /** La place prise par les photos du carnet, d'après la dernière lecture : le gratuit s'arrête à 1 Gio en tout. */
+    /** La place prise par les photos du carnet, d'après la dernière lecture. */
     suspend fun photoBytes(): Long = photoIndex().sizes.values.sumOf { it.toLong() }
+
+    /** Les photos et l'instantané du journal : l'essentiel de la place prise. Le gratuit s'arrête à 1 Gio en tout. */
+    suspend fun onlineBytes(): Long = photoBytes() + try {
+        snapshots.bytes()
+    } catch (_: IOException) {
+        // Une indication seulement : elle ne fait pas échouer une synchro finie.
+        0
+    }
 
     override suspend fun putPhoto(sha256: String, bytes: ByteArray) {
         val sealed = cipher.sealPhoto(sha256, bytes)

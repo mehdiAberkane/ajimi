@@ -134,9 +134,11 @@ class FirebaseNotebook internal constructor(
     /**
      * Efface tout ce que le carnet fermé a en ligne, et son autorisation. Peut être repris après une coupure : on efface
      * ce qui reste. Le carnet lui-même part en dernier, avec ce téléphone, car c'est lui qui donne le droit d'effacer.
+     * @param started les instantanés que ce téléphone n'a pas fini d'envoyer ([SnapshotMemory.started]) : leurs morceaux
+     *   ne sont dans aucune liste, et plus personne n'aurait ensuite le droit de les effacer (AJI-117).
      * @throws AccessRefusedException si le carnet n'est pas fermé, ou s'il est déjà entièrement effacé.
      */
-    suspend fun erase() {
+    suspend fun erase(started: Set<String> = emptySet()) {
         if (!isClosed()) throw AccessRefusedException()
         val me = account.uid()
         // Plus personne n'écrit pendant qu'on efface. Les invitations d'un téléphone retiré ne valent plus rien.
@@ -147,9 +149,8 @@ class FirebaseNotebook internal constructor(
         eraseAll("photos", emptyList()) { photo ->
             (0 until FirebaseSyncBackend.partCount(FirebaseSyncBackend.MAX_PHOTO_BYTES)).map { "${photo.path}/parts/$it" } + photo.path
         }
-        eraseAll("snapshots", emptyList()) { snapshot ->
-            (0 until Snapshots.MAX_PARTS).map { "${snapshot.path}/parts/$it" } + snapshot.path
-        }
+        eraseAll("snapshots", emptyList()) { Snapshots.allPaths(it.path) }
+        started.forEach { delete(Snapshots.allPaths("$root/snapshots/$it")) }
         eraseAll("journal", emptyList()) { listOf(it.path) }
         eraseAll("removed", emptyList()) { listOf(it.path) }
         eraseAll("devices", emptyList()) { if (it.id == me) emptyList() else listOf(it.path) }

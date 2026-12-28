@@ -17,7 +17,7 @@ import javax.inject.Inject
 /**
  * @param ownEntriesOnly ce transport refuse qu'on écrive au nom d'un autre membre.
  * @param members les membres reliés à ce transport, ou `null` s'il ne le sait pas.
- * @param onlineBytes la place prise par les photos en ligne, ou `null` si elle n'est pas comptée.
+ * @param onlineBytes la place prise en ligne, photos et instantané du journal, ou `null` si elle n'est pas comptée.
  */
 class SyncTransport(
     val backend: SyncBackend,
