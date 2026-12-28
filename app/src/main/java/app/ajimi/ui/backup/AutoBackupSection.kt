@@ -33,10 +33,9 @@ import app.ajimi.R
 import app.ajimi.data.backup.AutoBackupProblem
 import app.ajimi.data.backup.AutoBackupState
 import app.ajimi.domain.backup.AutoBackup
+import app.ajimi.ui.components.Shown
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /** La sauvegarde de chaque semaine (AJI-156). */
 @Composable
@@ -138,4 +137,4 @@ fun BackupSummary(viewModel: AutoBackupViewModel = hiltViewModel()) {
 }
 
 private fun formatMoment(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
-    .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+    .format(Shown.moment)

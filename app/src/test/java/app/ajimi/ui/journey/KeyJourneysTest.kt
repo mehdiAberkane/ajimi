@@ -211,7 +211,7 @@ class KeyJourneysTest {
             waitUntilShown("Resto supprimé")
             waitForIdle()
             // La croix du message, nommée par Compose (en anglais sous Robolectric).
-            onNodeWithContentDescription("Dismiss", substring = true).performClick()
+            onNodeWithContentDescription("Fermer", substring = true).performClick()
             waitUntilGone("Resto supprimé")
             onNodeWithContentDescription("Réglages").performClick()
             waitUntilShown("Corbeille")

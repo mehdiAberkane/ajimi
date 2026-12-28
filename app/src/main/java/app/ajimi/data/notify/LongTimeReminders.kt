@@ -21,7 +21,7 @@ import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.domain.notify.LongTimeNoSee
 import app.ajimi.domain.notify.LongTimeReminder
 import app.ajimi.domain.notify.VisitedRestaurant
-import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.ui.components.Shown
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -81,14 +81,14 @@ class LongTimeReminders @Inject constructor(@param:ApplicationContext private va
         val res = context.resources
         val text = if (reminder.months >= 12) {
             val years = reminder.months / 12
-            res.getQuantityString(R.plurals.long_time_years, years, years, reminder.name, Ranking.format(reminder.average))
+            res.getQuantityString(R.plurals.long_time_years, years, years, reminder.name, Shown.score(reminder.average))
         } else {
             res.getQuantityString(
                 R.plurals.long_time_months,
                 reminder.months,
                 reminder.months,
                 reminder.name,
-                Ranking.format(reminder.average),
+                Shown.score(reminder.average),
             )
         }
         val channel = NotificationChannel(CHANNEL, context.getString(R.string.long_time_channel), NotificationManager.IMPORTANCE_LOW)

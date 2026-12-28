@@ -40,6 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -58,6 +59,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -66,10 +70,10 @@ import app.ajimi.R
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.domain.restaurant.PlaceStatus
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.search.SearchExcerpt
 import app.ajimi.domain.search.SearchField
 import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.components.Shown
 import app.ajimi.ui.cuisine.CuisineDialog
 
 /**
@@ -429,14 +433,22 @@ private fun RestaurantRow(
         },
         trailingContent = {
             if (tried) {
-                Text(
-                    summary.averageScore?.let { stringResource(R.string.average_out_of_ten, Ranking.format(it)) } ?: "–",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                AverageScore(summary.averageScore, MaterialTheme.typography.titleMedium)
             }
         },
         modifier = modifier,
+    )
+}
+
+/** « 7,5/10 », ou un tiret que le lecteur d'écran lit « pas encore noté ». */
+@Composable
+internal fun AverageScore(average: Double?, style: TextStyle = LocalTextStyle.current) {
+    val notRated = stringResource(R.string.not_rated)
+    Text(
+        average?.let { stringResource(R.string.average_out_of_ten, Shown.score(it)) } ?: "–",
+        if (average == null) Modifier.semantics { contentDescription = notRated } else Modifier,
+        style = style,
+        color = MaterialTheme.colorScheme.primary,
     )
 }
 

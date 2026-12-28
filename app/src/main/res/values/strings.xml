@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
     <string name="app_name">Ajimi</string>
+    <!-- La langue de ce fichier, comme AppLanguage. -->
+    <string name="app_language">fr</string>
+    <string name="someone">Quelqu\'un</string>
+    <string name="restaurant_price_unknown">Prix inconnu</string>
+    <string name="not_rated">Pas encore noté</string>
 
     <string name="tab_to_try">À tester</string>
     <string name="tab_tried">Testés</string>
@@ -826,7 +831,7 @@
     <string name="duplicates_merge_confirm">Fusionner</string>
     <string name="duplicates_failed">La fusion n\'a pas pu se faire : rien n\'a changé.</string>
     <plurals name="duplicates_again">
-        <item quantity="one">Proposer à nouveau la paire écartée</item>
+        <item quantity="one">Proposer à nouveau %1$d paire écartée</item>
         <item quantity="many">Proposer à nouveau les %1$d paires écartées</item>
         <item quantity="other">Proposer à nouveau les %1$d paires écartées</item>
     </plurals>

@@ -17,8 +17,8 @@ import app.ajimi.R
 import app.ajimi.domain.booklet.Booklet
 import app.ajimi.domain.booklet.BookletPlace
 import app.ajimi.domain.booklet.BookletVisit
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.visit.VisitDate
+import app.ajimi.ui.components.Shown
 import app.ajimi.ui.restaurant.formatDay
 import java.io.Closeable
 import java.io.OutputStream
@@ -88,7 +88,7 @@ internal class BookletPdf(private val context: Context, private val paper: Paper
     private fun draw(place: BookletPlace) {
         val head = listOfNotNull(
             line(place.name, 17f, TEXT, bold = true),
-            place.average?.let { line(context.getString(R.string.average_out_of_ten, Ranking.format(it)), 12f, ACCENT, bold = true) },
+            place.average?.let { line(context.getString(R.string.average_out_of_ten, Shown.score(it)), 12f, ACCENT, bold = true) },
             place.details.takeIf { it.isNotEmpty() }?.let { line(it, 11f, MUTED) },
             place.address.takeIf { it.isNotEmpty() }?.let { line(it, 11f, MUTED) },
         )
@@ -106,7 +106,7 @@ internal class BookletPdf(private val context: Context, private val paper: Paper
         val scores = visit.scores.joinToString(", ") { (name, score) -> context.getString(R.string.score_member, name, score) }
         text(listOf(day, scores).filter { it.isNotEmpty() }.joinToString("  ·  "), 11f, TEXT, bold = true, gap = 8f)
         visit.dishes.filter { it.name.isNotBlank() }.forEach { dish ->
-            text("•  " + dish.name + dish.average?.let { "  ·  " + Ranking.format(it) }.orEmpty(), 11f, TEXT, gap = 2f)
+            text("•  " + dish.name + dish.average?.let { "  ·  " + Shown.score(it) }.orEmpty(), 11f, TEXT, gap = 2f)
         }
         visit.photos.chunked(PHOTOS_ACROSS).forEach { row -> photos(row.mapNotNull(photo)) }
     }

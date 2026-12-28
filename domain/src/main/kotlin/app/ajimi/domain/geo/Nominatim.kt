@@ -42,12 +42,15 @@ object Nominatim {
         isLenient = false
     }
 
-    /** L'adresse de la requête, ou `null` si le texte est vide ou trop long. */
-    fun searchUrl(query: String, limit: Int = 5): String? {
+    /**
+     * L'adresse de la requête, ou `null` si le texte est vide ou trop long.
+     * @param language celle des adresses rendues.
+     */
+    fun searchUrl(query: String, limit: Int = 5, language: String = "fr"): String? {
         val q = RestaurantForm.line(query)
         if (q.isEmpty() || q.length > QUERY_MAX) return null
         val encoded = URLEncoder.encode(q, StandardCharsets.UTF_8)
-        return "$BASE?format=jsonv2&addressdetails=1&extratags=1&limit=${limit.coerceIn(1, 10)}&accept-language=fr&q=$encoded"
+        return "$BASE?format=jsonv2&addressdetails=1&extratags=1&limit=${limit.coerceIn(1, 10)}&accept-language=$language&q=$encoded"
     }
 
     @Serializable

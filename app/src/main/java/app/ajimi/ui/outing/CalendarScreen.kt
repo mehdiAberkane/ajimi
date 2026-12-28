@@ -2,6 +2,7 @@ package app.ajimi.ui.outing
 
 import android.Manifest
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -46,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -59,10 +59,11 @@ import app.ajimi.R
 import app.ajimi.data.local.OutingRow
 import app.ajimi.data.outing.OutingReminderWorker
 import app.ajimi.domain.outing.OutingTime
+import app.ajimi.ui.components.AppLanguage
+import app.ajimi.ui.components.Shown
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -70,7 +71,7 @@ import java.util.Locale
 fun CalendarScreen(onPlan: (epochDay: Long) -> Unit, onOpen: (outingId: String) -> Unit, viewModel: CalendarViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val current = state ?: return
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = AppLanguage.locale
 
     Column(
         Modifier
@@ -93,7 +94,11 @@ fun CalendarScreen(onPlan: (epochDay: Long) -> Unit, onOpen: (outingId: String) 
         ) { shown -> MonthGridView(shown, locale, viewModel::select) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                current.selected.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.titlecase(locale) },
+                current.selected.format(
+                    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale),
+                ).replaceFirstChar {
+                    it.titlecase(locale)
+                },
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
@@ -239,7 +244,7 @@ private fun OutingCard(row: OutingRow, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                OutingTime.time(outing.minuteOfDay).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+                Shown.time(LocalContext.current, OutingTime.time(outing.minuteOfDay)),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )

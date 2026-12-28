@@ -5,14 +5,13 @@ import androidx.compose.ui.res.stringResource
 import app.ajimi.R
 import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.visit.VisitDate
+import app.ajimi.ui.components.Shown
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
-/** Un jour (epoch day) dans la langue du téléphone : « 8 déc. 2026 ». */
-fun formatDay(epochDay: Long): String = FieldBounds.day(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+/** Un jour (epoch day) dans la langue de l'app : « 8 déc. 2026 ». */
+fun formatDay(epochDay: Long): String = FieldBounds.day(epochDay).format(Shown.day)
 
 /** Comme [formatDay], avec « Date inconnue » pour une visite importée sans date. */
 @Composable

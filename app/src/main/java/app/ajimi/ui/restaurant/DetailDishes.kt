@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import app.ajimi.R
 import app.ajimi.domain.dish.RecommendedDish
 import app.ajimi.domain.dish.TastedDish
-import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.ui.components.Shown
 
 /** « Prends le… » : les plats que vous aimez, mis en avant en haut de la fiche. */
 @Composable
@@ -31,7 +31,7 @@ internal fun RecommendedSection(dishes: List<RecommendedDish>) {
                 Row {
                     Text(dish.name, modifier = Modifier.weight(1f))
                     val both = if (dish.members >= 2) stringResource(R.string.dishes_recommended_both) + " · " else ""
-                    Text(both + stringResource(R.string.average_out_of_ten, Ranking.format(dish.average)))
+                    Text(both + stringResource(R.string.average_out_of_ten, Shown.score(dish.average)))
                 }
             }
         }
@@ -47,10 +47,7 @@ internal fun TastedDishesSection(dishes: List<TastedDish>) {
             Row {
                 val times = if (dish.times > 1) " ×${dish.times}" else ""
                 Text(dish.name + times, modifier = Modifier.weight(1f))
-                Text(
-                    dish.average?.let { stringResource(R.string.average_out_of_ten, Ranking.format(it)) } ?: "–",
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                AverageScore(dish.average)
             }
         }
     }

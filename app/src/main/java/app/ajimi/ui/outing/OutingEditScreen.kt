@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.provider.CalendarContract
+import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -58,11 +59,10 @@ import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.Reminder
 import app.ajimi.ui.components.ConfirmLeave
 import app.ajimi.ui.components.SaveFailed
+import app.ajimi.ui.components.Shown
 import app.ajimi.ui.restaurant.epochDayToUtcMillis
 import app.ajimi.ui.restaurant.formatDay
 import app.ajimi.ui.restaurant.utcMillisToEpochDay
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 @Composable
 fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltViewModel()) {
@@ -102,7 +102,7 @@ fun OutingEditScreen(onDone: () -> Unit, viewModel: OutingEditViewModel = hiltVi
                 Text(formatDay(state.draft.date.toEpochDay()))
             }
             OutlinedButton(onClick = { pickingTime = true }, modifier = Modifier.weight(1f)) {
-                Text(state.draft.time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)))
+                Text(Shown.time(LocalContext.current, state.draft.time))
             }
         }
 
@@ -273,7 +273,8 @@ private fun DateDialog(epochDay: Long, onPicked: (Long) -> Unit, onDismiss: () -
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimeDialog(hour: Int, minute: Int, onPicked: (Int, Int) -> Unit, onDismiss: () -> Unit) {
-    val pickerState = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
+    val pickerState =
+        rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = DateFormat.is24HourFormat(LocalContext.current))
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = { onPicked(pickerState.hour, pickerState.minute) }) { Text(stringResource(R.string.ok)) } },

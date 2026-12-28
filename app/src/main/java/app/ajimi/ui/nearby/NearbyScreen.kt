@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.geo.Nearby
 import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.components.Shown
 import app.ajimi.ui.restaurant.priceLabel
 
 @Composable
@@ -125,7 +126,7 @@ private fun Results(state: NearbyState, onOpen: (String) -> Unit) {
                 },
                 trailingContent = {
                     Text(
-                        Nearby.label(row.distanceKm, row.approximate),
+                        Shown.distance(row.distanceKm, row.approximate),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )

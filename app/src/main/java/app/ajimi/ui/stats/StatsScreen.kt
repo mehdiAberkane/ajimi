@@ -29,12 +29,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.stats.MonthBudget
 import app.ajimi.domain.stats.Overview
 import app.ajimi.domain.stats.PersonalStats
-import app.ajimi.domain.visit.Money
 import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.components.Shown
 
 @Composable
 fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
@@ -77,7 +76,7 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
                 Row(Modifier.fillMaxWidth().clickable { onOpen(r.restaurantId) }.padding(vertical = 4.dp)) {
                     Text("${index + 1}.", modifier = Modifier.width(32.dp))
                     Text(r.name, modifier = Modifier.weight(1f))
-                    Text(stringResource(R.string.average_out_of_ten, Ranking.format(r.average)), color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.average_out_of_ten, Shown.score(r.average)), color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -104,12 +103,12 @@ private fun Overview(o: Overview) {
         Figure(R.string.stats_tried, o.tried.toString())
         Figure(R.string.stats_visits, o.visits.toString())
         o.averageScore?.let {
-            Figure(R.string.stats_average_score, stringResource(R.string.stats_average_value, Ranking.format(it), o.ratings))
+            Figure(R.string.stats_average_score, stringResource(R.string.stats_average_value, Shown.score(it), o.ratings))
         }
-        o.myAverageScore?.let { Figure(R.string.stats_my_average_score, stringResource(R.string.average_out_of_ten, Ranking.format(it))) }
-        o.averageSpendCents?.let { Figure(R.string.stats_average_spend, Money.format(it)) }
+        o.myAverageScore?.let { Figure(R.string.stats_my_average_score, stringResource(R.string.average_out_of_ten, Shown.score(it))) }
+        o.averageSpendCents?.let { Figure(R.string.stats_average_spend, Shown.money(it)) }
         if (o.pricedVisits > 0) {
-            Figure(R.string.stats_total_spent, Money.format(o.totalSpentCents))
+            Figure(R.string.stats_total_spent, Shown.money(o.totalSpentCents))
             if (o.pricedVisits < o.visits) {
                 Text(
                     stringResource(R.string.stats_budget_unpriced, o.pricedVisits, o.visits),
@@ -179,7 +178,7 @@ private fun BudgetLine(label: Int, budget: MonthBudget) {
             Text(
                 stringResource(
                     R.string.stats_budget_line,
-                    Money.format(budget.totalCents),
+                    Shown.money(budget.totalCents),
                     pluralStringResource(R.plurals.visit_count, budget.visits, budget.visits),
                 ),
                 style = MaterialTheme.typography.titleSmall,
@@ -205,7 +204,7 @@ private fun Gaps(stats: PersonalStats, others: List<String>, onOpen: (String) ->
             Text(stringResource(R.string.stats_gaps_none))
             return@Section
         }
-        Text(pluralStringResource(R.plurals.stats_gap_average, stats.sharedRestaurants, Ranking.format(gap), stats.sharedRestaurants))
+        Text(pluralStringResource(R.plurals.stats_gap_average, stats.sharedRestaurants, Shown.score(gap), stats.sharedRestaurants))
         if (stats.disagreements.isNotEmpty()) {
             Text(stringResource(R.string.stats_disagreements), style = MaterialTheme.typography.labelLarge)
             stats.disagreements.forEach { d ->
@@ -214,9 +213,9 @@ private fun Gaps(stats: PersonalStats, others: List<String>, onOpen: (String) ->
                     Text(
                         stringResource(
                             R.string.stats_disagreement_line,
-                            Ranking.format(d.mine),
+                            Shown.score(d.mine),
                             othersLabel,
-                            Ranking.format(d.theirs),
+                            Shown.score(d.theirs),
                         ),
                     )
                 }

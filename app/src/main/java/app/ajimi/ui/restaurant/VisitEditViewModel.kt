@@ -13,12 +13,12 @@ import app.ajimi.data.receipt.ReceiptReader
 import app.ajimi.domain.person.PersonName
 import app.ajimi.domain.receipt.ReceiptReading
 import app.ajimi.domain.visit.Criterion
-import app.ajimi.domain.visit.Money
 import app.ajimi.domain.visit.VisitDraft
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.components.FormDraft
 import app.ajimi.ui.components.SaveFailure
+import app.ajimi.ui.components.Shown
 import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.VisitEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -146,7 +146,9 @@ class VisitEditViewModel @Inject constructor(
         route.visitId?.let { id ->
             viewModelScope.launch {
                 val visit = repository.get(id)
-                val draft = visit?.let { VisitDraft(it.dateEpochDay, Money.input(it.pricePaidCents), it.comment, repository.myOpinion(id)) }
+                val draft = visit?.let {
+                    VisitDraft(it.dateEpochDay, Shown.moneyInput(it.pricePaidCents), it.comment, repository.myOpinion(id))
+                }
                 val people = persons.peopleForVisit(id).map { it.name }
                 val loaded = mutable.value.let {
                     it.copy(
@@ -182,7 +184,7 @@ class VisitEditViewModel @Inject constructor(
         }
     }
 
-    fun price(cents: Long) = edit { it.copy(price = Money.input(cents)) }
+    fun price(cents: Long) = edit { it.copy(price = Shown.moneyInput(cents)) }
 
     fun score(score: Int?) = mutable.update { it.copy(score = score) }
 

@@ -16,6 +16,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withTranslation
 import app.ajimi.R
 import app.ajimi.domain.restaurant.RestaurantShare
+import app.ajimi.ui.components.AppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -33,7 +34,7 @@ object ShareRestaurant {
     fun text(context: Context, share: RestaurantShare): String = buildList {
         add(listOf(share.name, share.details).filter { it.isNotEmpty() }.joinToString(" — "))
         if (share.address.isNotEmpty()) add(share.address)
-        share.score?.let { add(context.getString(R.string.share_score, it)) }
+        share.score?.let { add(context.getString(R.string.share_score, AppLanguage.decimal(it))) }
         if (share.dishes.isNotEmpty()) add(context.getString(R.string.share_dishes, share.dishes.joinToString(", ")))
         share.link?.let(::add)
     }.joinToString("\n")
@@ -78,7 +79,9 @@ object ShareRestaurant {
         add(Line(share.name, 76f, colors.text, bold = true))
         if (share.details.isNotEmpty()) add(Line(share.details, 40f, colors.muted, gap = 16f))
         if (share.address.isNotEmpty()) add(Line(share.address, 40f, colors.text, gap = 28f))
-        share.score?.let { add(Line(context.getString(R.string.share_score, it), 52f, colors.accent, bold = true, gap = 44f)) }
+        share.score?.let {
+            add(Line(context.getString(R.string.share_score, AppLanguage.decimal(it)), 52f, colors.accent, bold = true, gap = 44f))
+        }
         if (share.dishes.isNotEmpty()) {
             add(Line(context.getString(R.string.share_dishes_title), 36f, colors.muted, bold = true, gap = 44f))
             share.dishes.forEach { add(Line("•  $it", 44f, colors.text, gap = 12f)) }

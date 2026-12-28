@@ -23,6 +23,8 @@ import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.outing.NextOuting
 import app.ajimi.domain.outing.OutingTime
 import app.ajimi.domain.restaurant.PhoneNumber
+import app.ajimi.ui.components.AppLanguage
+import app.ajimi.ui.components.Shown
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -40,8 +42,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -144,13 +144,13 @@ class OutingWidget : AppWidgetProvider() {
         }
 
         private fun moment(context: Context, epochDay: Long, minuteOfDay: Int, today: LocalDate): String {
-            val time = OutingTime.time(minuteOfDay).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+            val time = Shown.time(context, OutingTime.time(minuteOfDay))
             val day = FieldBounds.day(epochDay)
             return when (day) {
                 today -> context.getString(R.string.outing_reminder_today, time)
                 today.plusDays(1) -> context.getString(R.string.outing_reminder_tomorrow, time)
                 else -> {
-                    val locale = Locale.getDefault()
+                    val locale = AppLanguage.locale
                     val pattern = DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
                     val text = day.format(DateTimeFormatter.ofPattern(pattern, locale)).replaceFirstChar { it.titlecase(locale) }
                     context.getString(R.string.outing_widget_on, text, time)

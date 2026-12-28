@@ -26,13 +26,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ajimi.R
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.visit.Criterion
-import app.ajimi.domain.visit.Money
 import app.ajimi.ui.components.CriteriaAverages
 import app.ajimi.ui.components.CriteriaScores
 import app.ajimi.ui.components.PhotoThumbnail
 import app.ajimi.ui.components.ScoreRow
+import app.ajimi.ui.components.Shown
 
 @Composable
 internal fun VisitCard(
@@ -64,14 +63,14 @@ internal fun VisitCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val price = visit.visit.pricePaidCents?.let { " · ${Money.format(it)}" }.orEmpty()
+                val price = visit.visit.pricePaidCents?.let { " · ${Shown.money(it)}" }.orEmpty()
                 Text(
                     visitDay(visit.visit.dateEpochDay) + price,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
                 visit.average?.let {
-                    Text(stringResource(R.string.average_out_of_ten, Ranking.format(it)), color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.average_out_of_ten, Shown.score(it)), color = MaterialTheme.colorScheme.primary)
                 }
             }
             if (visit.people.isNotEmpty()) {
@@ -83,7 +82,8 @@ internal fun VisitCard(
             }
             if (visit.visit.comment.isNotEmpty()) Text(visit.visit.comment)
             if (visit.myOpinion.isNotEmpty()) Opinion(stringResource(R.string.opinion_you), visit.myOpinion)
-            visit.opinions.forEach { Opinion(it.name.ifEmpty { "?" }, it.text) }
+            val someone = stringResource(R.string.someone)
+            visit.opinions.forEach { Opinion(it.name.ifEmpty { someone }, it.text) }
 
             val scores = scoresText(visit.myScore, visit.others)
             if (scores.isNotEmpty()) Text(scores, style = MaterialTheme.typography.bodyMedium)
@@ -131,7 +131,8 @@ private fun Opinion(author: String, text: String) {
 @Composable
 private fun scoresText(myScore: Int?, others: List<MemberScore>): String = buildList {
     myScore?.let { add(stringResource(R.string.score_you, it)) }
-    others.forEach { add(stringResource(R.string.score_member, it.name.ifEmpty { "?" }, it.score)) }
+    val someone = stringResource(R.string.someone)
+    others.forEach { add(stringResource(R.string.score_member, it.name.ifEmpty { someone }, it.score)) }
 }.joinToString(", ")
 
 @Composable
@@ -144,7 +145,7 @@ private fun DishRow(dish: DishUi, onClick: () -> Unit) {
         },
         trailingContent = {
             dish.average?.let {
-                Text(stringResource(R.string.average_out_of_ten, Ranking.format(it)), color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.average_out_of_ten, Shown.score(it)), color = MaterialTheme.colorScheme.primary)
             }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
