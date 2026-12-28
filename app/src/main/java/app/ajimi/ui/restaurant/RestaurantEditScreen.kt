@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -176,6 +177,7 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
                 )
             }
         }
+        val hoursRead = remember(draft.openingHours) { draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null }
         TextInput(
             draft.openingHours,
             { v -> viewModel.edit { it.copy(openingHours = v) } },
@@ -183,7 +185,7 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
             OpeningHours.MAX_LENGTH,
             modifier = focus.on(RestaurantInput.HOURS),
             invalid = RestaurantInput.HOURS in state.invalid,
-            help = if (draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null) {
+            help = if (hoursRead) {
                 R.string.restaurant_hours_help
             } else {
                 R.string.restaurant_hours_unreadable

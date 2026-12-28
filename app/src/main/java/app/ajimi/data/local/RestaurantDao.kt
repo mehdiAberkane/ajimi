@@ -87,7 +87,13 @@ interface RestaurantDao {
     /** Tous les restos du carnet, testés ou non, pour les statistiques. */
     @Query("SELECT id, name, cuisine FROM restaurant WHERE deletedAt IS NULL")
     fun observeForStats(): Flow<List<StatRestaurantRow>>
+
+    /** De quoi en choisir un par son nom, sans lire les fiches ni leurs chiffres. */
+    @Query("SELECT id, name FROM restaurant WHERE deletedAt IS NULL ORDER BY createdAt DESC")
+    suspend fun names(): List<RestaurantName>
 }
+
+data class RestaurantName(val id: String, val name: String)
 
 data class DeletedLinkRow(val id: String, val url: String, val mergedInto: String?)
 

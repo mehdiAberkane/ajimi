@@ -59,11 +59,17 @@ object Tonight {
     /** Un critère est un point fort à partir de cette moyenne sur 10. */
     const val GOOD_CRITERION_AVERAGE = 7.0
 
-    fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): Boolean {
+    fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): Boolean =
+        matches(c, f, now, keys(f.districts), keys(f.cuisines))
+
+    private fun keys(names: Set<String>): Set<String> = names.map(TextKey::of).toSet()
+
+    /** [districts] et [cuisines] : ceux du filtre, normalisés une fois pour tous les candidats. */
+    private fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime, districts: Set<String>, cuisines: Set<String>): Boolean {
         if (!c.available) return false
         if (f.openNow && c.hours != null && !c.hours.isOpen(now)) return false
-        if (f.districts.isNotEmpty() && TextKey.of(c.district) !in f.districts.map(TextKey::of)) return false
-        if (f.cuisines.isNotEmpty() && TextKey.of(c.cuisine) !in f.cuisines.map(TextKey::of)) return false
+        if (districts.isNotEmpty() && TextKey.of(c.district) !in districts) return false
+        if (cuisines.isNotEmpty() && TextKey.of(c.cuisine) !in cuisines) return false
         if (f.maxPrice != null && c.priceLevel != null && c.priceLevel > f.maxPrice) return false
         if (f.withPerson != null && f.withPerson !in c.personIds) return false
         if (f.lists.isNotEmpty() && f.lists.none { it in c.listIds }) return false
@@ -75,8 +81,11 @@ object Tonight {
         }
     }
 
-    fun filter(candidates: List<Candidate>, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): List<Candidate> =
-        candidates.filter { matches(it, f, now) }
+    fun filter(candidates: List<Candidate>, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): List<Candidate> {
+        val districts = keys(f.districts)
+        val cuisines = keys(f.cuisines)
+        return candidates.filter { matches(it, f, now, districts, cuisines) }
+    }
 
     /** Les valeurs proposées pour un filtre (quartiers, cuisines) : sans doublon ni vide, triées. */
     fun choices(values: List<String>): List<String> = values.filter { it.isNotBlank() }.distinctBy(TextKey::of).sortedBy(TextKey::of)

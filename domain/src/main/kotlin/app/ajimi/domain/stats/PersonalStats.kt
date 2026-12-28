@@ -103,8 +103,9 @@ object PersonalStatsCalculator {
 
         val visitedIds = byRestaurant.keys
         // Les restos du carnet, plus ceux d'une visite qui manqueraient à la liste.
-        val allRestaurants = restaurants.associateBy { it.id } +
-            byRestaurant.filterKeys { id -> restaurants.none { it.id == id } }
+        val known = restaurants.associateBy { it.id }
+        val allRestaurants = known +
+            (byRestaurant - known.keys)
                 .mapValues { (id, group) -> StatRestaurant(id, group.first().restaurantName, group.first().cuisine) }
 
         val cuisines = allRestaurants.values.filter { it.cuisine.isNotBlank() }

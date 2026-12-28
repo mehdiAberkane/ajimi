@@ -37,11 +37,13 @@ import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Score
 import app.ajimi.ui.navigation.RestaurantRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -203,7 +205,7 @@ class RestaurantDetailViewModel @Inject constructor(
             parts.dishes,
             parts.photos,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RestaurantDetailState.Loading)
 
     /** Les listes thématiques du carnet, et celles où ce resto est rangé (AJI-100). */
     val lists: StateFlow<RestaurantListsState> = combine(themeLists.observeLists(), themeLists.observeMemberships()) { all, byRestaurant ->

@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -107,7 +108,7 @@ private fun ContactButtons(restaurant: RestaurantEntity) {
 @Composable
 private fun HoursField(raw: String) {
     if (raw.isBlank()) return
-    val hours = OpeningHours.parse(raw)
+    val hours = remember(raw) { OpeningHours.parse(raw) }
     if (hours == null) {
         Field(R.string.restaurant_hours, raw)
         return

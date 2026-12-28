@@ -4,6 +4,7 @@ import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.local.DeletedLinkRow
 import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.data.local.RestaurantName
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.data.local.SearchTextRow
 import app.ajimi.domain.journal.EntityType
@@ -81,6 +82,8 @@ class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, p
     fun observe(id: String): Flow<RestaurantEntity?> = dao.observe(id)
 
     suspend fun get(id: String): RestaurantEntity? = dao.get(id)
+
+    suspend fun names(): List<RestaurantName> = dao.names()
 
     /** Les liens des fiches supprimées, fusions comprises. */
     suspend fun deletedLinks(): List<DeletedLinkRow> = dao.deletedLinks()
