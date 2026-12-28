@@ -246,17 +246,23 @@ class FirebaseSyncBackend internal constructor(
      * Publie l'instantané de [entries], couvrant jusqu'à [until]. @return faux si c'est refusé.
      * @param refused des entrées que ce téléphone n'a pas acceptées : reprises telles quelles, du journal en ligne ou de
      *   l'instantané précédent, car un autre téléphone sait peut-être les lire (AJI-113).
+     * @param isRead voir [Snapshots.publish] ; remplacé dans les tests seulement.
      */
-    suspend fun publishSnapshot(entries: List<SyncEnvelope>, until: Instant, refused: Set<String> = emptySet()): Boolean {
+    suspend fun publishSnapshot(
+        entries: List<SyncEnvelope>,
+        until: Instant,
+        refused: Set<String> = emptySet(),
+        isRead: suspend (Instant) -> Boolean = snapshots::isReadByAll,
+    ): Boolean {
         val missing = refused - entries.map { it.id }.toSet()
-        if (missing.isEmpty()) return snapshots.publish(entries, until)
+        if (missing.isEmpty()) return snapshots.publish(entries, until, isRead)
         val carried = snapshots.current()?.let { current ->
             snapshots.open(current).let { reader -> generateSequence { reader.next() }.filter { it.id in missing }.toList() }
         }.orEmpty()
         val online = (missing - carried.map { it.id }.toSet()).chunked(PAGE).flatMap { ids ->
             firestore.get(ids.map { "$root/journal/$it" }, ENTRY_FIELDS).mapNotNull(::open)
         }
-        return snapshots.publish(entries + carried + online, until)
+        return snapshots.publish(entries + carried + online, until, isRead)
     }
 
     /** Efface en ligne jusqu'à [max] entrées couvertes par l'instantané. @return combien. */

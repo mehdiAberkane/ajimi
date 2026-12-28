@@ -78,14 +78,20 @@ data class MergeResult(val state: JsonObject, val clocks: Map<String, String>, v
  * entrées, et appliquer deux fois la même entrée ne change rien.
  */
 object JournalMerge {
-    fun merge(current: JsonObject?, clocks: Map<String, String>, entry: JournalEntry): MergeResult {
+    /** @param winsTie à horloge égale, [entry] l'emporte sur ce champ : voir [JournalApplier]. */
+    fun merge(
+        current: JsonObject?,
+        clocks: Map<String, String>,
+        entry: JournalEntry,
+        winsTie: (field: String) -> Boolean = { false },
+    ): MergeResult {
         val state = (current ?: JsonObject(emptyMap())).toMutableMap()
         val newClocks = clocks.toMutableMap()
         var changed = false
         for ((field, value) in entry.fields) {
             if (field == JournalEntry.FIELD_ID) continue
             val previous = newClocks[field]
-            if (previous == null || entry.hlc > previous) {
+            if (previous == null || entry.hlc > previous || (entry.hlc == previous && winsTie(field))) {
                 newClocks[field] = entry.hlc
                 if (state[field] != value) changed = true
                 state[field] = value

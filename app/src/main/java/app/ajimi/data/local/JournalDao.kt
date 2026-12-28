@@ -89,6 +89,9 @@ interface JournalDao {
     @Query("SELECT * FROM journal WHERE id IN (:ids) ORDER BY hlc")
     suspend fun entries(ids: List<String>): List<JournalEntryEntity>
 
+    @Query("SELECT * FROM journal WHERE hlc = :hlc AND entityType = :type AND entityId = :id")
+    suspend fun entriesAt(type: String, id: String, hlc: String): List<JournalEntryEntity>
+
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(LENGTH(fields)), 0) AS chars FROM journal WHERE applied = 0 AND authorId = :authorId")
     suspend fun deferredBy(authorId: String): DeferredSize
 

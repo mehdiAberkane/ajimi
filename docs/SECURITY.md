@@ -259,8 +259,10 @@ sans le choix de l'utilisateur** dans les Réglages. Qui peut faire quoi, et la 
   et l'adresse IP de chaque téléphone. Les demandes ne disent rien du modèle du téléphone.
   La clé reste entre les membres. Elle protège le contenu envoyé, pas le téléphone : qui le déverrouille lit le carnet.
 - **Ce qui est gardé sur le téléphone** : de quoi se reconnecter au compte anonyme, et la clé du carnet, dans le
-  stockage privé de l'app. Ils n'en sortent que dans une sauvegarde chiffrée. Qui le lit peut se faire passer pour
-  ce téléphone et lire le carnet, comme qui lit déjà sa base ; retirer le téléphone du carnet y met fin.
+  stockage privé de l'app, chiffrés par une clé de l'Android Keystore (AJI-121) : une copie des fichiers ne sert à rien
+  sur un autre appareil. Ils ne sortent du téléphone que dans une sauvegarde chiffrée. Qui fait tourner du code à la place
+  de l'app sur ce téléphone peut encore s'en servir ; retirer le téléphone du carnet y met fin. Si le Keystore perd sa clé,
+  le téléphone se relie à nouveau avec une invitation ou une sauvegarde chiffrée ; il ne crée jamais une autre clé.
 - **Invitation** : le QR code et le lien contiennent la clé du carnet et un code valable une fois, un jour au plus. Qui
   intercepte le lien avant l'invité entre à sa place ; il apparaît dans la liste des téléphones et se retire. Le lien
   envoyé par une messagerie y reste : préférer le QR code. Une autre appli installée peut se déclarer pour les liens

@@ -13,6 +13,9 @@ interface JournalPersistence {
     suspend fun loadState(type: EntityType, id: String): JsonObject?
     suspend fun loadClocks(type: EntityType, id: String): Map<String, String>
 
+    /** Les entrées du journal local sur cette entité qui portent exactement cette horloge. */
+    suspend fun entriesAt(type: EntityType, id: String, hlc: String): List<JournalEntry>
+
     /** Enregistre l'état fusionné ; faux s'il ne correspond pas au modèle (champ de mauvais type…). */
     suspend fun saveState(type: EntityType, id: String, state: JsonObject): Boolean
     suspend fun saveClocks(type: EntityType, id: String, clocks: Map<String, String>)
@@ -159,7 +162,19 @@ class JournalApplier(
         val lost = entry.fields.filter { (field, value) ->
             field != JournalEntry.FIELD_ID && knownField(type, field) && clocks[field] == entry.hlc && state[field] != value
         }
-        if (lost.isNotEmpty() && isWellFormed(entry)) persistence.saveState(type, entry.entityId, JsonObject(state + lost))
+        if (lost.isEmpty() || !isWellFormed(entry)) return@transaction
+        val winners = lost.filterKeys(tieBreak(entry, type, orAlone = true))
+        if (winners.isNotEmpty()) persistence.saveState(type, entry.entityId, JsonObject(state + winners))
+    }
+
+    /**
+     * Deux téléphones du même membre peuvent donner la même horloge à deux changements : le nœud est le membre (AJI-121).
+     * Le plus grand id d'entrée l'emporte alors, partout, quel que soit l'ordre d'arrivée.
+     * @param orAlone la réponse quand aucune autre entrée du journal ne dispute le champ.
+     */
+    private suspend fun tieBreak(entry: JournalEntry, type: EntityType, orAlone: Boolean): (String) -> Boolean {
+        val rivals = persistence.entriesAt(type, entry.entityId, entry.hlc).filter { it.id != entry.id }
+        return { field -> rivals.filter { field in it.fields }.let { if (it.isEmpty()) orAlone else it.all { r -> r.id < entry.id } } }
     }
 
     /** Vrai si l'horloge de l'entrée dépasse l'heure de ce téléphone de plus de [MAX_AHEAD_MILLIS]. */
@@ -172,13 +187,12 @@ class JournalApplier(
 
     /** Fusionne l'entrée dans l'état de l'entité ; faux si le résultat ne correspond pas au modèle. */
     private suspend fun merge(entry: JournalEntry, type: EntityType): Boolean {
-        val result = JournalMerge.merge(
-            persistence.loadState(type, entry.entityId),
-            // Un champ écrit par ce téléphone quand sa date était fausse, loin dans le futur, ne doit pas rester gelé une fois
-            // la date corrigée (AJI-111). Les autres téléphones, eux, ont mis cette entrée de côté.
-            persistence.loadClocks(type, entry.entityId).filterValues { !isAhead(it) },
-            entry,
-        )
+        // Un champ écrit par ce téléphone quand sa date était fausse, loin dans le futur, ne doit pas rester gelé une fois
+        // la date corrigée (AJI-111). Les autres téléphones, eux, ont mis cette entrée de côté.
+        val clocks = persistence.loadClocks(type, entry.entityId).filterValues { !isAhead(it) }
+        // Le journal n'est relu que s'il y a une égalité : c'est très rare.
+        val winsTie = if (entry.fields.keys.any { clocks[it] == entry.hlc }) tieBreak(entry, type, orAlone = false) else { _ -> false }
+        val result = JournalMerge.merge(persistence.loadState(type, entry.entityId), clocks, entry, winsTie)
         if (result.changed) {
             if (!persistence.saveState(type, entry.entityId, result.state)) return false
             persistence.saveClocks(type, entry.entityId, result.clocks)
