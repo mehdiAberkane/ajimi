@@ -69,6 +69,14 @@ interface SyncBackend {
     suspend fun pull(since: SyncCursor?, max: Int): PullResult = pull(since)
 
     /**
+     * Tout ce qui précède [cursor] est appliqué, et cette position est enregistrée sur ce téléphone : le transport peut
+     * le dire aux autres, qui n'ont plus à garder ces entrées pour lui (AJI-116). À n'appeler qu'à la fin d'une lecture
+     * ([PullResult.more] faux). Un échec du réseau est sans suite : ce sera redit après une prochaine lecture.
+     * @return la position à enregistrer à la place de [cursor].
+     */
+    suspend fun saved(cursor: SyncCursor): SyncCursor = cursor
+
+    /**
      * @throws IllegalArgumentException si [sha256] ne correspond pas à [bytes].
      * @throws PhotoRefusedException si elle est trop grosse pour ce transport.
      */

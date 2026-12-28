@@ -134,8 +134,8 @@ class FirebaseSyncBackend internal constructor(
     override suspend fun pull(since: SyncCursor?, max: Int): PullResult {
         val previous = since?.let { Position.parse(it.value) }
         val resume = previous?.resume
-        // Au début d'une lecture : ce qui est avant l'instantané a pu être effacé en ligne (AJI-110).
-        if (resume == null) fromSnapshot(previous)?.let { return it }
+        // Ce qui est avant l'instantané a pu être effacé en ligne (AJI-110), même au milieu d'une lecture coupée (AJI-116).
+        fromSnapshot(previous)?.let { return it }
         val recent = mutableListOf<Pair<String, Instant>>()
         val received = mutableListOf<SyncEnvelope>()
         var rejected = 0
@@ -170,9 +170,7 @@ class FirebaseSyncBackend internal constructor(
         val readAt = series?.readAt ?: read.readAt
         val carried = series?.seen.orEmpty()
         val seen = carried + recent.filter { (_, at) -> at > readAt - OVERLAP }.map { it.first }
-        // Une entrée mise de côté n'est pas lue : elle doit rester en ligne jusqu'à la mise à jour de ce téléphone (AJI-113).
-        val seenMark = if (read.more || newer > 0) previous?.seenMark else markSeen(readAt - OVERLAP, previous?.seenMark)
-        val position = Position(readAt, seen, later, NotebookCipher.FORMAT_VERSION, read.last.takeIf { read.more }, seenMark)
+        val position = Position(readAt, seen, later, NotebookCipher.FORMAT_VERSION, read.last.takeIf { read.more }, previous?.seenMark)
         return PullResult(
             received.distinctBy { it.id }.sortedBy { it.hlc },
             SyncCursor(position.encode()),
@@ -190,7 +188,9 @@ class FirebaseSyncBackend internal constructor(
      */
     private suspend fun fromSnapshot(previous: Position?): PullResult? {
         val current = snapshots.current() ?: return null
-        if (previous != null && previous.readAt - OVERLAP >= current.coversUntil) return null
+        // Une série coupée n'a lu que jusqu'à son dernier document, quelle que soit l'heure de son début.
+        val readUntil = previous?.let { it.resume?.time ?: (it.readAt - OVERLAP) }
+        if (readUntil != null && readUntil >= current.coversUntil) return null
         val envelopes = snapshots.read(current)
         // La suite reprend juste après ce qu'il couvre.
         val position = Position(current.coversUntil + OVERLAP, emptySet(), seenMark = previous?.seenMark)
@@ -198,15 +198,24 @@ class FirebaseSyncBackend internal constructor(
     }
 
     /**
-     * Dit au carnet que ce téléphone a tout lu jusqu'à [until] : le propriétaire peut alors compacter jusque-là. Pas plus
+     * Dit au carnet jusqu'où ce téléphone a tout lu : le propriétaire peut alors compacter jusque-là. Dit avant que la
+     * position soit enregistrée, un téléphone coupé entre les deux attendrait des entrées effacées (AJI-116). Pas plus
      * d'une fois toutes les [SEEN_STEP], pour ne pas user le quota d'écritures. Refusé (règles d'une version
      * précédente), on n'insiste pas avant la prochaine fois.
-     * @return ce qui a été dit, ou [said] si rien ne l'a été.
      */
-    private suspend fun markSeen(until: Instant, said: Instant?): Instant? {
-        if (said != null && until < said + SEEN_STEP) return said
-        firestore.commit(listOf(UpdateDocument("$root/devices/${account.uid()}", mapOf("seenUntil" to until))))
-        return until
+    override suspend fun saved(cursor: SyncCursor): SyncCursor {
+        val position = Position.parse(cursor.value) ?: return cursor
+        // Une entrée mise de côté n'est pas lue : elle doit rester en ligne jusqu'à la mise à jour de ce téléphone (AJI-113).
+        if (position.resume != null || position.later.isNotEmpty()) return cursor
+        val until = position.readAt - OVERLAP
+        if (position.seenMark != null && until < position.seenMark + SEEN_STEP) return cursor
+        try {
+            firestore.commit(listOf(UpdateDocument("$root/devices/${account.uid()}", mapOf("seenUntil" to until))))
+        } catch (_: IOException) {
+            // Tout est déjà reçu et enregistré : la synchro n'a pas échoué pour autant.
+            return cursor
+        }
+        return SyncCursor(Position(position.readAt, position.seen, seenMark = until).encode())
     }
 
     // --- Compaction (AJI-110), par le propriétaire ---
