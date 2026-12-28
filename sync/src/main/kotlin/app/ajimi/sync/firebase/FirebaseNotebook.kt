@@ -5,8 +5,11 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Base64
 
-/** Un téléphone inscrit dans le carnet en ligne : un compte anonyme, au nom d'un membre. */
-data class Device(val uid: String, val memberId: String, val joinedAt: Instant)
+/**
+ * Un téléphone inscrit dans le carnet en ligne : un compte anonyme, au nom d'un membre.
+ * @param seenUntil il a lu tout le journal arrivé avant (AJI-110) ; `null` s'il ne l'a jamais dit.
+ */
+data class Device(val uid: String, val memberId: String, val joinedAt: Instant, val seenUntil: Instant? = null)
 
 /** Le carnet en ligne et ses téléphones (AJI-72, AJI-80), sous les règles de `firebase/firestore.rules`. */
 class FirebaseNotebook internal constructor(
@@ -63,7 +66,7 @@ class FirebaseNotebook internal constructor(
             val memberId = document.text("memberId")
             val joinedAt = document.time("joinedAt")
             if (memberId != null && joinedAt != null && document.time("revokedAt") == null && memberId !in removed) {
-                devices += Device(document.id, memberId, joinedAt)
+                devices += Device(document.id, memberId, joinedAt, document.time("seenUntil"))
             }
         }
         return devices

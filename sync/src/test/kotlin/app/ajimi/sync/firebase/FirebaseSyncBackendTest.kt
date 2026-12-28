@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
 
 /** Deux téléphones d'un même carnet, sur l'émulateur et avec les vraies règles d'accès. */
 class FirebaseSyncBackendTest {
-    private val firestore = FirestoreEmulator()
+    private val emulator = FirestoreEmulator()
     private val notebook = uuidV7()
     private val root = "notebooks/$notebook"
     private val key = NotebookKey.generate()
@@ -69,8 +69,10 @@ class FirebaseSyncBackendTest {
 
         init {
             val device = mapOf("memberId" to member, "invite" to null, "joinedAt" to ServerTime, "revokedAt" to null)
-            assertEquals(200, firestore.console.commit(Write("$root/devices/$uid", device)))
+            assertEquals(200, emulator.console.commit(Write("$root/devices/$uid", device)))
         }
+
+        val firestore get() = Firestore(config, this, http, "http://${emulator.host}")
 
         fun backend(key: NotebookKey) = FirebaseSyncBackend(
             config,
@@ -82,18 +84,18 @@ class FirebaseSyncBackendTest {
             {
                 shas
             },
-            Firestore(config, this, http, "http://${firestore.host}"),
+            firestore,
         )
 
         override suspend fun uid() = uid
-        override suspend fun token(rejected: String?) = firestore.unsignedToken(uid)
+        override suspend fun token(rejected: String?) = emulator.unsignedToken(uid)
 
         fun entry(name: String = "Chez Lu", id: String = uuidV7(), at: Instant = Instant.now()) =
             SyncEnvelope(id, notebook, member, "%015d-%05d-%s".format(at.toEpochMilli(), 0, member), 1, """{"name":"$name"}""")
 
         fun revoke() = assertEquals(
             200,
-            firestore.console.commit(Write("$root/devices/$uid", mapOf("revokedAt" to ServerTime), merge = true)),
+            emulator.console.commit(Write("$root/devices/$uid", mapOf("revokedAt" to ServerTime), merge = true)),
         )
     }
 
@@ -104,7 +106,7 @@ class FirebaseSyncBackendTest {
         return Sha256.of(bytes).also { shas += it } to bytes
     }
 
-    private fun raw(phone: Phone, entry: SyncEnvelope, body: ByteArray, receivedAt: Any = ServerTime) = firestore.console.commit(
+    private fun raw(phone: Phone, entry: SyncEnvelope, body: ByteArray, receivedAt: Any = ServerTime) = emulator.console.commit(
         Write(
             "$root/journal/${entry.id}",
             mapOf(
@@ -152,7 +154,7 @@ class FirebaseSyncBackendTest {
         val sealed = NotebookCipher(key, notebook).sealSnapshot(id, plain.toByteArray())
         assertEquals(
             200,
-            firestore.console.commit(
+            emulator.console.commit(
                 Write("$root/snapshots/$id/parts/0", mapOf("data" to sealed)),
                 Write("$root/snapshots/$id", mapOf("deviceId" to a.uid, "parts" to 1, "coversUntil" to until, "madeAt" to ServerTime)),
                 Write(root, mapOf("snapshot" to id, "compactedUntil" to until), merge = true),
@@ -170,7 +172,7 @@ class FirebaseSyncBackendTest {
 
     @Test
     fun `an entry the owner refused stays in every snapshot, and one it cannot read yet stops the compaction`() = runTest {
-        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         val daysAgo = Instant.now().minusSeconds(3 * 86_400)
         suspend fun online(entry: SyncEnvelope, at: Instant, body: ByteArray = seal(entry)) = assertEquals(200, raw(b, entry, body, at))
         val kept = b.entry("Compte encore")
@@ -181,7 +183,7 @@ class FirebaseSyncBackendTest {
         b.pullAll()
         assertTrue(a.backend.publishSnapshot(listOf(kept), daysAgo.plusSeconds(60), setOf(refused.id, "disparue")))
         a.backend.purgeCovered(100)
-        assertEquals(0, firestore.console.below(root).count { "/journal/" in it })
+        assertEquals(0, emulator.console.below(root).count { "/journal/" in it })
         assertEquals(setOf(kept, refused), Phone().pullAll().first.toSet())
 
         // L'instantané suivant la reprend du précédent : elle n'est plus dans le journal.
@@ -207,12 +209,12 @@ class FirebaseSyncBackendTest {
     /** Deux morceaux et demi, que la compression ne réduit pas. */
     private fun heavy(phone: Phone) = phone.entry(Base64.getEncoder().encodeToString(Random(1).nextBytes(2_500_000)))
 
-    private fun snapshotDocuments() = firestore.console.below(root).filter { "/snapshots/" in it }
+    private fun snapshotDocuments() = emulator.console.below(root).filter { "/snapshots/" in it }
 
     /** AJI-117 */
     @Test
     fun `a snapshot cut while being sent leaves nothing once the next one is made`() = runTest {
-        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         val until = Instant.now().minusSeconds(3600)
         val entry = heavy(a)
         // Coupé après chaque morceau tour à tour, puis juste avant la fiche.
@@ -236,7 +238,7 @@ class FirebaseSyncBackendTest {
 
     @Test
     fun `a snapshot whose reply was lost is kept, and the one it replaced is erased later`() = runTest {
-        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         val until = Instant.now().minusSeconds(3600)
         assertTrue(a.backend.publishSnapshot(listOf(a.entry("Ancien")), until))
         val old = snapshotDocuments().toSet()
@@ -264,7 +266,7 @@ class FirebaseSyncBackendTest {
 
     @Test
     fun `the space taken online counts the snapshot, asked once`() = runTest {
-        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         b.pullAll()
         assertEquals(0, b.backend.onlineBytes())
         assertTrue(a.backend.publishSnapshot(listOf(heavy(a)), Instant.now().minusSeconds(3600)))
@@ -308,14 +310,14 @@ class FirebaseSyncBackendTest {
                 ),
             )
         }
-        assertEquals(200, firestore.console.commit(*writes.toTypedArray()))
+        assertEquals(200, emulator.console.commit(*writes.toTypedArray()))
         return history
     }
 
     /** AJI-116 : coupé juste après la dernière page, avant d'avoir enregistré sa position. */
     @Test
     fun `a pull cut after its last page, then a compaction, loses nothing`() = runTest {
-        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         val daysAgo = Instant.now().minusSeconds(3 * 86_400)
         val history = longHistory(daysAgo)
         a.pullAll()
@@ -329,7 +331,7 @@ class FirebaseSyncBackendTest {
         // Même si le journal est effacé quand même, la reprise s'en aperçoit et lit l'instantané.
         assertTrue(a.backend.publishSnapshot(history, daysAgo.plusSeconds(3600)))
         a.backend.purgeCovered(500)
-        assertEquals(0, firestore.console.below(root).count { "/journal/" in it })
+        assertEquals(0, emulator.console.below(root).count { "/journal/" in it })
         val (resumed, position) = b.pullAll(second.cursor)
         assertEquals(history.toSet(), (first.envelopes + second.envelopes + resumed).toSet())
         assertNotNull(a.backend.compactionPoint(), "b a tout lu, et l'a dit")
@@ -338,7 +340,7 @@ class FirebaseSyncBackendTest {
 
     @Test
     fun `a pull cut into pages goes on where it was when the snapshot stops before it`() = runTest {
-        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         val daysAgo = Instant.now().minusSeconds(3 * 86_400)
         val history = longHistory(daysAgo)
         val first = b.backend.pull(null, max = 100)
@@ -359,7 +361,7 @@ class FirebaseSyncBackendTest {
 
     @Test
     fun `a new phone reads the snapshot, then only what came after, in a few reads whatever the history`() = runTest {
-        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         // Une longue histoire, arrivée il y a une heure : le même resto renommé 1 500 fois, et un autre jamais touché.
         val hourAgo = Instant.now().minusSeconds(3600)
         val history = List(1500) { a.entry("Nom $it", at = hourAgo.plusMillis(it.toLong())) }
@@ -377,7 +379,7 @@ class FirebaseSyncBackendTest {
                     ),
                 )
             }
-            assertEquals(200, firestore.console.commit(*writes.toTypedArray()))
+            assertEquals(200, emulator.console.commit(*writes.toTypedArray()))
         }
         assertNull(a.backend.compactionPoint(), "personne n'a encore dit où il en est")
         val (readByB, _) = b.pullAll()
@@ -399,7 +401,7 @@ class FirebaseSyncBackendTest {
         assertEquals(500, a.backend.purgeCovered(500))
         assertEquals(500, a.backend.purgeCovered(500))
         assertEquals(0, a.backend.purgeCovered(500), "il ne reste que l'entrée d'après")
-        assertEquals(1, firestore.console.below(root).count { "/journal/" in it })
+        assertEquals(1, emulator.console.below(root).count { "/journal/" in it })
 
         val c = Phone()
         c.requests.clear()
@@ -417,13 +419,17 @@ class FirebaseSyncBackendTest {
 
     @Test
     fun `a phone that never said how far it read holds the compaction back`() = runTest {
-        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         a.pullAll()
         b.pullAll()
         val point = assertNotNull(a.backend.compactionPoint())
-        Phone()
+        val silent = Phone()
         assertNull(a.backend.compactionPoint(), "un nouveau, ou une ancienne version de l'app")
         assertFalse(a.backend.publishSnapshot(emptyList(), point.plusSeconds(3600)), "pas au-delà de maintenant")
+        val devices = FirebaseNotebook(notebook, a, a.firestore).devices().associate { it.uid to it.seenUntil }
+        assertEquals(setOf(silent.uid), devices.filterValues { it == null }.keys, "l'écran sait lequel")
+        FirebaseNotebook(notebook, a, a.firestore).remove(silent.uid)
+        assertNotNull(a.backend.compactionPoint(), "retiré, il ne retient plus rien (AJI-118)")
     }
 
     @Test
@@ -584,7 +590,7 @@ class FirebaseSyncBackendTest {
         a.backend.putPhoto(sha, bytes)
         val name = NotebookCipher(key, notebook).photoName(sha)
         val sealed = NotebookCipher(key, notebook).sealPhoto(sha, bytes).also { it[0] = 2 }
-        assertEquals(200, firestore.console.commit(Write("$root/photos/$name/parts/0", mapOf("data" to sealed))))
+        assertEquals(200, emulator.console.commit(Write("$root/photos/$name/parts/0", mapOf("data" to sealed))))
         assertFailsWith<NewerCipherFormatException> { b.backend.getPhoto(sha) }
     }
 
@@ -604,11 +610,11 @@ class FirebaseSyncBackendTest {
         val (sha, bytes) = photo(100)
         a.backend.push(listOf(entry))
         a.backend.putPhoto(sha, bytes)
-        val stored = firestore.console.fields("$root/journal/${entry.id}")
+        val stored = emulator.console.fields("$root/journal/${entry.id}")
         val body = java.util.Base64.getDecoder().decode(stored.value("body", "bytesValue"))
         // Le nom entier : deux octets chiffrés au hasard peuvent former « Lu » (une fois sur quelques centaines).
         assertFalse("Chez Lu" in body.decodeToString())
-        assertEquals(404, firestore.console.get("$root/photos/$sha"))
+        assertEquals(404, emulator.console.get("$root/photos/$sha"))
         assertTrue(b.backend(NotebookKey.generate()).pull(null).let { it.envelopes.isEmpty() && it.rejected == 1 }, "autre clé")
     }
 

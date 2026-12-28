@@ -153,8 +153,9 @@ private fun MemberItem(
     member.devices.forEach { device ->
         val added = stringResource(R.string.devices_added, day(device.joinedAt))
         ListItem(
-            supportingContent = if (device.isMe) ({ Text(stringResource(R.string.devices_this_one)) }) else null,
-            trailingContent = if (device.removable) {
+            supportingContent = { DeviceDetails(device, enabled, onRemove = { onRemove(device.uid) }) },
+            // Muet, il a un bouton en toutes lettres.
+            trailingContent = if (device.removable && !device.silent) {
                 {
                     IconButton(onClick = { onRemove(device.uid) }, enabled = enabled) {
                         Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.devices_remove))
@@ -168,6 +169,22 @@ private fun MemberItem(
     if (member.removable) {
         TextButton(onClick = onRemoveMember, enabled = enabled, modifier = Modifier.padding(horizontal = 8.dp)) {
             Text(stringResource(R.string.devices_remove_member), color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+/** Où il en est de sa lecture, s'il retient le ménage en ligne, et s'il ne sert sans doute plus (AJI-118). */
+@Composable
+private fun DeviceDetails(device: DeviceRow, enabled: Boolean, onRemove: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (device.isMe) Text(stringResource(R.string.devices_this_one))
+        Text(device.seenUntil?.let { stringResource(R.string.devices_seen, day(it)) } ?: stringResource(R.string.devices_never_seen))
+        if (device.holdsBack) Text(stringResource(R.string.devices_holds_back), color = MaterialTheme.colorScheme.error)
+        if (device.silent) {
+            Text(stringResource(if (device.removable) R.string.devices_silent else R.string.devices_silent_ask_owner))
+            if (device.removable) {
+                OutlinedButton(onClick = onRemove, enabled = enabled) { Text(stringResource(R.string.devices_remove)) }
+            }
         }
     }
 }

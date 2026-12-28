@@ -12,6 +12,7 @@ import app.ajimi.data.sync.toSyncFailure
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.sync.firebase.Device
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,11 +21,45 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
 
-/** @param removable ce téléphone-ci ne se retire pas lui-même : il suffit de revenir au dossier. */
-data class DeviceRow(val uid: String, val joinedAt: Instant, val isMe: Boolean, val removable: Boolean)
+/**
+ * @param removable ce téléphone-ci ne se retire pas lui-même : il suffit de revenir au dossier.
+ * @param seenUntil il a tout lu jusque-là ; `null` s'il ne l'a jamais dit.
+ * @param holdsBack les autres ont lu plus loin : les vieux changements restent en ligne à cause de lui (AJI-118).
+ * @param silent sans nouvelles depuis [SILENT_AFTER] : il ne sert sans doute plus.
+ */
+data class DeviceRow(
+    val uid: String,
+    val joinedAt: Instant,
+    val isMe: Boolean,
+    val removable: Boolean,
+    val seenUntil: Instant? = null,
+    val holdsBack: Boolean = false,
+    val silent: Boolean = false,
+)
+
+/** Un téléphone qui sert se synchronise tout seul bien plus souvent, même pendant des vacances. */
+internal val SILENT_AFTER: Duration = Duration.ofDays(30)
+
+/** En dessous, c'est le retard normal d'un téléphone éteint ou sans réseau : inutile d'en parler. */
+internal val LATE_AFTER: Duration = Duration.ofDays(2)
+
+/** Le dernier signe de vie connu : ce qu'il a lu, sinon son arrivée dans le carnet. */
+private fun Device.lastSign(): Instant = seenUntil ?: joinedAt
+
+/**
+ * Les téléphones qui retiennent la compaction, comme la calcule `Snapshots.nextPoint` : ceux qui n'ont jamais dit où ils
+ * en sont, sinon le plus en retard. Personne si ce retard est normal.
+ */
+private fun holdingBack(devices: List<Device>, now: Instant): Set<String> {
+    val never = devices.filter { it.seenUntil == null }
+    return never.ifEmpty { listOfNotNull(devices.minByOrNull(Device::lastSign)) }
+        .filter { it.lastSign() < now - LATE_AFTER }
+        .map { it.uid }.toSet()
+}
 
 /**
  * @param name `null` pour une personne dont le nom n'est pas encore arrivé.
@@ -52,7 +87,13 @@ data class DevicesUiState(
 )
 
 /** Un membre gère ses propres téléphones ; le propriétaire, ceux de tout le monde. Un membre retiré n'apparaît plus. */
-internal fun memberDevices(online: NotebookDevices, members: List<MemberEntity>, myMemberId: String): List<MemberDevices> {
+internal fun memberDevices(
+    online: NotebookDevices,
+    members: List<MemberEntity>,
+    myMemberId: String,
+    now: Instant = Instant.now(),
+): List<MemberDevices> {
+    val holding = holdingBack(online.devices, now)
     val names = members.associate { it.id to it.name }
     val byMember = online.devices.groupBy { it.memberId }
     val ids = listOf(myMemberId) + (names.keys + byMember.keys - myMemberId - online.removed).sortedBy { names[it]?.lowercase() ?: "￿" }
@@ -61,7 +102,18 @@ internal fun memberDevices(online: NotebookDevices, members: List<MemberEntity>,
         MemberDevices(
             memberId = id,
             name = names[id]?.takeIf(String::isNotBlank),
-            devices = byMember[id].orEmpty().map { DeviceRow(it.uid, it.joinedAt, it.uid == online.me, mine && it.uid != online.me) },
+            devices = byMember[id].orEmpty().map {
+                val isMe = it.uid == online.me
+                DeviceRow(
+                    uid = it.uid,
+                    joinedAt = it.joinedAt,
+                    isMe = isMe,
+                    removable = mine && !isMe,
+                    seenUntil = it.seenUntil,
+                    holdsBack = it.uid in holding,
+                    silent = !isMe && it.lastSign() < now - SILENT_AFTER,
+                )
+            },
             canInvite = mine,
             removable = online.owner && id != myMemberId,
         )
