@@ -56,10 +56,38 @@ class OpeningHoursTest {
         assertEquals("24/7", always.toOsm())
     }
 
+    /** AJI-143 */
+    @Test
+    fun `common OpenStreetMap writings are understood`() {
+        val holidays = OpeningHours.parse("Mo-Sa 12:00-14:00,19:00-22:30; PH off")!!
+        assertEquals("Mo-Sa 12:00-14:00,19:00-22:30", holidays.toOsm())
+        assertTrue(holidays.holidays)
+        assertTrue(holidays.isOpen(at(0, 13)))
+        assertEquals("Mo-Fr 12:00-14:00; Sa 19:00-23:00", OpeningHours.parse("Mo-Fr 12:00-14:00, Sa 19:00-23:00")!!.toOsm())
+        assertEquals("Mo-Fr 12:00-14:00", OpeningHours.parse("Mon-Fri 12:00-14:00")!!.toOsm())
+        assertEquals("Mo-Fr 12:00-14:00; Su 12:00-15:00", OpeningHours.parse("Lu-Ve 12h-14h, dimanche 12h-15h")!!.toOsm())
+    }
+
+    @Test
+    fun `holidays leave the week alone`() {
+        assertEquals("Mo-Sa 12:00-14:00", OpeningHours.parse("Mo-Su 12:00-14:00; PH,Su off")!!.toOsm())
+        assertEquals("Mo-Fr 12:00-14:00", OpeningHours.parse("PH off; Mo-Fr 12:00-14:00; SH 10:00-12:00")!!.toOsm())
+        assertFalse(OpeningHours.parse("Mo-Fr 12:00-14:00")!!.holidays)
+    }
+
+    @Test
+    fun `after a comma a rule adds to the days, after a semicolon it replaces`() {
+        assertEquals("Mo-Th 12:00-14:00; Fr 12:00-14:00,19:00-23:00", OpeningHours.parse("Mo-Fr 12:00-14:00, Fr 19:00-23:00")!!.toOsm())
+        assertEquals("Mo-Th 12:00-14:00; Fr 19:00-23:00", OpeningHours.parse("Mo-Fr 12:00-14:00; Fr 19:00-23:00")!!.toOsm())
+        assertEquals("Mo-We 12:00-14:00; Fr 12:00-14:00", OpeningHours.parse("Mo-Fr 12:00-14:00, Th off")!!.toOsm())
+        assertEquals("Mo,Tu 12:00-14:00; Th 12:00-14:00", OpeningHours.parse("Mon,Tue,Thu 12:00-14:00")!!.toOsm())
+    }
+
     @Test
     fun `what cannot be read gives null`() {
         assertNull(OpeningHours.parse(""))
-        assertNull(OpeningHours.parse("Mo-Fr 12:00-14:00; PH off"))
+        assertNull(OpeningHours.parse("PH off"))
+        assertNull(OpeningHours.parse("Mo-Fr 12:00-14:00, Janvier off"))
         assertNull(OpeningHours.parse("Jan-Mar Mo 10:00-12:00"))
         assertNull(OpeningHours.parse("Mo-Fr"))
         assertNull(OpeningHours.parse("Mo 25:00-26:00"))
