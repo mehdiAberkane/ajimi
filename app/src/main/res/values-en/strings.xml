@@ -531,6 +531,8 @@
     <string name="backup_restore_missing">Announced by the backup but not found: %1$d changes, %2$d photos.</string>
     <string name="backup_restore_cut">It is bigger than what the app can read: the end was left out.</string>
     <string name="backup_bad_photos">Damaged photos ignored: %1$d.</string>
+    <string name="backup_unused_photos">Photos of no visit in the notebook, ignored: %1$d.</string>
+    <string name="backup_restore_low_space">This phone is almost out of space: the remaining photos were not restored. Free some space, then try again.</string>
     <string name="backup_not_a_backup">This file isn’t an Ajimi backup.</string>
     <string name="backup_other_notebook">This backup belongs to another notebook. Join it first with its invitation, then restore.</string>
     <string name="backup_unknown_member">This backup is too old for a phone without a notebook. Join the notebook first with an invitation, then restore it from the settings.</string>

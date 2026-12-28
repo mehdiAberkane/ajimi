@@ -30,6 +30,12 @@ object Backup {
     const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
     const val MAX_ZIP_ENTRIES = 100_000
 
+    /** Toutes les photos d'une restauration : plus de dix mille, à la taille où l'app les garde. */
+    const val MAX_ALL_PHOTOS_BYTES = 4L * 1024 * 1024 * 1024
+
+    /** Ce qu'une restauration laisse toujours libre sur le téléphone. */
+    const val MIN_FREE_BYTES = 300L * 1024 * 1024
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true

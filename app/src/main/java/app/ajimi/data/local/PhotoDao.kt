@@ -30,6 +30,10 @@ interface PhotoDao {
     @Query("SELECT DISTINCT p.sha256 $STILL_USED")
     suspend fun referencedHashes(): List<String>
 
+    /** Toutes celles dont parle le journal, retirées comprises : elles peuvent revenir de la corbeille. */
+    @Query("SELECT DISTINCT sha256 FROM photo")
+    suspend fun knownHashes(): List<String>
+
     /** Les photos connues dont plus rien ne se sert. */
     @Query("SELECT sha256 FROM photo EXCEPT SELECT p.sha256 $STILL_USED")
     suspend fun removedHashes(): List<String>

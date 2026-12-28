@@ -272,6 +272,8 @@ private fun Status(state: BackupState) {
                 if (result.missingEntries + result.missingPhotos > 0) {
                     Text(stringResource(R.string.backup_restore_missing, result.missingEntries, result.missingPhotos))
                 }
+                if (result.unusedPhotos > 0) Text(stringResource(R.string.backup_unused_photos, result.unusedPhotos))
+                if (result.lowSpace) Text(stringResource(R.string.backup_restore_low_space))
                 if (result.cutShort) Text(stringResource(R.string.backup_restore_cut))
                 when (val online = result.online) {
                     null -> Unit

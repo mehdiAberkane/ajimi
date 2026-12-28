@@ -43,6 +43,8 @@ sealed interface BackupRestore {
      * @param missingEntries les changements annoncés par la sauvegarde mais pas trouvés dedans (AJI-124).
      * @param missingPhotos de même pour les photos.
      * @param cutShort la sauvegarde dépasse ce que l'app accepte de lire : la fin a été laissée de côté.
+     * @param unusedPhotos des photos dont le journal ne parle pas : pas gardées (AJI-125).
+     * @param lowSpace le téléphone manquait de place : les photos suivantes n'ont pas été écrites.
      */
     data class Done(
         val applied: Int,
@@ -54,9 +56,11 @@ sealed interface BackupRestore {
         val missingEntries: Int = 0,
         val missingPhotos: Int = 0,
         val cutShort: Boolean = false,
+        val unusedPhotos: Int = 0,
+        val lowSpace: Boolean = false,
     ) : BackupRestore {
         /** Tout ce que la sauvegarde annonce a été lu. */
-        val complete get() = missingEntries == 0 && missingPhotos == 0 && !cutShort
+        val complete get() = missingEntries == 0 && missingPhotos == 0 && !cutShort && !lowSpace
     }
 
     /** Ce n'est pas une sauvegarde Ajimi lisible. */
@@ -99,6 +103,8 @@ class BackupImporter internal constructor(
     private val sync: SyncRunner,
     private val maxFiles: Int,
     private val maxJournalBytes: Long,
+    private val maxPhotosBytes: Long = Backup.MAX_ALL_PHOTOS_BYTES,
+    private val freeBytes: () -> Long = { context.filesDir.usableSpace },
 ) {
     @Inject constructor(
         @ApplicationContext context: Context,
@@ -220,11 +226,10 @@ class BackupImporter internal constructor(
         var applied = if (member != null) 1 else 0
         var duplicates = 0
         var rejected = 0
-        var photos = 0
-        var badPhotos = 0
         var access: String? = null
         var lines = 0
         var wholeJournal = true
+        val shelf = PhotoShelf()
         val wholeArchive = contents(zip) { entry ->
             when {
                 entry.name == Backup.JOURNAL -> {
@@ -260,11 +265,7 @@ class BackupImporter internal constructor(
                 entry.name == Backup.ONLINE -> if (sealed) access = zip.readAtMost(Backup.MAX_ONLINE_BYTES)?.toString(Charsets.UTF_8)
                 else -> {
                     val sha = Backup.photoHash(entry.name) ?: return@contents
-                    val bytes = zip.readAtMost(Backup.MAX_PHOTO_BYTES)
-                    // Rangée sous l'empreinte calculée ici : le nom lu dans l'archive est comparé, jamais utilisé comme chemin.
-                    val actual = bytes?.let(Sha256::of)
-                    val ok = actual != null && actual == sha && runCatching { photoFiles.write(actual, bytes) }.isSuccess
-                    if (ok) photos++ else badPhotos++
+                    shelf.take(sha) { zip.readAtMost(Backup.MAX_PHOTO_BYTES) }
                 }
             }
         }
@@ -273,13 +274,55 @@ class BackupImporter internal constructor(
             applied,
             duplicates,
             rejected,
-            photos,
-            badPhotos,
+            shelf.kept,
+            shelf.bad,
             online,
             missingEntries = (checked.manifest.entries - lines).coerceAtLeast(0),
-            missingPhotos = (checked.manifest.photos - photos - badPhotos).coerceAtLeast(0),
-            cutShort = !wholeArchive || !wholeJournal,
+            missingPhotos = (checked.manifest.photos - shelf.kept - shelf.bad - shelf.unused).coerceAtLeast(0),
+            cutShort = !wholeArchive || !wholeJournal || shelf.tooMuch,
+            unusedPhotos = shelf.unused,
+            lowSpace = shelf.lowSpace,
         )
+    }
+
+    /** Les photos de la sauvegarde : seulement celles dont parle le journal, et sans remplir le téléphone (AJI-125). */
+    private inner class PhotoShelf {
+        var kept = 0
+            private set
+        var bad = 0
+            private set
+        var unused = 0
+            private set
+        var tooMuch = false
+            private set
+        var lowSpace = false
+            private set
+        private var written = 0L
+
+        /** Lu à la première photo : l'export les met après le journal, qui est alors appliqué. */
+        private var known: Set<String>? = null
+
+        suspend fun take(sha: String, read: () -> ByteArray?) {
+            val known = known ?: session.knownPhotos().toSet().also { known = it }
+            if (sha !in known) {
+                unused++
+                return
+            }
+            if (tooMuch || lowSpace) return
+            val bytes = read()
+            // Rangée sous l'empreinte calculée ici : le nom lu dans l'archive est comparé, jamais utilisé comme chemin.
+            if (bytes == null || Sha256.of(bytes) != sha) {
+                bad++
+                return
+            }
+            if (!photoFiles.exists(sha)) {
+                tooMuch = written + bytes.size > maxPhotosBytes
+                lowSpace = freeBytes() - bytes.size < Backup.MIN_FREE_BYTES
+                if (tooMuch || lowSpace) return
+                written += bytes.size
+            }
+            if (runCatching { photoFiles.write(sha, bytes) }.isSuccess) kept++ else bad++
+        }
     }
 
     /**

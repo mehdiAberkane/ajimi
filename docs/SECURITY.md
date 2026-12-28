@@ -196,7 +196,9 @@ le manifeste doit venir en premier et désigner le carnet de ce téléphone (sin
 sans carnet prend celui de la sauvegarde) ; l'accès à Firebase n'est lu que d'une sauvegarde chiffrée ;
 chaque entrée du journal passe par le même applicateur que la synchro (forme, appartenance des notes,
 doublons) ; le journal est borné à 200 Mo et 128 Ko par ligne, l'archive à 100 000 entrées, chaque
-photo à 20 Mo et vérifiée par son empreinte ; les CSV et les noms inconnus sont ignorés.
+photo à 20 Mo et vérifiée par son empreinte ; les CSV et les noms inconnus sont ignorés. Une photo dont le journal
+restauré ne parle pas n'est pas écrite. Au-delà de 4 Go de photos, ou s'il reste moins de 300 Mo libres, la restauration
+n'en écrit plus et le dit (AJI-125).
 Une restauration ne fait qu'ajouter les changements manquants, mais l'un d'eux peut être une suppression.
 
 **Risque d'une sauvegarde en clair (AJI-123)** : rien ne prouve qui l'a écrite. Quelqu'un qui a eu le fichier entre les mains
