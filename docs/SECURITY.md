@@ -189,7 +189,7 @@ choisit une fois.
 - « Arrêter » efface la clé ; les sauvegardes restent, et la phrase les ouvre toujours.
 
 Sans phrase, au choix de l'utilisateur, le zip est en clair (l'écran le dit) : qui l'a lit tout le carnet. Les cellules CSV qui commencent par
-`=`, `+`, `-` ou `@` sont préfixées d'une apostrophe contre l'injection de formules dans un tableur.
+`=`, `+`, `-` ou `@` sont préfixées d'une apostrophe contre l'injection de formules dans un tableur, sauf un simple nombre négatif.
 
 La restauration traite le fichier comme le dossier de synchro, c'est-à-dire comme non fiable :
 le manifeste doit venir en premier et désigner le carnet de ce téléphone (sinon rien n'est appliqué ; un téléphone
