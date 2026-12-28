@@ -158,4 +158,5 @@ internal fun SyncFailure.message(): Int = when (this) {
     SyncFailure.OTHER_PROJECT -> R.string.firebase_error_other_project
     SyncFailure.UNPROVEN -> R.string.firebase_error_unproven
     SyncFailure.CLOSING -> R.string.firebase_error_closing
+    SyncFailure.TOO_LARGE -> R.string.firebase_error_too_large
 }

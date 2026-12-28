@@ -264,6 +264,34 @@ class FirebaseSyncBackendTest {
         assertEquals(emptySet(), a.snapshotMemory.started())
     }
 
+    /** AJI-119 */
+    @Test
+    fun `a snapshot comes page by page, resumes after a restart, and starts over once replaced`() = runTest {
+        assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        val until = Instant.now().minusSeconds(3600)
+        val entries = List(25) { a.entry("Resto $it", at = until.minusSeconds(100L - it)) }
+        assertTrue(a.backend.publishSnapshot(entries, until))
+        val recent = a.entry("Après")
+        a.backend.push(listOf(recent))
+
+        val first = b.backend.pull(null, max = 10)
+        assertEquals(entries.take(10), first.envelopes)
+        assertTrue(first.more)
+        b.requests.clear()
+        val second = b.backend.pull(first.cursor, max = 10)
+        assertEquals(entries.subList(10, 20), second.envelopes)
+        assertEquals(1, b.requests.size, "${b.requests} : seulement si l'instantané a changé")
+        // L'app redémarre : le reste, sans rien relire de ce qui est appliqué.
+        val restarted = b.backend(key)
+        val third = restarted.pull(second.cursor, max = 10)
+        assertEquals(entries.drop(20), third.envelopes)
+        assertEquals(listOf(recent), restarted.pull(third.cursor, max = 10).envelopes)
+
+        // Remplacé au milieu de la lecture : le nouveau, depuis le début.
+        assertTrue(a.backend.publishSnapshot(entries.drop(5), until.plusSeconds(60)))
+        assertEquals(entries.subList(5, 15), b.backend.pull(first.cursor, max = 10).envelopes)
+    }
+
     @Test
     fun `the space taken online counts the snapshot, asked once`() = runTest {
         assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))

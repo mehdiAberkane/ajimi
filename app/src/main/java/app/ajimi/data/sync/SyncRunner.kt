@@ -30,6 +30,7 @@ import app.ajimi.sync.firebase.AccessRefusedException
 import app.ajimi.sync.firebase.AccountLostException
 import app.ajimi.sync.firebase.QuotaReachedException
 import app.ajimi.sync.firebase.SetupRefusedException
+import app.ajimi.sync.firebase.SnapshotTooLargeException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +96,9 @@ enum class SyncFailure {
 
     /** Ce téléphone a commencé à effacer le carnet en ligne, sans finir. */
     CLOSING,
+
+    /** L'instantané en ligne dépasse ce que l'app accepte de lire (AJI-119). */
+    TOO_LARGE,
 }
 
 /** Ce qu'une sauvegarde a fait de l'accès au carnet en ligne. */
@@ -116,6 +120,7 @@ internal fun IOException.toSyncFailure(other: SyncFailure): SyncFailure = when (
     is OtherProjectException -> SyncFailure.OTHER_PROJECT
     is UnprovenNotebookException -> SyncFailure.UNPROVEN
     is NotebookClosingException -> SyncFailure.CLOSING
+    is SnapshotTooLargeException -> SyncFailure.TOO_LARGE
     else -> other
 }
 
