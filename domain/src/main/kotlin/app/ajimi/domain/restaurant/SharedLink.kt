@@ -24,7 +24,9 @@ object SharedLink {
     private val urlPattern = Regex("""(?i)\b(https?://[^\s<>"]+|geo:[^\s<>"]+)""")
     private val coordinate = """(-?\d{1,3}\.\d+)"""
     private val googlePlace = Regex("""!3d$coordinate!4d$coordinate""")
-    private val googleAt = Regex("""@$coordinate,$coordinate""")
+
+    /** « @lat,lon » est le centre de l'écran : près du resto pour la page d'un lieu, n'importe où pour une recherche (AJI-144). */
+    private val googleAt = Regex("""/maps/place/[^?#]*@$coordinate,$coordinate""")
     private val queryLatLon = Regex("""[?&](?:q|ll|query)=$coordinate(?:,|%2C)\s*$coordinate""", RegexOption.IGNORE_CASE)
     private val osmMarker = Regex("""[?&]mlat=$coordinate&mlon=$coordinate""")
     private val osmMap = Regex("""#map=\d+/$coordinate/$coordinate""")
@@ -117,8 +119,11 @@ object SharedLink {
 
     private fun coordinates(url: String): Pair<Double, Double>? {
         if (url.isEmpty()) return null
-        val match = listOf(geoUri, googlePlace, osmMarker, queryLatLon, osmMap, googleAt).firstNotNullOfOrNull { it.find(url) }
-            ?: return null
+        // Une position invalide (« geo:0.0,0.0?q=… ») laisse sa chance au motif suivant.
+        return listOf(geoUri, googlePlace, osmMarker, queryLatLon, osmMap, googleAt).firstNotNullOfOrNull { it.find(url)?.let(::position) }
+    }
+
+    private fun position(match: MatchResult): Pair<Double, Double>? {
         val lat = match.groupValues[1].toDoubleOrNull() ?: return null
         val lon = match.groupValues[2].toDoubleOrNull() ?: return null
         val valid = lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0)

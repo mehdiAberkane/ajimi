@@ -34,6 +34,29 @@ class SharedLinkTest {
         assertEquals(45.76, geo.latitude)
     }
 
+    /** AJI-144 */
+    @Test
+    fun `the middle of a searched map is not the place`() {
+        for (url in listOf(
+            "https://www.google.com/maps/search/ramen/@48.8566,2.3522,14z",
+            "https://www.google.com/maps/@48.8566,2.3522,14z",
+            "https://www.google.com/maps/dir/Paris/Lyon/@48.8566,2.3522,14z",
+        )) {
+            val place = SharedLink.parse(url)
+            assertEquals(null to null, place.latitude to place.longitude, url)
+            assertEquals(url, place.url)
+        }
+        val place = SharedLink.parse("https://www.google.com/maps/place/Chez+Lu/@48.8650,2.3770,17z")
+        assertEquals(48.865 to 2.377, place.latitude to place.longitude)
+    }
+
+    @Test
+    fun `an empty position leaves the one in the query`() {
+        val geo = SharedLink.parse("geo:0.0,0.0?q=48.85,2.35(Chez X)")
+        assertEquals(48.85 to 2.35, geo.latitude to geo.longitude)
+        assertEquals("Chez X", SharedLink.parse("geo:0.0,0.0?q=48.85,2.35(Chez+X)").name)
+    }
+
     @Test
     fun `an Instagram profile gives its account name`() {
         assertEquals("chezlu.paris", SharedLink.parse("https://www.instagram.com/chezlu.paris/?igsh=abc").name)
