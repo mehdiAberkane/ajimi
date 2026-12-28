@@ -5,6 +5,7 @@ import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
+import app.ajimi.data.local.VisitOpinionEntity
 import app.ajimi.domain.backup.CsvWriter
 import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.restaurant.PlaceStatus
@@ -18,11 +19,13 @@ internal class BackupCsv(
     private val visits: List<VisitEntity>,
     private val dishes: List<DishEntity>,
     ratings: List<RatingEntity>,
+    opinions: List<VisitOpinionEntity> = emptyList(),
 ) {
     private val restaurantNames = restaurants.associate { it.id to it.name }
     private val visitsById = visits.associateBy { it.id }
     private val scores = ratings.groupBy { it.targetType to it.targetId }
         .mapValues { (_, list) -> list.associate { it.memberId to it.score } }
+    private val opinionTexts = opinions.associate { (it.visitId to it.memberId) to it.text }
     private val raters = members.filter { it.deletedAt == null }
 
     fun restaurants(): String = CsvWriter.table(
@@ -43,10 +46,11 @@ internal class BackupCsv(
 
     fun visits(): String = CsvWriter.table(
         listOf("Restaurant", "Date", "Prix payé (€)") + raters.map { "Note ${it.name}" } + raters.map { "Critères ${it.name}" } +
-            "Commentaire",
+            raters.map { "Avis ${it.name}" } + "Commentaire",
         visits.filter { it.restaurantId in restaurantNames }.map {
             listOf(restaurantNames.getValue(it.restaurantId), date(it.dateEpochDay), euros(it.pricePaidCents)) +
-                notes(RatingEntity.TARGET_VISIT, it.id) + criteria(it.id) + it.comment
+                notes(RatingEntity.TARGET_VISIT, it.id) + criteria(it.id) +
+                raters.map { member -> opinionTexts[it.id to member.id].orEmpty() } + it.comment
         },
     )
 

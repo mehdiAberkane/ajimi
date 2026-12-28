@@ -82,6 +82,19 @@ interface VisitDao {
     )
     fun observeCriterionAverages(): Flow<List<CriterionAverageRow>>
 
+    /** Les avis des visites actives d'un resto. */
+    @Query(
+        """
+        SELECT o.* FROM visit_opinion o JOIN visit v ON o.visitId = v.id
+        WHERE v.restaurantId = :restaurantId AND v.deletedAt IS NULL AND o.deletedAt IS NULL AND o.text <> ''
+        """,
+    )
+    fun observeOpinions(restaurantId: String): Flow<List<VisitOpinionEntity>>
+
+    /** Y compris un avis retiré, pour pouvoir le redonner. */
+    @Query("SELECT * FROM visit_opinion WHERE id = :id")
+    suspend fun opinion(id: String): VisitOpinionEntity?
+
     /** Le jour de la dernière visite datée d'un resto ; `null` s'il n'y en a pas. */
     @Query("SELECT MAX(NULLIF(dateEpochDay, 0)) FROM visit WHERE restaurantId = :restaurantId AND deletedAt IS NULL")
     suspend fun lastVisitDay(restaurantId: String): Long?

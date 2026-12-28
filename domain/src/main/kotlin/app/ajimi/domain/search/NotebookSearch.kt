@@ -10,6 +10,7 @@ enum class SearchField {
     DISTRICT,
     DISH,
     DISH_COMMENT,
+    OPINION,
     VISIT_COMMENT,
     NOTE,
     RECOMMENDED_BY,

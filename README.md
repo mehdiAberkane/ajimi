@@ -11,7 +11,7 @@ nos plats, nos photos et nos sorties.
 ## Ce que fait l'appli
 
 - Deux listes, « À tester » et « Testés », avec recherche dans tout le carnet, tri et filtres.
-- Une fiche par resto : visites, notes par membre et par critère, plats, photos, horaires, appel et réservation.
+- Une fiche par resto : visites, notes et avis de chaque membre, plats, photos, horaires, appel et réservation.
 - Une carte des restos, avec recherche, filtres, « Me localiser » et les restos proches d'une trace GPX.
 - « Autour de moi » : les restos à tester dans un rayon choisi.
 - « Ce soir ? », pour choisir où aller ; un agenda des sorties prévues ; des statistiques et des succès.

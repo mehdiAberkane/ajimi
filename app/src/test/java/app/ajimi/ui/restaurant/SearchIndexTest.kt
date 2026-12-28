@@ -25,10 +25,11 @@ class SearchIndexTest {
             listOf(
                 SearchTextRow("r", "ramen", "salé", "", 1),
                 SearchTextRow("r", "", "", "bruyant", 2),
+                SearchTextRow("r", "", "", "", 2, opinion = "inoubliable"),
                 SearchTextRow("gone", "ramen", "", "", 3),
             ),
         )
-        listOf("nom", "cuisine", "quartier", "adresse", "brunch", "zoe", "libre", "ramen", "sale", "bruyant").forEach {
+        listOf("nom", "cuisine", "quartier", "adresse", "brunch", "zoe", "libre", "ramen", "sale", "bruyant", "inoubliable").forEach {
             assertEquals(listOf("r"), index.find(it).map { hit -> hit.restaurantId }, it)
         }
     }

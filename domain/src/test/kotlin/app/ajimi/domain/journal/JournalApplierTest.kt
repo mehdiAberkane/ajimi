@@ -270,6 +270,25 @@ class JournalApplierTest {
     }
 
     @Test
+    fun `a member cannot write the other member's opinion`() = runTest {
+        val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
+        fun opinion(id: String, member: String) = remote(
+            "member-b",
+            EntityType.VISIT_OPINION,
+            id,
+            buildJsonObject {
+                put("visitId", "v1")
+                put("memberId", member)
+                put("text", "Bof")
+            },
+        )
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(opinion("opinion:v1:member-a", "member-a"), true))
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(opinion("opinion:v1:member-a", "member-b"), true))
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(opinion("opinion:v1:member-b", "member-a"), true))
+        assertEquals(ApplyOutcome.APPLIED, applier.apply(opinion("opinion:v1:member-b", "member-b"), true))
+    }
+
+    @Test
     fun `a member cannot change the other member's name or scores`() = runTest {
         val applier = JournalApplier(InMemoryJournalPersistence(), "nb")
         val renameOther = remote("member-b", EntityType.MEMBER, "member-a", buildJsonObject { put("name", "Pirate") })
@@ -354,6 +373,9 @@ class JournalApplierTest {
         bad.forEach { (type, fields) ->
             assertEquals(ApplyOutcome.REJECTED, applier.apply(remote("member-b", type, "e1", fields), true), "$type $fields")
         }
+        val opinion = buildJsonObject { put("text", "x".repeat(2001)) }
+        val opinionId = "opinion:v1:member-b"
+        assertEquals(ApplyOutcome.REJECTED, applier.apply(remote("member-b", EntityType.VISIT_OPINION, opinionId, opinion), true))
         val rating = buildJsonObject { put("score", 11) }
         assertEquals(ApplyOutcome.REJECTED, applier.apply(remote("member-b", EntityType.RATING, "visit:v1:member-b", rating), true))
     }

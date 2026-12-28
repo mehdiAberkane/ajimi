@@ -52,6 +52,8 @@ data class VisitEditState(
     val failed: Boolean = false,
     /** La visite modifiée est « en cours » (AJI-99) : on peut la terminer ou la garder ainsi. */
     val inProgress: Boolean = false,
+    /** Le commentaire commun d'avant les avis (AJI-164) : on peut le modifier, pas en commencer un. */
+    val hasComment: Boolean = false,
 )
 
 /** Le ticket de caisse photographié pour préremplir le prix. */
@@ -74,6 +76,7 @@ private data class SavedVisit(
     val peopleQuery: String,
     /** Sans elle, « garder en cours » disparaissait au retour de l'appareil photo. */
     val inProgress: Boolean = false,
+    val opinion: String = "",
 )
 
 @HiltViewModel
@@ -112,12 +115,13 @@ class VisitEditViewModel @Inject constructor(
         if (saved != null) {
             mutable.value = VisitEditState(
                 loaded = true,
-                draft = VisitDraft(saved.day, saved.price, saved.comment),
+                draft = VisitDraft(saved.day, saved.price, saved.comment, saved.opinion),
                 score = saved.score,
                 criteria = saved.criteria,
                 people = saved.people,
                 peopleQuery = saved.peopleQuery,
                 inProgress = saved.inProgress,
+                hasComment = saved.comment.isNotEmpty(),
             )
         } else {
             if (isNew) form.initial = saved(mutable.value)
@@ -134,16 +138,23 @@ class VisitEditViewModel @Inject constructor(
         people = state.people,
         peopleQuery = state.peopleQuery,
         inProgress = state.inProgress,
+        opinion = state.draft.opinion,
     )
 
     private fun load() {
         route.visitId?.let { id ->
             viewModelScope.launch {
                 val visit = repository.get(id)
-                val draft = visit?.let { VisitDraft(it.dateEpochDay, Money.input(it.pricePaidCents), it.comment) }
+                val draft = visit?.let { VisitDraft(it.dateEpochDay, Money.input(it.pricePaidCents), it.comment, repository.myOpinion(id)) }
                 val people = persons.peopleForVisit(id).map { it.name }
                 val loaded = mutable.value.let {
-                    it.copy(loaded = true, draft = draft ?: it.draft, people = people, inProgress = visit?.inProgress == true)
+                    it.copy(
+                        loaded = true,
+                        draft = draft ?: it.draft,
+                        people = people,
+                        inProgress = visit?.inProgress == true,
+                        hasComment = visit?.comment?.isNotEmpty() == true,
+                    )
                 }
                 form.initial = saved(loaded)
                 mutable.update { loaded.copy(receipt = it.receipt) }
@@ -207,6 +218,7 @@ class VisitEditViewModel @Inject constructor(
                             val id = repository.save(route.visitId, route.restaurantId, result.fields, keep)
                             val personIds = current.people.mapNotNull { persons.findOrCreate(it) }.toSet()
                             persons.setVisitPeople(id, personIds)
+                            repository.giveOpinion(id, result.fields.opinion)
                             if (isNew) {
                                 if (current.score != null) repository.rate(id, current.score)
                                 current.criteria.forEach { (criterion, score) -> repository.rate(id, criterion, score) }

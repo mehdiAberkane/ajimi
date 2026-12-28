@@ -52,14 +52,16 @@ object VisitDate {
     fun isKnown(epochDay: Long) = epochDay != UNKNOWN
 }
 
-data class VisitDraft(val dateEpochDay: Long, val price: String = "", val comment: String = "")
+/** [comment] est commun à tous les membres ; [opinion] est l'avis de celui qui écrit (AJI-164). */
+data class VisitDraft(val dateEpochDay: Long, val price: String = "", val comment: String = "", val opinion: String = "")
 
-data class VisitFields(val dateEpochDay: Long, val pricePaidCents: Long?, val comment: String)
+data class VisitFields(val dateEpochDay: Long, val pricePaidCents: Long?, val comment: String, val opinion: String = "")
 
-enum class VisitError { FUTURE_DATE, INVALID_PRICE, TOO_LONG }
+enum class VisitError { FUTURE_DATE, INVALID_PRICE, TOO_LONG, OPINION_TOO_LONG }
 
 object VisitForm {
     const val COMMENT_MAX = 2000
+    const val OPINION_MAX = 2000
 
     sealed interface Result {
         data class Valid(val fields: VisitFields) : Result
@@ -74,7 +76,9 @@ object VisitForm {
         if (price == null) errors += VisitError.INVALID_PRICE
         val comment = RestaurantForm.text(draft.comment)
         if (comment.length > COMMENT_MAX) errors += VisitError.TOO_LONG
+        val opinion = RestaurantForm.text(draft.opinion)
+        if (opinion.length > OPINION_MAX) errors += VisitError.OPINION_TOO_LONG
         if (errors.isNotEmpty()) return Result.Invalid(errors)
-        return Result.Valid(VisitFields(draft.dateEpochDay, price!!.cents, comment))
+        return Result.Valid(VisitFields(draft.dateEpochDay, price!!.cents, comment, opinion))
     }
 }

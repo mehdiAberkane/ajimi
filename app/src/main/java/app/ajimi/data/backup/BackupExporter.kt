@@ -44,7 +44,7 @@ class BackupExporter @Inject constructor(
         val entries = dao.journalCount()
         val restaurants = dao.restaurants()
         val visits = dao.visits()
-        val csv = BackupCsv(dao.members(), restaurants, visits, dao.dishes(), dao.ratings())
+        val csv = BackupCsv(dao.members(), restaurants, visits, dao.dishes(), dao.ratings(), dao.opinions())
 
         // L'accès au carnet en ligne, jamais dans un fichier que tout le monde peut lire.
         val online = if (lock != null) sync.firebaseAccess() else null

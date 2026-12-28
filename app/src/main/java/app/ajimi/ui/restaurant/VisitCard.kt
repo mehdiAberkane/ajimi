@@ -82,6 +82,8 @@ internal fun VisitCard(
                 )
             }
             if (visit.visit.comment.isNotEmpty()) Text(visit.visit.comment)
+            if (visit.myOpinion.isNotEmpty()) Opinion(stringResource(R.string.opinion_you), visit.myOpinion)
+            visit.opinions.forEach { Opinion(it.name.ifEmpty { "?" }, it.text) }
 
             val scores = scoresText(visit.myScore, visit.others)
             if (scores.isNotEmpty()) Text(scores, style = MaterialTheme.typography.bodyMedium)
@@ -107,6 +109,7 @@ internal fun VisitCard(
                 TextButton(onClick = onGallery) { Text(stringResource(R.string.photo_gallery)) }
                 TextButton(onClick = onCamera) { Text(stringResource(R.string.photo_camera)) }
             }
+            if (visit.myOpinion.isEmpty()) TextButton(onClick = onEdit) { Text(stringResource(R.string.opinion_give)) }
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onDish(null) }) { Text(stringResource(R.string.dish_add)) }
@@ -114,6 +117,14 @@ internal fun VisitCard(
                 TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
             }
         }
+    }
+}
+
+@Composable
+private fun Opinion(author: String, text: String) {
+    Column {
+        Text(author, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text)
     }
 }
 
