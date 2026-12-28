@@ -92,7 +92,7 @@ class VisitRepository @Inject constructor(
         inProgress: Boolean? = null,
         now: Long = System.currentTimeMillis(),
     ): String {
-        val before = id?.let { dao.get(it) }
+        val before = toEdit(id, id?.let { dao.get(it) })
         val base = before ?: VisitEntity(id = UuidV7.generate(now), restaurantId = restaurantId, createdAt = now)
         val after = base.copy(
             dateEpochDay = fields.dateEpochDay,

@@ -20,7 +20,8 @@ class LocalPhotoFiles(private val dir: File) {
         return File(dir, sha256 + EXTENSION)
     }
 
-    fun exists(sha256: String): Boolean = Sha256.isValid(sha256) && file(sha256).isFile
+    /** Un fichier vide est le reste d'une écriture coupée (AJI-128) : la photo est à recevoir de nouveau. */
+    fun exists(sha256: String): Boolean = Sha256.isValid(sha256) && file(sha256).length() > 0
 
     fun read(sha256: String): ByteArray? = file(sha256).takeIf { it.isFile }?.readBytes()
 
@@ -29,6 +30,12 @@ class LocalPhotoFiles(private val dir: File) {
         it.endsWith(EXTENSION)
     }.map { it.removeSuffix(EXTENSION) }.filter(Sha256::isValid)
 
+    /** Efface la photo si son contenu ne correspond plus à son nom : la synchro la redemandera. À n'appeler que si elle ne s'ouvre pas. */
+    fun discardIfDamaged(sha256: String) {
+        val bytes = read(sha256) ?: return
+        if (Sha256.of(bytes) != sha256) delete(sha256)
+    }
+
     /** @return vrai si le fichier était là et ne l'est plus. */
     fun delete(sha256: String): Boolean = file(sha256).delete()
 
@@ -36,13 +43,17 @@ class LocalPhotoFiles(private val dir: File) {
     fun write(sha256: String, bytes: ByteArray) {
         Sha256.requireMatches(sha256, bytes)
         val target = file(sha256)
-        if (target.isFile) return
+        if (exists(sha256)) return
         dir.mkdirs()
         val temp = File(dir, ".$sha256.tmp")
-        temp.writeBytes(bytes)
+        temp.outputStream().use {
+            it.write(bytes)
+            // Sur le disque avant le renommage : une coupure de courant laisserait sinon un fichier vide sous son nom final.
+            it.fd.sync()
+        }
         if (!temp.renameTo(target)) {
             temp.delete()
-            check(target.isFile) { "Impossible d'enregistrer la photo" }
+            check(exists(sha256)) { "Impossible d'enregistrer la photo" }
         }
     }
 }

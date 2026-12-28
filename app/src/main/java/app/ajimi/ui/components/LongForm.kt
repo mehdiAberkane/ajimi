@@ -31,7 +31,7 @@ internal fun LongForm(
     saveLabel: String,
     onSave: () -> Unit,
     busy: Boolean,
-    failed: Boolean,
+    failed: SaveFailure?,
     spacing: Dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {

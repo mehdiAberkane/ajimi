@@ -39,6 +39,7 @@ import app.ajimi.domain.journal.EntityType
 import app.ajimi.ui.components.ConfirmLeave
 import app.ajimi.ui.components.FormDraft
 import app.ajimi.ui.components.SaveFailed
+import app.ajimi.ui.components.SaveFailure
 import app.ajimi.ui.components.ScoreRow
 import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.DishEditRoute
@@ -63,7 +64,7 @@ data class DishEditState(
     val errors: Set<DishError> = emptySet(),
     val busy: Boolean = false,
     /** Le dernier enregistrement a échoué : la saisie est gardée. */
-    val failed: Boolean = false,
+    val failed: SaveFailure? = null,
 )
 
 /** Ce qui est saisi, gardé si Android ferme l'app. */
@@ -126,8 +127,8 @@ class DishEditViewModel @Inject constructor(
         when (val result = DishForm.validate(current.name, current.comment)) {
             is DishForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
             is DishForm.Result.Valid -> {
-                mutable.update { it.copy(busy = true, failed = false) }
-                launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
+                mutable.update { it.copy(busy = true, failed = null) }
+                launchSave(onFailed = { why -> mutable.update { it.copy(busy = false, failed = why) } }) {
                     val id = repository.save(route.dishId, route.visitId, result.fields)
                     repository.rate(id, current.score)
                     onDone()
@@ -139,8 +140,8 @@ class DishEditViewModel @Inject constructor(
     fun delete(onDone: () -> Unit) {
         val id = route.dishId ?: return
         if (mutable.value.busy) return
-        mutable.update { it.copy(busy = true, failed = false) }
-        launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
+        mutable.update { it.copy(busy = true, failed = null) }
+        launchSave(onFailed = { why -> mutable.update { it.copy(busy = false, failed = why) } }) {
             undo.deleting(EntityType.DISH, id) { repository.delete(id) }
             onDone()
         }

@@ -18,6 +18,7 @@ import app.ajimi.domain.visit.VisitDraft
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.components.FormDraft
+import app.ajimi.ui.components.SaveFailure
 import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.VisitEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -49,7 +50,7 @@ data class VisitEditState(
     val errors: Set<VisitError> = emptySet(),
     val busy: Boolean = false,
     /** Le dernier enregistrement a échoué : la saisie est gardée. */
-    val failed: Boolean = false,
+    val failed: SaveFailure? = null,
     /** La visite modifiée est « en cours » (AJI-99) : on peut la terminer ou la garder ainsi. */
     val inProgress: Boolean = false,
     /** Le commentaire commun d'avant les avis (AJI-164) : on peut le modifier, pas en commencer un. */
@@ -213,8 +214,8 @@ class VisitEditViewModel @Inject constructor(
                 onInvalid(result.errors.min())
             }
             is VisitForm.Result.Valid -> {
-                mutable.update { it.copy(busy = true, failed = false) }
-                launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {
+                mutable.update { it.copy(busy = true, failed = null) }
+                launchSave(onFailed = { why -> mutable.update { it.copy(busy = false, failed = why) } }) {
                     val keep = if (isNew || current.inProgress) inProgress else null
                     // Une seule transaction (AJI-92) : quitter l'écran au milieu ne laisse pas une visite sans ses notes.
                     withContext(NonCancellable) {
