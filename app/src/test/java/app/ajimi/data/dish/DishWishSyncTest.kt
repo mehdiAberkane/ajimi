@@ -7,8 +7,11 @@ import app.ajimi.data.RatingWriter
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.TestNotebook
 import app.ajimi.data.VisitRepository
+import app.ajimi.data.local.DishWishEntity
 import app.ajimi.data.sync.SyncTransport
 import app.ajimi.domain.dish.DishFields
+import app.ajimi.domain.dish.DishWishes
+import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.restaurant.RestaurantFields
@@ -72,5 +75,24 @@ class DishWishSyncTest {
         assertTrue(mine.observe(resto).first().isEmpty())
         assertTrue(mine.add(resto, "Ramen au miso"), "une envie retirée peut revenir")
         assertEquals(1, mine.observe(resto).first().size)
+    }
+
+    /** AJI-141 : か et が avaient la même clé, donc le même id. */
+    @Test
+    fun `a wish written with the former id is still found, and does not hide another dish`() = runTest {
+        phone.start()
+        val resto = RestaurantRepository(phone.db.restaurantDao(), phone.session)
+            .save(null, RestaurantFields("Resto inventé", "", "", "", null, emptyList(), "", ""))
+        val former = DishWishEntity(DishWishes.idFor(resto, "かき"), restaurantId = resto, name = "がき", createdAt = 1)
+        phone.session.save(EntityType.DISH_WISH, former.id, null, former, DishWishEntity.serializer())
+        val mine = wishes(phone)
+        assertTrue(mine.add(resto, "がき"), "déjà là : pas de doublon")
+        assertTrue(mine.add(resto, "かき"))
+        assertEquals(setOf("がき", "かき"), mine.observe(resto).first().map { it.name }.toSet())
+
+        val visits = VisitRepository(phone.db.visitDao(), phone.session, RatingWriter(phone.db.visitDao(), phone.session))
+        val visit = visits.save(null, resto, VisitFields(20_000, null, ""))
+        mine.tasted(visit, "がき")
+        assertEquals(listOf("かき"), mine.observe(resto).first().map { it.name })
     }
 }
