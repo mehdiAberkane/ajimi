@@ -99,6 +99,11 @@ ses fichiers sur un autre serveur.
 Un lien partagé (AJI-10) est lu hors ligne : la page n'est ouverte que si l'utilisateur touche
 « Ouvrir dans Maps » ou « Ouvrir le lien », et seuls les liens `http(s)` et `geo:` sont gardés.
 
+Le widget « Prochaine sortie » (AJI-158) lit le carnet sur le téléphone. Il montre sur l'écran d'accueil le jour, l'heure et le
+nom du resto ou de la sortie. « Itinéraire » remet à l'appli de cartes du téléphone la position (avec le nom) ou l'adresse, sinon le lien
+Google Maps de la fiche ; « Appeler » ouvre le clavier avec le numéro, sans appeler. Rien ne part sans appui.
+Les raccourcis de l'icône ouvrent un écran d'Ajimi ; le dernier est le nom du dernier resto ouvert, connu du lanceur du téléphone.
+
 Le lien de réservation (AJI-62) passe par le même contrôle, à la saisie et avant ouverture. « Appeler »
 ouvre le clavier du téléphone avec le numéro, sans permission d'appel ; les codes de service (`*`, `#`)
 sont refusés. « Ajouter à l'agenda du téléphone » ouvre l'appli d'agenda sur un événement prérempli

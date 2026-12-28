@@ -308,6 +308,16 @@
     <string name="edit">Modifier</string>
     <string name="delete">Supprimer</string>
     <string name="average_out_of_ten">%1$s/10</string>
+    <string name="outing_widget_title">Prochaine sortie</string>
+    <string name="outing_widget_description">La prochaine sortie de l\'agenda, avec l\'itinéraire et l\'appel</string>
+    <string name="outing_widget_empty">Rien de prévu</string>
+    <string name="outing_widget_on">%1$s à %2$s</string>
+    <string name="outing_widget_directions">Itinéraire</string>
+    <string name="outing_widget_preview_when">Samedi à 20:00</string>
+    <string name="shortcut_new_visit">Nouvelle visite</string>
+    <string name="visit_place_search">Dans quel resto ?</string>
+    <string name="visit_place_today">Sortie prévue aujourd\'hui</string>
+    <string name="visit_place_last">Dernier resto ouvert</string>
     <string name="widget_title">Ce soir ?</string>
     <string name="widget_description">Un resto du carnet au hasard, ouvert à cette heure</string>
     <string name="widget_another">Un autre</string>

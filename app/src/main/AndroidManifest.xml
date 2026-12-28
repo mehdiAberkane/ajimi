@@ -18,6 +18,22 @@
     <!-- Ajouté par WorkManager pour les tâches au premier plan, qu'Ajimi n'utilise pas (AJI-13). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
+    <!-- Voir si le téléphone a une appli de cartes et de quoi appeler, pour les boutons du widget « Prochaine sortie » (AJI-158). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+    </queries>
+
     <application
         android:name=".AjimiApplication"
         android:allowBackup="false"
@@ -76,6 +92,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_tonight_info" />
+        </receiver>
+        <!-- Widget « Prochaine sortie » (AJI-158) : seuls le système et l'app lui envoient ses mises à jour. -->
+        <receiver
+            android:name=".widget.OutingWidget"
+            android:exported="false"
+            android:label="@string/outing_widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_outing_info" />
         </receiver>
         <!-- Photo prise avec l'appareil photo : un fichier temporaire dans le cache, effacé après import. -->
         <provider

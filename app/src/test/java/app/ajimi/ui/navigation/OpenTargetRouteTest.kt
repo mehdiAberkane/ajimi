@@ -49,4 +49,11 @@ class OpenTargetRouteTest {
         assertEquals(AchievementsRoute, openRoute(OpenTarget.Achievements, null))
         assertEquals(RestaurantRoute("paul"), openRoute(OpenTarget.Restaurant("paul"), null))
     }
+
+    @Test
+    fun `the shortcuts of the icon name their screen`() {
+        assertEquals(VisitPlaceRoute, openRoute(OpenTarget.NewVisit, null))
+        assertEquals(NearbyRoute, openRoute(OpenTarget.Nearby, null))
+        assertEquals(RestaurantEditRoute(), openRoute(OpenTarget.AddRestaurant, null))
+    }
 }

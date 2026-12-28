@@ -89,6 +89,10 @@ data object AchievementsRoute
 @Serializable
 data class VisitEditRoute(val restaurantId: String, val visitId: String? = null, val dateEpochDay: Long? = null)
 
+/** Le resto d'une nouvelle visite, à choisir (AJI-158). */
+@Serializable
+data object VisitPlaceRoute
+
 /** Les onglets de la barre du bas, dans leur ordre d'affichage. */
 enum class TopLevelTab(val route: Any, @param:StringRes val label: Int, val icon: ImageVector) {
     TO_TRY(ToTryRoute, R.string.tab_to_try, Icons.Outlined.Place),
