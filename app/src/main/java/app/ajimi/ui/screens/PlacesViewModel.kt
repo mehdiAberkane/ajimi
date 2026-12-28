@@ -65,6 +65,8 @@ class PlacesViewModel internal constructor(private val key: PlacesKey, val app: 
 
     fun findPlaces() = search.start()
 
+    fun retryUnresolved() = search.retryUnresolved()
+
     fun stopFinding() = search.stop()
 
     private val _dialog = MutableStateFlow<PlacesKeyDialog>(PlacesKeyDialog.Closed)

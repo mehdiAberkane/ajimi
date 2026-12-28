@@ -30,7 +30,7 @@ data class PlaceIdCounts(
     val unresolved: Int = 0,
 )
 
-/** @param later liens que Google demande de réessayer plus tard : ils restent dans la file. */
+/** @param later liens que Google n'a pas pu traiter cette fois : ils restent dans la file, après les autres. */
 data class PlaceIdBatch(val found: Int, val unresolved: Int, val later: Int)
 
 /** Le lot en cours, ou le dernier fini. */
@@ -62,6 +62,9 @@ class PlaceIdSearch(
     private val run = MutableStateFlow(PlaceIdRun())
     private var job: Job? = null
 
+    /** Remis à plus tard depuis l'ouverture de l'app : ils passent après les autres, sinon ils boucheraient la file. */
+    private val postponed = mutableSetOf<String>()
+
     val state: StateFlow<PlaceIdRun> = run.asStateFlow()
 
     val counts: Flow<PlaceIdCounts> = combine(dao.observeWithoutPlace(), refused) { links, refused ->
@@ -72,11 +75,14 @@ class PlaceIdSearch(
     }
 
     /** Lance un lot, sauf s'il y en a déjà un. */
-    fun start() {
+    fun start() = start {}
+
+    private fun start(before: suspend () -> Unit) {
         if (run.value.running) return
         run.value = PlaceIdRun(running = true)
         job = scope.launch {
             try {
+                before()
                 val batch = batch { done, total -> run.update { it.copy(done = done, total = total) } }
                 run.update { it.copy(running = false, last = batch) }
             } catch (e: IOException) {
@@ -88,6 +94,17 @@ class PlaceIdSearch(
         }
     }
 
+    /** Oublie les refus de Google, puis lance un lot : un lien refusé l'a peut-être été à tort (AJI-126). */
+    fun retryUnresolved() {
+        if (run.value.running) return
+        start {
+            mutex.withLock {
+                memory.save("")
+                refused.value = emptySet()
+            }
+        }
+    }
+
     fun stop() {
         job?.cancel()
     }
@@ -95,7 +112,8 @@ class PlaceIdSearch(
     /** Un lot d'au plus [BATCH] fiches. Lève les refus de Google, après avoir gardé ce qui était trouvé. */
     internal suspend fun batch(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): PlaceIdBatch = mutex.withLock {
         val apiKey = key() ?: throw PlacesRefusedException(PlacesRefusal.INVALID_KEY, PlacesApi.MAPS_TOOLS)
-        val queue = GooglePlace.pending(dao.observeWithoutPlace().first(), loadRefused(), BATCH)
+        val links = dao.observeWithoutPlace().first().sortedBy { it.memory in postponed }
+        val queue = GooglePlace.pending(links, loadRefused(), BATCH)
         var found = 0
         var unresolved = 0
         var later = 0
@@ -110,7 +128,10 @@ class PlaceIdSearch(
                         newlyRefused += link.memory
                         unresolved++
                     }
-                    Resolution.Later -> later++
+                    Resolution.Later -> {
+                        postponed += link.memory
+                        later++
+                    }
                 }
             }
             if (newlyRefused.isNotEmpty()) remember(newlyRefused)

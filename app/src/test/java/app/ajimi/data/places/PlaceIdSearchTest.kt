@@ -44,9 +44,14 @@ class PlaceIdSearchTest {
         var calls = 0
         var refuse = false
 
+        /** Le code des liens `…/mort…`. */
+        var deadCode = 3
+        var nonsense = false
+
         override suspend fun send(url: String, headers: Map<String, String>, body: String?): PlacesReply {
             calls++
             if (refuse) return PlacesReply(429, """{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}""")
+            if (nonsense) return PlacesReply(200, """{"autre":"forme"}""")
             val urls = Json.parseToJsonElement(body!!).jsonObject.getValue("urls").jsonArray.map { it.jsonPrimitive.content }
             asked += urls
             val entities = urls.joinToString(",") { link ->
@@ -56,7 +61,7 @@ class PlaceIdSearchTest {
                 }
             }
             val failures = urls.withIndex().filter { "mort" in it.value || "plus-tard" in it.value }.joinToString(",") { (i, link) ->
-                """"$i":{"code":${if ("mort" in link) 3 else 13},"message":"non"}"""
+                """"$i":{"code":${if ("mort" in link) deadCode else 13},"message":"non"}"""
             }
             return PlacesReply(200, """{"entities":[$entities],"failedRequests":{$failures}}""")
         }
@@ -131,6 +136,40 @@ class PlaceIdSearchTest {
         val refused = assertFailsWith<PlacesRefusedException> { search.batch() }
         assertEquals(PlacesRefusal.QUOTA, refused.reason)
         assertFailsWith<IOException> { search(key = null).batch() }
+    }
+
+    /** AJI-126 */
+    @Test
+    fun `a passing error marks nothing, and lets the other links go first`() = runTest {
+        phone.start()
+        repeat(PlaceIdSearch.BATCH) { add("Mort $it", "https://www.google.com/maps/place/mort$it", now = 1L + it) }
+        add("Bon", "https://www.google.com/maps/place/bon", now = 0)
+        val search = search()
+        google.nonsense = true
+        assertFailsWith<IOException> { search.batch() }
+        google.nonsense = false
+        // DEADLINE_EXCEEDED, PERMISSION_DENIED, RESOURCE_EXHAUSTED, UNAVAILABLE.
+        for (code in listOf(4, 7, 8, 14)) {
+            google.deadCode = code
+            assertEquals(0, search.batch().unresolved)
+        }
+        assertEquals(PlaceIdCounts(remaining = 100, unresolved = 0), search.counts.first(), "« Bon » a été trouvé malgré les autres")
+        assertEquals(null, memory.text)
+    }
+
+    @Test
+    fun `links refused before can be asked again`() = runTest {
+        phone.start()
+        add("Mort", "https://www.google.com/maps/place/mort", now = 1)
+        add("Mort aussi", "https://www.google.com/maps/place/mort2", now = 2)
+        val search = search()
+        search.batch()
+        assertEquals(PlaceIdCounts(remaining = 0, unresolved = 2), search.counts.first())
+        google.asked.clear()
+        search.retryUnresolved()
+        assertEquals(PlaceIdBatch(found = 0, unresolved = 2, later = 0), search.state.first { !it.running }.last)
+        assertEquals(2, google.asked.size)
+        assertEquals(PlaceIdCounts(remaining = 0, unresolved = 2), search.counts.first())
     }
 
     @Test

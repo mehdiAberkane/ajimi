@@ -67,6 +67,9 @@ private fun PlaceIdItem(viewModel: PlacesViewModel) {
                 Text(pluralStringResource(R.plurals.places_remaining, counts.remaining, counts.remaining))
                 if (counts.unresolved > 0) {
                     Text(pluralStringResource(R.plurals.places_unresolved, counts.unresolved, counts.unresolved))
+                    if (!run.running) {
+                        TextButton(onClick = viewModel::retryUnresolved) { Text(stringResource(R.string.places_retry)) }
+                    }
                 }
                 if (run.running) {
                     Text(stringResource(R.string.places_progress, run.done, run.total))
@@ -82,6 +85,7 @@ private fun PlaceIdItem(viewModel: PlacesViewModel) {
                 }
                 run.last?.takeIf { !run.running }?.let { last ->
                     Text(pluralStringResource(R.plurals.places_found, last.found, last.found))
+                    if (last.later > 0) Text(pluralStringResource(R.plurals.places_later, last.later, last.later))
                 }
                 run.failure?.takeIf { !run.running }?.let { failure ->
                     Text(stringResource(problemOf(failure).message), color = MaterialTheme.colorScheme.error)

@@ -70,7 +70,7 @@ sealed interface Resolution {
     /** Google ne relie ce lien à aucun lieu : inutile de le redemander. */
     data object Unknown : Resolution
 
-    /** Erreur passagère chez Google : à redemander. */
+    /** Erreur passagère chez Google, ou dont on ne sait rien : à redemander. */
     data object Later : Resolution
 }
 
@@ -116,14 +116,15 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
         val answer = parse(reply.body)
         val entities = answer?.get("entities") as? JsonArray
         val failures = answer?.get("failedRequests") as? JsonObject
+        // Ni résultat ni erreur : une panne, ou une réponse qui a changé de forme. Elle ne dit rien des liens (AJI-126).
+        if (entities == null && failures == null) throw IOException("Réponse illisible")
         return urls.indices.map { index ->
             val place = (entities?.getOrNull(index) as? JsonObject)?.string("place")?.removePrefix("places/")
             val code = ((failures?.get(index.toString()) as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull
             when {
                 place != null && GooglePlace.isId(place) -> Resolution.Found(place)
-                // INTERNAL : Google demande de réessayer ce lien plus tard.
-                code == "13" -> Resolution.Later
-                else -> Resolution.Unknown
+                code in FINAL_CODES -> Resolution.Unknown
+                else -> Resolution.Later
             }
         }
     }
@@ -195,6 +196,12 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
             "PRICE_LEVEL_EXPENSIVE" to 3,
             "PRICE_LEVEL_VERY_EXPENSIVE" to 4,
         )
+
+        /**
+         * INVALID_ARGUMENT et NOT_FOUND : c'est le lien qui ne va pas. Google ne dit pas quels codes il renvoie, ni lesquels
+         * sont définitifs (documentation lue le 28/12/2026) : tous les autres se redemandent.
+         */
+        private val FINAL_CODES = setOf("3", "5")
         private const val MAPS_TOOLS = "https://mapstools.googleapis.com"
         private const val PLACES = "https://places.googleapis.com/v1"
 
