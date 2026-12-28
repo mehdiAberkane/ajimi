@@ -673,6 +673,18 @@
     <string name="year_top_line">%1$d. %2$s — %3$s/10</string>
     <string name="year_dish">Plat de l\'année</string>
     <string name="year_dish_line">%1$s chez %2$s — %3$s/10</string>
+    <string name="booklet_list">Livret PDF</string>
+    <string name="booklet_year">Livret PDF de l\'année</string>
+    <string name="booklet_writing">Création du livret…</string>
+    <string name="booklet_done">Livret enregistré</string>
+    <string name="booklet_open">Ouvrir</string>
+    <string name="booklet_failed">Le livret n\'a pas pu être enregistré.</string>
+    <string name="booklet_no_reader">Aucune application pour lire un PDF.</string>
+    <plurals name="booklet_photos_left">
+        <item quantity="one">%1$d photo n\'y est pas : pas encore reçue sur ce téléphone, ou au-delà des %2$d que prend un livret.</item>
+        <item quantity="many">%1$d photos n\'y sont pas : pas encore reçues sur ce téléphone, ou au-delà des %2$d que prend un livret.</item>
+        <item quantity="other">%1$d photos n\'y sont pas : pas encore reçues sur ce téléphone, ou au-delà des %2$d que prend un livret.</item>
+    </plurals>
     <string name="year_share">Partager en image</string>
     <string name="stats_title">Statistiques</string>
     <string name="stats_explain">Le carnet en chiffres : restos, notes, budget, cuisines, top 10.</string>
@@ -808,13 +820,13 @@
     </plurals>
 
     <!-- Import des listes Google Maps (Takeout) -->
-    <string name="takeout_title">Importer depuis Google Maps</string>
-    <string name="takeout_explain">Récupère les restos de tes listes Google Maps enregistrées.</string>
-    <string name="takeout_how">Google ne permet pas de lire tes listes directement. Il faut d\'abord les exporter :\n\n1. Sur takeout.google.com, clique « Tout désélectionner ».\n2. Coche seulement « Enregistré », puis crée l\'exportation.\n3. Télécharge l\'archive reçue (.zip), puis choisis-la ci-dessous.\n\nTout se passe sur ce téléphone : rien n\'est envoyé ailleurs.</string>
-    <string name="takeout_pick">Choisir l\'archive Takeout</string>
-    <string name="takeout_nothing_found">Aucune liste Google Maps trouvée dans ces fichiers. Choisis l\'archive .zip de Takeout, ou les fichiers .csv du dossier « Enregistré ».</string>
+    <string name="takeout_title">Importer des restos</string>
+    <string name="takeout_explain">Depuis tes listes Google Maps enregistrées, ou un tableur (.csv).</string>
+    <string name="takeout_how">DEPUIS GOOGLE MAPS\nGoogle ne permet pas de lire tes listes directement. Il faut d\'abord les exporter :\n\n1. Sur takeout.google.com, clique « Tout désélectionner ».\n2. Coche seulement « Enregistré », puis crée l\'exportation.\n3. Télécharge l\'archive reçue (.zip), puis choisis-la ci-dessous.\n\nDEPUIS UN TABLEUR\nEnregistre-le au format CSV : une ligne par resto, et une première ligne de titres. Seule la colonne « Nom » est obligatoire ; « Adresse », « Cuisine », « Prix », « Tags », « Note », « Téléphone », « Lien »… sont reconnues. Le fichier restaurants.csv d\'une sauvegarde non chiffrée convient aussi.\n\nTout se passe sur ce téléphone : rien n\'est envoyé ailleurs.</string>
+    <string name="takeout_pick">Choisir un fichier</string>
+    <string name="takeout_nothing_found">Aucun resto trouvé dans ces fichiers. Choisis l\'archive .zip de Takeout, ou un .csv dont la première ligne a une colonne « Nom ». Un fichier Excel doit d\'abord être enregistré en CSV.</string>
     <string name="takeout_reading">Lecture des listes…</string>
-    <string name="takeout_choose">Pour chaque liste, choisis où vont ses lieux. Google n\'indique pas si un lieu est un restaurant : laisse de côté les listes qui n\'en contiennent pas.</string>
+    <string name="takeout_choose">Pour chaque liste, choisis où vont ses lieux. Dans une liste Google Maps, rien n\'indique pas si un lieu est un restaurant : laisse de côté les listes qui n\'en contiennent pas.</string>
     <string name="takeout_to_try">À tester</string>
     <string name="takeout_tried">Testés</string>
     <string name="takeout_ignore">Ignorer</string>
@@ -822,6 +834,11 @@
         <item quantity="one">%1$d lieu</item>
         <item quantity="many">%1$d lieux</item>
         <item quantity="other">%1$d lieux</item>
+    </plurals>
+    <plurals name="takeout_rows_skipped">
+        <item quantity="one">%1$d ligne sans nom, laissée de côté</item>
+        <item quantity="many">%1$d lignes sans nom, laissées de côté</item>
+        <item quantity="other">%1$d lignes sans nom, laissées de côté</item>
     </plurals>
     <plurals name="takeout_unreadable">
         <item quantity="one">%1$d fichier n\'a pas pu être lu.</item>
@@ -856,8 +873,9 @@
         <item quantity="other">%1$d lieux dont la fiche a été supprimée du carnet, pas recréés</item>
     </plurals>
     <string name="takeout_same_name_title">Même nom que dans le carnet</string>
-    <string name="takeout_same_name_explain">Ces lieux portent le nom d\'une fiche du carnet, sans position pour les comparer. Un autre lieu aura sa propre fiche.</string>
+    <string name="takeout_same_name_explain">Ces lieux portent le nom d\'une fiche du carnet, sans de quoi savoir si c\'est le même. Un autre lieu aura sa propre fiche.</string>
     <string name="takeout_same_name_address">Dans le carnet : %1$s</string>
+    <string name="takeout_same_name_file">Dans le fichier : %1$s</string>
     <string name="takeout_same_name_no_address">Dans le carnet : fiche sans adresse</string>
     <string name="takeout_same_name_same">C\'est le même</string>
     <string name="takeout_same_name_other">Un autre lieu</string>
@@ -868,7 +886,7 @@
     <string name="takeout_importing">Import en cours : %1$d / %2$d. Tu peux quitter cet écran, mais garde l\'application ouverte.</string>
     <string name="takeout_done">Import terminé. Les fiches arrivent aussi sur les autres téléphones du carnet à la prochaine synchro.</string>
     <string name="takeout_failed">L\'import s\'est arrêté. Ce qui a déjà été importé est gardé : relance l\'import, il ne créera pas de doublons.</string>
-    <string name="takeout_again">Importer d\'autres listes</string>
+    <string name="takeout_again">Importer d\'autres restos</string>
     <string name="visit_date_unknown">Date inconnue</string>
     <string name="restaurant_hours">Horaires</string>
     <string name="restaurant_hours_help">Ex. : Lu-Ve 12h-14h30, 19h-22h30 ; Sa 19h-23h</string>

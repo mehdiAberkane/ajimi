@@ -72,6 +72,10 @@ object TakeoutImportPlanner {
         }
     }
 
+    /** Un tableur ne contient que des restos : à tester, sauf si son nom dit autre chose. */
+    fun guess(list: SavedList): ListDestination =
+        guess(list.name).let { if (list.isTable && it == ListDestination.IGNORE) ListDestination.TO_TRY else it }
+
     /** Ce que l'on sait d'un lieu face au carnet. */
     private sealed interface Match {
         data class Known(val restaurant: ExistingRestaurant) : Match
@@ -90,10 +94,12 @@ object TakeoutImportPlanner {
 
         fun match(place: SavedPlace): Match {
             val link = link(place.url)
-            byLink[link]?.let { return Match.Known(it) }
-            if (link in discarded) return Match.Discarded
-            val spot = NearbyCandidate(place.key, null, null, place.url)
             val hasCid = GoogleSavedLists.cid(place.url) != null
+            // Dans un tableur, deux restos peuvent avoir le même site (une chaîne) : le nom doit suivre.
+            byLink[link]?.takeIf { place.fields == null || hasCid || TextKey.of(it.name) == TextKey.of(place.name) }
+                ?.let { return Match.Known(it) }
+            if (link in discarded) return Match.Discarded
+            val spot = NearbyCandidate(place.key, place.fields?.latitude, place.fields?.longitude, place.url)
             var unsure: ExistingRestaurant? = null
             for (candidate in byName[TextKey.of(place.name)].orEmpty()) {
                 // Deux identifiants Google différents : deux lieux.
@@ -102,11 +108,17 @@ object TakeoutImportPlanner {
                 when (Duplicates.sameSpot(spot, there)) {
                     true -> return Match.Known(candidate)
                     false -> Unit
-                    null -> unsure = unsure ?: candidate
+                    null -> if (sameAddress(place, candidate)) return Match.Known(candidate) else unsure = unsure ?: candidate
                 }
             }
             return unsure?.let { Match.Unsure(it) } ?: Match.New
         }
+    }
+
+    /** Le tableur dit la même adresse que la fiche, ou ni l'un ni l'autre n'en a : relu tel quel, il ne pose pas de question. */
+    private fun sameAddress(place: SavedPlace, existing: ExistingRestaurant): Boolean {
+        val fields = place.fields ?: return false
+        return TextKey.of(fields.address.ifEmpty { fields.district }) == TextKey.of(existing.address)
     }
 
     /** @param answers pour chaque [SavedPlace.key] déjà tranchée : est-ce la fiche du carnet ? */

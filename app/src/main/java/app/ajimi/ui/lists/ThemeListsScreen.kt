@@ -39,6 +39,7 @@ import app.ajimi.data.UndoInbox
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.lists.ThemeLists
+import app.ajimi.ui.booklet.rememberBookletExport
 import app.ajimi.ui.components.EmptyState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,6 +69,7 @@ class ThemeListsViewModel @Inject constructor(private val repository: ThemeListR
 @Composable
 fun ThemeListsScreen(viewModel: ThemeListsViewModel = hiltViewModel()) {
     val lists = viewModel.lists.collectAsStateWithLifecycle().value ?: return
+    val booklet = rememberBookletExport()
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     if (lists.isEmpty()) {
@@ -81,6 +83,9 @@ fun ThemeListsScreen(viewModel: ThemeListsViewModel = hiltViewModel()) {
                 supportingContent = { Text(pluralStringResource(R.plurals.lists_count, list.count, list.count)) },
                 trailingContent = {
                     Row {
+                        if (list.count > 0) {
+                            TextButton(onClick = { booklet.ofList(list.id, list.name) }) { Text(stringResource(R.string.booklet_list)) }
+                        }
                         IconButton(onClick = { renaming = list.id }) {
                             Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.lists_rename))
                         }

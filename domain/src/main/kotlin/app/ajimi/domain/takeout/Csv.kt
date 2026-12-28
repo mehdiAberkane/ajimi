@@ -1,12 +1,12 @@
 package app.ajimi.domain.takeout
 
 /**
- * Un lecteur CSV (RFC 4180) : virgules, champs entre guillemets, `""` pour un guillemet,
+ * Un lecteur CSV (RFC 4180) : virgules par défaut, champs entre guillemets, `""` pour un guillemet,
  * retours à la ligne dans un champ, fins de ligne `\n` ou `\r\n`.
  */
 internal object Csv {
     /** Les lignes de [text], au plus [maxRows] ; @return `null` si le fichier en a davantage. */
-    fun parse(text: String, maxRows: Int): List<List<String>>? {
+    fun parse(text: String, maxRows: Int, separator: Char = ','): List<List<String>>? {
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()
         val field = StringBuilder()
@@ -39,7 +39,7 @@ internal object Csv {
             } else {
                 when (c) {
                     '"' -> quoted = true
-                    ',' -> endField()
+                    separator -> endField()
                     '\r' -> if (text.getOrNull(i + 1) != '\n' && !endRow()) return null
                     '\n' -> if (!endRow()) return null
                     else -> field.append(c)

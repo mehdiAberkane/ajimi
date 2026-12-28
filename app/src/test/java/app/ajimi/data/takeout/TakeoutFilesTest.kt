@@ -67,4 +67,27 @@ class TakeoutFilesTest {
         assertEquals(10, ByteArray(10).inputStream().readAtMost(10)!!.size)
         assertNull(ByteArray(11).inputStream().readAtMost(10))
     }
+
+    @Test
+    fun `a spreadsheet keeps its accents whatever wrote it, alone or in a backup`() = runTest {
+        val table = "Nom;Adresse\nCafé Zoé;1 rue de l'Été\n"
+        fun bytes(name: String, charset: java.nio.charset.Charset) =
+            Uri.fromFile(File(dir, name).apply { writeBytes(table.toByteArray(charset)) })
+        val read = takeout.read(
+            listOf(
+                bytes("utf8.csv", Charsets.UTF_8),
+                bytes("windows.csv", charset("windows-1252")),
+                bytes("utf16.csv", Charsets.UTF_16),
+                zip("ajimi.zip", "restaurants.csv" to table, "visites.csv" to "Restaurant;Date;Plat\nx;y;z\n"),
+                zip("takeout.zip", "Takeout/YouTube/abonnements.csv" to "Titre;Adresse\nUne chaîne;x\n"),
+            ),
+        )
+        assertEquals(
+            List(4) {
+                "Café Zoé" to "1 rue de l'Été"
+            },
+            read.lists.map { it.places.single().fields!! }.map { it.name to it.address },
+        )
+        assertEquals(1, read.unreadable)
+    }
 }

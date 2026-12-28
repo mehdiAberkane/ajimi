@@ -71,7 +71,7 @@ class TakeoutImporter @Inject constructor(
     private suspend fun create(new: NewRestaurant) {
         val id = restaurants.save(
             id = null,
-            fields = RestaurantFields(
+            fields = new.place.fields ?: RestaurantFields(
                 name = new.place.name,
                 address = "",
                 district = "",
