@@ -34,6 +34,7 @@ import app.ajimi.domain.stats.Overview
 import app.ajimi.domain.stats.PersonalStats
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.components.Shown
+import app.ajimi.ui.components.touchRow
 
 @Composable
 fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
@@ -73,7 +74,7 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
         Section(R.string.stats_top) {
             if (stats.top.isEmpty()) Text(stringResource(R.string.stats_top_empty))
             stats.top.forEachIndexed { index, r ->
-                Row(Modifier.fillMaxWidth().clickable { onOpen(r.restaurantId) }.padding(vertical = 4.dp)) {
+                Row(Modifier.touchRow().clickable { onOpen(r.restaurantId) }, verticalAlignment = Alignment.CenterVertically) {
                     Text("${index + 1}.", modifier = Modifier.width(32.dp))
                     Text(r.name, modifier = Modifier.weight(1f))
                     Text(stringResource(R.string.average_out_of_ten, Shown.score(r.average)), color = MaterialTheme.colorScheme.primary)
@@ -83,7 +84,7 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
         if (stats.regulars.isNotEmpty()) {
             Section(R.string.stats_regulars) {
                 stats.regulars.forEach { r ->
-                    Row(Modifier.fillMaxWidth().clickable { onOpen(r.restaurantId) }.padding(vertical = 4.dp)) {
+                    Row(Modifier.touchRow().clickable { onOpen(r.restaurantId) }, verticalAlignment = Alignment.CenterVertically) {
                         Text(r.name, modifier = Modifier.weight(1f))
                         Text(pluralStringResource(R.plurals.visit_count, r.visits, r.visits), color = MaterialTheme.colorScheme.primary)
                     }
@@ -208,7 +209,7 @@ private fun Gaps(stats: PersonalStats, others: List<String>, onOpen: (String) ->
         if (stats.disagreements.isNotEmpty()) {
             Text(stringResource(R.string.stats_disagreements), style = MaterialTheme.typography.labelLarge)
             stats.disagreements.forEach { d ->
-                Row(Modifier.fillMaxWidth().clickable { onOpen(d.restaurantId) }.padding(vertical = 4.dp)) {
+                Row(Modifier.touchRow().clickable { onOpen(d.restaurantId) }, verticalAlignment = Alignment.CenterVertically) {
                     Text(d.name, modifier = Modifier.weight(1f))
                     Text(
                         stringResource(

@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +37,7 @@ import app.ajimi.data.places.PlaceInfo
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.ui.components.AppLanguage
+import app.ajimi.ui.components.spokenPrice
 
 /**
  * Le bloc « Selon Google » (AJI-106) : affiché tel que Google le donne, jamais enregistré, jamais sur la carte.
@@ -99,15 +102,16 @@ private fun PlaceDetails(info: PlaceInfo) {
         runCatching { context.startActivity(intent) }.onFailure { Toast.makeText(context, error, Toast.LENGTH_SHORT).show() }
     }
     if (info.closed) Text(stringResource(R.string.google_info_closed), color = MaterialTheme.colorScheme.error)
-    val summary = listOfNotNull(
-        info.type.takeIf { it.isNotEmpty() },
-        info.priceLevel?.let { "€".repeat(it) },
-        info.rating?.let { rating ->
-            val count = pluralStringResource(R.plurals.google_info_reviews, info.ratingCount, info.ratingCount)
-            "★ " + String.format(AppLanguage.locale, "%.1f", rating) + " ($count)"
-        },
-    ).joinToString(" · ")
-    if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyMedium)
+    val rating = info.rating?.let { rating ->
+        val count = pluralStringResource(R.plurals.google_info_reviews, info.ratingCount, info.ratingCount)
+        "★ " + String.format(AppLanguage.locale, "%.1f", rating) + " ($count)"
+    }
+    val type = info.type.takeIf { it.isNotEmpty() }
+    val summary = listOfNotNull(type, info.priceLevel?.let { "€".repeat(it) }, rating).joinToString(" · ")
+    val spoken = listOfNotNull(type, info.priceLevel?.let { spokenPrice(it) }, rating).joinToString(", ")
+    if (summary.isNotEmpty()) {
+        Text(summary, Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodyMedium)
+    }
     if (info.address.isNotEmpty()) Text(info.address, style = MaterialTheme.typography.bodyMedium)
     if (info.hours.isNotEmpty()) {
         Column {

@@ -53,7 +53,9 @@ import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.ui.components.ConfirmLeave
 import app.ajimi.ui.components.LongForm
+import app.ajimi.ui.components.SpokenText
 import app.ajimi.ui.components.rememberFieldFocus
+import app.ajimi.ui.components.spokenPrice
 import app.ajimi.ui.cuisine.CuisineField
 
 @Composable
@@ -154,7 +156,13 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
                     icon = {},
                 ) {
                     val unknown = stringResource(R.string.restaurant_price_unknown)
-                    if (level == null) Text("?", Modifier.semantics { contentDescription = unknown }) else Text(priceLabel(level))
+                    if (level ==
+                        null
+                    ) {
+                        Text("?", Modifier.semantics { contentDescription = unknown })
+                    } else {
+                        SpokenText(priceLabel(level), spokenPrice(level))
+                    }
                 }
             }
         }

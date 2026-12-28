@@ -5,7 +5,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_background"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingStart="12dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -25,25 +28,32 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <TextView
+        <!-- 48 dp à toucher, autour d'un bouton qui garde sa taille. -->
+        <FrameLayout
             android:id="@+id/widget_another"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/widget_button"
-            android:paddingStart="14dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="6dp"
-            android:text="@string/widget_another"
-            android:textColor="@color/widget_on_accent"
-            android:textSize="14sp" />
+            android:layout_height="48dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:background="@drawable/widget_button"
+                android:paddingStart="14dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="6dp"
+                android:text="@string/widget_another"
+                android:textColor="@color/widget_on_accent"
+                android:textSize="14sp" />
+        </FrameLayout>
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/widget_pick"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="2dp"
         android:layout_weight="1"
         android:background="@drawable/widget_card"
         android:gravity="center_vertical"

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -17,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +29,7 @@ import app.ajimi.domain.stats.YearReview
 import app.ajimi.ui.booklet.rememberBookletExport
 import app.ajimi.ui.components.AppLanguage
 import app.ajimi.ui.components.Shown
+import app.ajimi.ui.components.touchRow
 import app.ajimi.ui.restaurant.ShareColors
 import app.ajimi.ui.restaurant.ShareRestaurant
 import kotlinx.coroutines.launch
@@ -107,7 +110,7 @@ internal fun YearReviewCard(state: YearReviewState, onSelect: (Int) -> Unit, onO
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 YearReviewText.top(context, review).zip(review.top).forEach { (line, r) ->
-                    Text(line, Modifier.fillMaxWidth().clickable { onOpen(r.restaurantId) }.padding(vertical = 2.dp))
+                    Text(line, Modifier.touchRow().clickable { onOpen(r.restaurantId) }.wrapContentHeight(Alignment.CenterVertically))
                 }
             }
             YearReviewText.dish(context, review)?.let {

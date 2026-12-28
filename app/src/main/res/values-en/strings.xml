@@ -62,6 +62,11 @@
     <string name="outing_title">Outing</string>
     <string name="outing_plan">Plan an outing</string>
     <string name="calendar_today">Today</string>
+    <string name="price_spoken">price %1$d out of 4</string>
+    <plurals name="outing_day_count">
+        <item quantity="one">%1$d outing planned</item>
+        <item quantity="other">%1$d outings planned</item>
+    </plurals>
     <string name="outing_none">Nothing planned that day.</string>
     <string name="outing_untitled">Outing</string>
     <string name="outing_previous_month">Previous month</string>
