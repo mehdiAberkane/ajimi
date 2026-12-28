@@ -188,9 +188,11 @@ class FirebaseSyncBackendTest {
         assertEquals(200, raw(b, newer, seal(newer).also { it[0] = 2 }))
         val pulled = a.backend.pull(null)
         assertEquals(1, pulled.newer)
+        assertEquals(pulled.cursor, a.backend.saved(pulled.cursor))
         val again = a.backend.pull(pulled.cursor)
         assertEquals(1, again.newer)
-        b.backend.pull(null)
+        a.backend.saved(again.cursor)
+        b.pullAll()
         assertNull(a.backend.compactionPoint(), "rien ne sera effacé avant la mise à jour")
         assertFalse("commit" in a.requests)
     }
@@ -204,7 +206,72 @@ class FirebaseSyncBackendTest {
             all += page.envelopes
             position = page.cursor
         } while (page.more)
-        return all to position
+        return all to backend.saved(checkNotNull(position))
+    }
+
+    /** 250 entrées arrivées une par seconde depuis [from]. */
+    private fun longHistory(from: Instant): List<SyncEnvelope> {
+        val history = List(250) { a.entry("Resto $it") }
+        val writes = history.mapIndexed { i, entry ->
+            Write(
+                "$root/journal/${entry.id}",
+                mapOf(
+                    "authorId" to entry.authorId,
+                    "deviceId" to a.uid,
+                    "hlc" to entry.hlc,
+                    "schemaVersion" to 1,
+                    "body" to seal(entry),
+                    "receivedAt" to from.plusSeconds(i.toLong()),
+                ),
+            )
+        }
+        assertEquals(200, firestore.console.commit(*writes.toTypedArray()))
+        return history
+    }
+
+    /** AJI-116 : coupé juste après la dernière page, avant d'avoir enregistré sa position. */
+    @Test
+    fun `a pull cut after its last page, then a compaction, loses nothing`() = runTest {
+        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        val daysAgo = Instant.now().minusSeconds(3 * 86_400)
+        val history = longHistory(daysAgo)
+        a.pullAll()
+        val first = b.backend.pull(null, max = 100)
+        val second = b.backend.pull(first.cursor, max = 100)
+        val last = b.backend.pull(second.cursor, max = 100)
+        assertEquals(listOf(100, 100, 50), listOf(first, second, last).map { it.envelopes.size })
+        assertFalse("commit" in b.requests, "rien n'est dit lu tant que la position n'est pas enregistrée")
+        assertNull(a.backend.compactionPoint(), "la compaction attend")
+
+        // Même si le journal est effacé quand même, la reprise s'en aperçoit et lit l'instantané.
+        assertTrue(a.backend.publishSnapshot(history, daysAgo.plusSeconds(3600)))
+        a.backend.purgeCovered(500)
+        assertEquals(0, firestore.console.below(root).count { "/journal/" in it })
+        val (resumed, position) = b.pullAll(second.cursor)
+        assertEquals(history.toSet(), (first.envelopes + second.envelopes + resumed).toSet())
+        assertNotNull(a.backend.compactionPoint(), "b a tout lu, et l'a dit")
+        assertEquals(emptyList(), b.pullAll(position).first, "l'instantané n'est pas relu")
+    }
+
+    @Test
+    fun `a pull cut into pages goes on where it was when the snapshot stops before it`() = runTest {
+        assertEquals(200, firestore.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
+        val daysAgo = Instant.now().minusSeconds(3 * 86_400)
+        val history = longHistory(daysAgo)
+        val first = b.backend.pull(null, max = 100)
+        assertTrue(a.backend.publishSnapshot(history.take(50), daysAgo.plusSeconds(50)))
+        assertEquals(history.drop(100).toSet(), b.pullAll(first.cursor).first.toSet())
+    }
+
+    @Test
+    fun `not being able to say what was read is no failure, and is said again next time`() = runTest {
+        val (_, cursor) = a.pullAll()
+        val read = b.backend.pull(null).cursor
+        b.network = Network.REQUEST_LOST
+        assertEquals(read, b.backend.saved(read))
+        b.network = Network.OK
+        assertTrue(b.backend.saved(read) != read)
+        assertEquals(cursor, a.backend.saved(cursor!!), "déjà dit : pas d'autre écriture avant six heures")
     }
 
     @Test
@@ -375,6 +442,7 @@ class FirebaseSyncBackendTest {
         entries.chunked(500).forEach { assertEquals(emptySet(), a.backend.push(it)) }
         assertTrue(a.requests.size <= 15, "${a.requests.size} demandes")
         val pulled = b.backend.pull(null)
+        b.backend.saved(pulled.cursor)
         assertEquals(entries.map { it.id }.sorted(), pulled.envelopes.map { it.id }.sorted())
         // Plus l'instantané éventuel, lu au début, et « tout lu jusque-là », dit à la fin (AJI-110).
         assertEquals(26, b.requests.size)

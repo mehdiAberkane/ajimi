@@ -41,7 +41,8 @@ class SyncEngineTest {
         val clock = HlcClock(member, wall)
         private val applier = JournalApplier(store, notebook)
         val writer = JournalWriter(applier, clock, notebook, member)
-        private var cursor: SyncCursor? = null
+        var cursor: SyncCursor? = null
+            private set
         val engine = SyncEngine(
             backend,
             applier,
@@ -98,6 +99,39 @@ class SyncEngineTest {
             assertEquals(25, b.store.entries.size)
             assertTrue(b.store.transactions < 25, "par lots, pas une transaction par entrée")
         }
+    }
+
+    /** AJI-116 : les autres peuvent effacer ce que ce téléphone dit avoir lu. */
+    @Test
+    fun `the transport is told what was read once it is applied and saved, and only at the end`() = runTest {
+        val shared = InMemorySyncBackend()
+        val a = Phone("member-a", notebook, shared) { 1_000L }
+        repeat(25) { i -> a.writer.write(EntityType.RESTAURANT, "r$i", buildJsonObject { put("name", "Resto $i") }) }
+        a.engine.run()
+
+        lateinit var b: Phone
+        val told = mutableListOf<Triple<SyncCursor, SyncCursor?, Int>>()
+        val paged = object : SyncBackend by shared {
+            override suspend fun pull(since: SyncCursor?, max: Int): PullResult {
+                val from = since?.value?.toInt() ?: 0
+                val all = shared.pull(null).envelopes
+                return PullResult(all.drop(from).take(10), SyncCursor("${minOf(from + 10, all.size)}"), more = from + 10 < all.size)
+            }
+
+            override suspend fun saved(cursor: SyncCursor): SyncCursor {
+                told += Triple(cursor, b.cursor, b.store.entries.size)
+                return SyncCursor(cursor.value + " dit")
+            }
+        }
+        val flaky = Flaky(paged, pages = 2)
+        b = Phone("member-b", notebook, flaky) { 1_000L }
+        assertTrue(runCatching { b.engine.run() }.isFailure)
+        assertEquals(emptyList(), told, "coupée avant la fin : rien n'est dit")
+
+        flaky.pages = Int.MAX_VALUE
+        b.engine.run()
+        assertEquals(listOf(Triple(SyncCursor("25"), SyncCursor("25") as SyncCursor?, 25)), told)
+        assertEquals(SyncCursor("25 dit"), b.cursor, "ce que rend le transport est enregistré")
     }
 
     @Test

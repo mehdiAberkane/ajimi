@@ -79,6 +79,7 @@ class SyncEngine(
         var applied = 0
         var rejected = 0
         var newer = 0
+        var more: Boolean
         do {
             val page = backend.pull(cursor, pageSize)
             received += page.envelopes.size + page.rejected
@@ -112,7 +113,10 @@ class SyncEngine(
             if (refused.isNotEmpty()) cursors.refused(refused)
             cursors.save(page.cursor)
             cursor = page.cursor
-        } while (page.more && !stuck)
+            more = page.more
+        } while (more && !stuck)
+        // Après l'enregistrement, jamais avant : les autres peuvent alors effacer ce que ce téléphone a lu (AJI-116).
+        if (!more) backend.saved(cursor).let { if (it != cursor) cursors.save(it) }
         return SyncReport(
             pushed = pushed,
             received = received,
