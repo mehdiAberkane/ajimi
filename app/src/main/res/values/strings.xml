@@ -225,6 +225,11 @@
     <string name="devices_unnamed">Nouvelle personne</string>
     <string name="devices_added">Ajouté le %1$s</string>
     <string name="devices_this_one">Ce téléphone</string>
+    <string name="devices_seen">À jour jusqu\'au %1$s</string>
+    <string name="devices_never_seen">N\'a pas encore dit où il en est</string>
+    <string name="devices_holds_back">Tant qu\'il n\'a pas tout lu, les vieux changements restent en ligne et prennent de la place.</string>
+    <string name="devices_silent">Sans nouvelles depuis plus de 30 jours. S\'il est perdu, remplacé ou réinitialisé, retire-le. S\'il sert encore, ouvre Ajimi dessus et vérifie que l\'app est à jour.</string>
+    <string name="devices_silent_ask_owner">Sans nouvelles depuis plus de 30 jours. S\'il ne sert plus, son membre ou le propriétaire du carnet peut le retirer.</string>
     <string name="devices_invite">Inviter un téléphone</string>
     <string name="devices_invite_new">Inviter une nouvelle personne</string>
     <string name="devices_owner_only">Seul le propriétaire du carnet peut inviter une autre personne ou retirer son téléphone.</string>
