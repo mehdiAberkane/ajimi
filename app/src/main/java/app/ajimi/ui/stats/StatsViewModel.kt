@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import javax.inject.Inject
@@ -78,9 +79,13 @@ class StatsViewModel @Inject constructor(
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
 ) : ViewModel() {
+    // Les deux plus grosses lectures, faites une fois pour les statistiques et « Notre année » (AJI-136).
+    private val visits = visitDao.observeAllForStats().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    private val visitRatings = visitDao.observeAllVisitRatings().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
     val state: StateFlow<StatsState> = combine(
-        visitDao.observeAllForStats(),
-        visitDao.observeAllVisitRatings(),
+        visits,
+        visitRatings,
         memberDao.observeActive(),
         observeNotebookStatus(),
         restaurantDao.observeForStats(),
@@ -92,8 +97,8 @@ class StatsViewModel @Inject constructor(
     private val selectedYear = MutableStateFlow<Int?>(null)
 
     val year: StateFlow<YearReviewState> = combine(
-        visitDao.observeAllForStats(),
-        visitDao.observeAllVisitRatings(),
+        visits,
+        visitRatings,
         visitDao.observeAllDishesForStats(),
         visitDao.observeAllDishRatings(),
         selectedYear,

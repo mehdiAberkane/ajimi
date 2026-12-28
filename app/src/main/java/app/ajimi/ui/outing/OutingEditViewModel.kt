@@ -25,7 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -130,9 +129,7 @@ class OutingEditViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            all = restaurants.observeLists().first().let { lists ->
-                (lists.toTry + lists.tried).map { RestaurantChoice(it.restaurant.id, it.restaurant.name) }
-            }
+            all = restaurants.names().map { RestaurantChoice(it.id, it.name) }
             form.restored?.let {
                 mutable.value = it.toState()
                 return@launch

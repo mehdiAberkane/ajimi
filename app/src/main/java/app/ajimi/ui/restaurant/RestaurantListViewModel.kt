@@ -54,6 +54,8 @@ data class RestaurantListState(
     /** Au moins un resto dans le carnet, testé ou non : il y a de quoi chercher. */
     val hasRestaurants: Boolean,
     val filter: RestaurantFilter = RestaurantFilter(),
+    /** Le type de chaque resto du carnet, pour prévenir avant d'en remplacer un. */
+    val cuisineOf: Map<String, String> = emptyMap(),
 ) {
     fun tab(tried: Boolean): TabView = if (tried) this.tried else toTry
 }
@@ -126,16 +128,6 @@ class RestaurantListViewModel @Inject constructor(
     val cuisines: StateFlow<List<Cuisine>> = cuisineRepository.observe()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** Le type de chaque resto du carnet, pour prévenir avant d'en remplacer un. */
-    private val cuisineOf = repository.observeLists().map { lists ->
-        (lists.toTry + lists.tried).associate {
-            it.restaurant.id to
-                it.restaurant.cuisine
-        }
-    }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-
     @OptIn(ExperimentalCoroutinesApi::class)
     private val filterIds = withPersonId.flatMapLatest { id ->
         if (id == null) flowOf(null) else persons.observeRestaurantIds(id)
@@ -158,6 +150,7 @@ class RestaurantListViewModel @Inject constructor(
             withPerson = people.firstOrNull { it.id == personId },
             hasRestaurants = lists.toTry.isNotEmpty() || lists.tried.isNotEmpty(),
             filter = chosen,
+            cuisineOf = (lists.toTry + lists.tried).associate { it.restaurant.id to it.restaurant.cuisine },
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -209,8 +202,11 @@ class RestaurantListViewModel @Inject constructor(
 
     fun clearSelection() = mutableSelection.update { if (it.busy) it else Selection() }
 
-    /** Les restos cochés qui ont déjà un autre type que [name]. */
-    fun replaced(name: String): Int = Cuisines.replaced(selection.value.ids.associateWith { cuisineOf.value[it].orEmpty() }, name)
+    /** Les restos cochés qui ont déjà un autre type que [name]. Ils viennent de la liste affichée : elle est donc lue. */
+    fun replaced(name: String): Int {
+        val cuisineOf = state.value?.cuisineOf.orEmpty()
+        return Cuisines.replaced(selection.value.ids.associateWith { cuisineOf[it].orEmpty() }, name)
+    }
 
     /** Donne le type [name] aux restos cochés ; avec [keepExisting], ceux qui en ont déjà un le gardent. */
     fun assign(name: String, keepExisting: Boolean) {
