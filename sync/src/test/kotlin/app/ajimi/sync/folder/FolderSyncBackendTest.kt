@@ -71,6 +71,88 @@ class FolderSyncBackendTest {
         assertEquals(listOf("a1"), phoneB.pull(first.cursor).envelopes.map { it.id })
     }
 
+    /** AJI-120 */
+    @Test
+    fun `a big push is cut into files the others can read, and an impossible entry is held back`() = runTest {
+        val sent = List(500) { envelope("a$it", "member-a", it + 1L).copy(body = "é\"".repeat(6_700)) }
+        val huge = envelope("trop", "member-a", 600).copy(body = "x".repeat(5 * 1024 * 1024))
+        assertEquals(setOf("trop"), phoneA.push(sent + huge))
+        val files = authorDir("member-a").listFiles()!!
+        assertTrue(files.size > 1 && files.all { it.length() <= FolderSyncBackend.TARGET_BATCH_BYTES + 1 }, "${files.map { it.length() }}")
+        assertEquals(sent, phoneB.pull(null).envelopes)
+        phoneA.push(sent)
+        assertEquals(files.size, authorDir("member-a").list()!!.size, "renvoyé, coupé pareil")
+    }
+
+    private val day = 86_400_000L
+
+    @Test
+    fun `the position stays small over the years, and a very late file is still read`() = runTest {
+        val years = 1_700_000_000_000L
+        repeat(1_000) { phoneA.push(listOf(envelope("a$it", "member-a", years + it * day))) }
+        var cursor: SyncCursor? = null
+        val read = mutableListOf<String>()
+        do {
+            val page = phoneB.pull(cursor, max = 70)
+            read += page.envelopes.map { it.id }
+            cursor = page.cursor
+        } while (page.more)
+        assertEquals(List(1_000) { "a$it" }.toSet(), read.toSet())
+        assertEquals(1_000, read.size)
+        assertTrue(cursor!!.value.length < 8_000, "${cursor.value.length} caractères, au lieu de 58 000")
+        assertEquals(emptyList(), phoneB.pull(cursor).envelopes)
+
+        // Un téléphone resté deux ans hors ligne : seule sa tranche est relue.
+        phoneA.push(listOf(envelope("tard", "member-a", years + 100 * day + 1)))
+        val late = phoneB.pull(cursor)
+        assertTrue("tard" in late.envelopes.map { it.id })
+        assertTrue(late.envelopes.size <= 13, "${late.envelopes.size} entrées relues")
+        assertEquals(emptyList(), phoneB.pull(late.cursor).envelopes)
+    }
+
+    @Test
+    fun `a position from an older version is understood, then shortened`() = runTest {
+        val years = 1_700_000_000_000L
+        repeat(100) { phoneA.push(listOf(envelope("a$it", "member-a", years + it * day))) }
+        val old = authorDir("member-a").list()!!.sorted().joinToString("\n") { "member-a/$it" }
+        val page = phoneB.pull(SyncCursor(old))
+        assertEquals(emptyList(), page.envelopes)
+        assertTrue(page.cursor.value.length < old.length / 2)
+    }
+
+    @Test
+    fun `a damaged file in an old slice is retried without reading its neighbours again`() = runTest {
+        val years = 1_700_000_000_000L
+        repeat(60) { phoneA.push(listOf(envelope("a$it", "member-a", years + it * day))) }
+        val damaged = authorDir("member-a").listFiles()!!.sorted()[5]
+        val whole = damaged.readText()
+        damaged.writeText("[{")
+        val first = phoneB.pull(null)
+        assertEquals(59, first.envelopes.size)
+        assertEquals(emptyList(), phoneB.pull(first.cursor).envelopes)
+        damaged.writeText(whole)
+        assertEquals(listOf("a5"), phoneB.pull(first.cursor).envelopes.map { it.id })
+    }
+
+    @Test
+    fun `a folder that is empty for a moment does not make everything be read again`() = runTest {
+        phoneA.push(listOf(envelope("a1", "member-a", 1)))
+        val cursor = phoneB.pull(null).cursor
+        val journal = File(dir, "ajimi/$notebook/journal")
+        val away = File(dir, "ailleurs")
+        assertTrue(journal.renameTo(away))
+        assertEquals(cursor, phoneB.pull(cursor).cursor)
+        assertTrue(away.renameTo(journal))
+        assertEquals(emptyList(), phoneB.pull(cursor).envelopes)
+    }
+
+    @Test
+    fun `only the latest files of an author are read when there are too many`() = runTest {
+        repeat(5) { phoneA.push(listOf(envelope("a$it", "member-a", it + 1L))) }
+        val bounded = FolderSyncBackend(DirectoryFileStore(dir), notebook, maxFiles = 3)
+        assertEquals(listOf("a2", "a3", "a4"), bounded.pull(null).envelopes.map { it.id })
+    }
+
     @Test
     fun `sending again never replaces a batch that holds more`() = runTest {
         val a1 = envelope("a1", "member-a", 1)

@@ -23,10 +23,13 @@ import java.io.IOException
  * créés par l'outil de synchro sont lus comme les autres : les entrées déjà reçues sont ignorées
  * plus loin, par leur identifiant.
  *
- * Le curseur est la liste des fichiers déjà lus : un fichier arrivé en retard (l'outil de synchro ne
- * garantit aucun ordre) est quand même lu au passage suivant.
+ * Le curseur dit quels fichiers ont été lus ([FolderPosition]) : un fichier arrivé en retard (l'outil de
+ * synchro ne garantit aucun ordre) est quand même lu au passage suivant.
  */
-class FolderSyncBackend(private val store: FileStore, private val notebookId: String) : SyncBackend {
+class FolderSyncBackend internal constructor(private val store: FileStore, private val notebookId: String, private val maxFiles: Int) :
+    SyncBackend {
+
+    constructor(store: FileStore, notebookId: String) : this(store, notebookId, MAX_FILES)
 
     init {
         require(FileStore.isSafe(notebookId)) { "Identifiant de carnet invalide" }
@@ -37,12 +40,32 @@ class FolderSyncBackend(private val store: FileStore, private val notebookId: St
     private val photosDir = root + PHOTOS
 
     override suspend fun push(envelopes: List<SyncEnvelope>): Set<String> {
+        val held = mutableSetOf<String>()
         envelopes.groupBy { it.authorId }.forEach { (author, batch) ->
-            val sorted = batch.sortedBy { it.hlc }
-            val bytes = JSON.encodeToString(ListSerializer(WireEnvelope.serializer()), sorted.map(WireEnvelope::of)).encodeToByteArray()
-            write(journalDir + author, sorted.first().hlc, bytes)
+            var firstHlc = ""
+            val pending = mutableListOf<String>()
+            var bytes = 0
+            suspend fun flush() {
+                if (pending.isNotEmpty()) write(journalDir + author, firstHlc, pending.joinToString(",", "[", "]").encodeToByteArray())
+                pending.clear()
+                bytes = 0
+            }
+            for (envelope in batch.sortedBy { it.hlc }) {
+                val text = JSON.encodeToString(WireEnvelope.serializer(), WireEnvelope.of(envelope))
+                val size = text.encodeToByteArray().size + 1
+                // Au-delà de ce que [readBatch] accepte, personne ne le lirait jamais (AJI-120).
+                if (size >= MAX_BATCH_BYTES) {
+                    held += envelope.id
+                    continue
+                }
+                if (bytes + size > TARGET_BATCH_BYTES || pending.size == MAX_ENVELOPES_PER_BATCH) flush()
+                if (pending.isEmpty()) firstHlc = envelope.hlc
+                pending += text
+                bytes += size
+            }
+            flush()
         }
-        return emptySet()
+        return held
     }
 
     /**
@@ -63,25 +86,32 @@ class FolderSyncBackend(private val store: FileStore, private val notebookId: St
     override suspend fun pull(since: SyncCursor?): PullResult = pull(since, Int.MAX_VALUE)
 
     override suspend fun pull(since: SyncCursor?, max: Int): PullResult {
-        val seen = since?.value?.split('\n')?.filter(String::isNotEmpty)?.toMutableSet() ?: mutableSetOf()
+        var position = FolderPosition.parse(since?.value)
+        val authors = store.list(journalDir).filter(FileStore::isSafe).sorted()
+        // Un dossier vide d'un coup est un dossier pas encore remonté : on garde ce qu'on sait.
+        if (authors.isNotEmpty()) position = position.only(authors.toSet())
         val received = mutableListOf<SyncEnvelope>()
         var more = false
-        authors@ for (author in store.list(journalDir).filter(FileStore::isSafe).sorted()) {
+        for (author in authors) {
             val files = store.list(journalDir + author).filter { FileStore.isSafe(it) && it.endsWith(EXTENSION) }
-            for (file in files.sorted()) {
-                val key = "$author/$file"
-                if (key in seen) continue
+                .sorted().takeLast(maxFiles)
+            if (files.isEmpty()) continue
+            val read = position.read(author, files).toMutableSet()
+            for (file in files) {
+                if (file in read) continue
                 // Page pleine : ce lot sera lu au prochain appel, la position sauvée entre les deux (AJI-48).
                 if (received.size >= max) {
                     more = true
-                    break@authors
+                    break
                 }
                 val envelopes = readBatch(journalDir + author + file) ?: continue
                 received += envelopes.filter { it.notebookId == notebookId }
-                seen += key
+                read += file
             }
+            position = position.with(author, files, read)
+            if (more) break
         }
-        return PullResult(received.sortedBy { it.hlc }, SyncCursor(seen.sorted().joinToString("\n")), more = more)
+        return PullResult(received.sortedBy { it.hlc }, SyncCursor(position.encode()), more = more)
     }
 
     /** Un lot illisible (en cours de copie, abîmé) n'est pas marqué comme lu : il sera relu plus tard. */
@@ -147,6 +177,12 @@ class FolderSyncBackend(private val store: FileStore, private val notebookId: St
         const val EXTENSION = ".json"
         const val PHOTO_EXTENSION = ".webp"
         const val MAX_BATCH_BYTES = 4L * 1024 * 1024
+
+        /** Ce que l'on écrit au plus, loin sous ce que l'on accepte de lire. */
+        const val TARGET_BATCH_BYTES = 2 * 1024 * 1024
+
+        /** Les lots lus au plus par auteur, les plus récents : dix par jour pendant cinq ans. */
+        const val MAX_FILES = 20_000
         const val MAX_ENVELOPES_PER_BATCH = 5_000
         const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
         private val JSON = Json { ignoreUnknownKeys = true }
