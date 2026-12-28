@@ -20,6 +20,7 @@ import app.ajimi.sync.firebase.AccountLostException
 import app.ajimi.sync.firebase.FirebaseUnavailableException
 import app.ajimi.sync.firebase.QuotaReachedException
 import app.ajimi.sync.firebase.SetupRefusedException
+import app.ajimi.sync.firebase.SnapshotTooLargeException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -348,5 +349,6 @@ class SyncRunnerTest {
         assertEquals(SyncFailure.REMOVED, reason(AccessRefusedException()))
         assertEquals(SyncFailure.ACCOUNT_LOST, reason(AccountLostException()))
         assertEquals(SyncFailure.UPDATE_NEEDED, reason(NewerCipherFormatException()))
+        assertEquals(SyncFailure.TOO_LARGE, reason(SnapshotTooLargeException()))
     }
 }

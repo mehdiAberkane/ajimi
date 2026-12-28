@@ -1,18 +1,11 @@
 package app.ajimi.sync.firebase
 
 import app.ajimi.sync.SyncEnvelope
-import app.ajimi.sync.crypto.NewerCipherFormatException
 import app.ajimi.sync.crypto.NotebookCipher
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 
 /**
  * L'instantané du journal (AJI-110) : les entrées qui comptent encore, pour qu'un nouveau téléphone n'ait pas à relire
@@ -64,18 +57,21 @@ internal class Snapshots(
         firestore.get(listOf("$root/snapshots/$id"), fields = listOf("parts")).firstOrNull()?.int("parts")?.takeIf { it in 1..MAX_PARTS }
 
     /**
-     * Les entrées de l'instantané [current].
-     * @throws IOException s'il manque un morceau ou s'il ne s'ouvre pas : remplacé entre-temps, on réessaiera.
-     * @throws NewerCipherFormatException s'il vient d'une version plus récente de l'app.
+     * Ouvre l'instantané [current], à lire entrée par entrée (AJI-119).
+     * @throws java.io.IOException s'il manque un morceau ou s'il ne s'ouvre pas : remplacé entre-temps, on réessaiera.
+     * @throws app.ajimi.sync.crypto.NewerCipherFormatException s'il vient d'une version plus récente de l'app.
      */
-    suspend fun read(current: Current): List<SyncEnvelope> {
+    suspend fun open(current: Current): SnapshotReader {
         val count = parts(current.id) ?: throw FirebaseUnavailableException("instantané introuvable")
         val paths = (0 until count).map { "$root/snapshots/${current.id}/parts/$it" }
-        val parts = firestore.get(paths, fields = listOf("data")).associate { it.path to it.bytes("data") }
-        val sealed = paths.map { parts[it] ?: throw FirebaseUnavailableException("instantané incomplet") }
-            .fold(ByteArrayOutputStream()) { all, part -> all.apply { write(part) } }.toByteArray()
-        val plain = cipher.openSnapshot(current.id, sealed) ?: throw FirebaseUnavailableException("instantané illisible")
-        return decode(plain)
+        val sealed = ByteArrayOutputStream()
+        // Quelques morceaux par demande : vingt d'un coup feraient une réponse de 27 Mo, tenue en entier.
+        for (some in paths.chunked(PARTS_AT_ONCE)) {
+            val parts = firestore.get(some, fields = listOf("data")).associate { it.path to it.bytes("data") }
+            some.forEach { sealed.write(parts[it] ?: throw FirebaseUnavailableException("instantané incomplet")) }
+        }
+        val plain = cipher.openSnapshot(current.id, sealed.toByteArray()) ?: throw FirebaseUnavailableException("instantané illisible")
+        return SnapshotReader(current.id, notebookId, plain)
     }
 
     /**
@@ -98,12 +94,13 @@ internal class Snapshots(
 
     /**
      * Publie un instantané de [entries] qui couvre jusqu'à [until], et efface le précédent.
-     * @return faux si c'est refusé (ce téléphone n'est pas celui du propriétaire, règles pas encore publiées…).
+     * @return faux si c'est refusé (ce téléphone n'est pas celui du propriétaire, règles pas encore publiées, trop gros…).
      */
     suspend fun publish(entries: List<SyncEnvelope>, until: Instant): Boolean {
+        val plain = SnapshotContent.encode(entries) ?: return false
         val previous = current()
         val id = newId()
-        val sealed = cipher.sealSnapshot(id, encode(entries))
+        val sealed = cipher.sealSnapshot(id, plain)
         val count = FirebaseSyncBackend.partCount(sealed.size)
         if (count > MAX_PARTS) return false
         val paths = (0 until count).map { "$root/snapshots/$id/parts/$it" }
@@ -161,36 +158,6 @@ internal class Snapshots(
         return old.size
     }
 
-    @Serializable
-    private data class Entry(val id: String, val authorId: String, val hlc: String, val schemaVersion: Int, val body: String)
-
-    @Serializable
-    private data class Header(val format: Int)
-
-    @Serializable
-    private data class Content(val format: Int, val entries: List<Entry>)
-
-    private fun encode(entries: List<SyncEnvelope>): ByteArray {
-        val content = Content(FORMAT, entries.map { Entry(it.id, it.authorId, it.hlc, it.schemaVersion, it.body) })
-        val out = ByteArrayOutputStream()
-        GZIPOutputStream(out).use { it.write(Json.encodeToString(Content.serializer(), content).encodeToByteArray()) }
-        return out.toByteArray()
-    }
-
-    private fun decode(plain: ByteArray): List<SyncEnvelope> {
-        val text = try {
-            GZIPInputStream(ByteArrayInputStream(plain)).use { it.readBytes() }.decodeToString()
-        } catch (_: IOException) {
-            throw FirebaseUnavailableException("instantané illisible")
-        }
-        // Le format d'abord : le reste d'un format plus récent peut avoir une forme que cette version ne sait pas lire.
-        val format = runCatching { json.decodeFromString(Header.serializer(), text).format }.getOrNull()
-        if (format != null && format > FORMAT) throw NewerCipherFormatException()
-        val content = runCatching { json.decodeFromString(Content.serializer(), text) }.getOrNull()
-            ?: throw FirebaseUnavailableException("instantané illisible")
-        return content.entries.map { SyncEnvelope(it.id, notebookId, it.authorId, it.hlc, it.schemaVersion, it.body) }
-    }
-
     /** Un UUIDv7 : l'heure, puis du hasard. */
     private fun newId(): String {
         val random = UUID.randomUUID().toString()
@@ -203,8 +170,6 @@ internal class Snapshots(
         /** La fiche [snapshot] et tous ses morceaux possibles, les morceaux d'abord. */
         fun allPaths(snapshot: String): List<String> = (0 until MAX_PARTS).map { "$snapshot/parts/$it" } + snapshot
 
-        const val FORMAT = 1
-
         /** 20 Mo chiffrés et compressés : des centaines de milliers d'entrées. Aussi dans firebase/firestore.rules. */
         const val MAX_PARTS = 20
 
@@ -213,6 +178,6 @@ internal class Snapshots(
 
         private const val MAX_DELETES = 400
         private const val MAX_LISTED = 1000
-        private val json = Json { ignoreUnknownKeys = true }
+        private const val PARTS_AT_ONCE = 4
     }
 }

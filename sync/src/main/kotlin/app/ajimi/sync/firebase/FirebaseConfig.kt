@@ -39,4 +39,7 @@ class AccountLostException : FirebaseException("Compte Firebase de ce téléphon
 /** Google refuse la clé d'API ou la création de comptes anonymes : le projet est mal réglé, ou mal recopié. */
 class SetupRefusedException : FirebaseException("Projet Firebase mal réglé")
 
+/** L'instantané du carnet dépasse ce que l'app accepte de décompresser (AJI-119). Réessayer n'y changerait rien. */
+class SnapshotTooLargeException : FirebaseException("Instantané trop gros")
+
 class FirebaseUnavailableException(detail: String) : FirebaseException("Firebase indisponible : $detail")

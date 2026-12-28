@@ -64,6 +64,9 @@ class FirebaseSyncBackend internal constructor(
 
     // --- Journal ---
 
+    /** L'instantané dont une page a été rendue, prêt pour la suivante. */
+    private var reading: SnapshotReader? = null
+
     private class Sealed(val envelope: SyncEnvelope, val body: ByteArray)
 
     override suspend fun push(envelopes: List<SyncEnvelope>): Set<String> {
@@ -138,7 +141,7 @@ class FirebaseSyncBackend internal constructor(
         val previous = since?.let { Position.parse(it.value) }
         val resume = previous?.resume
         // Ce qui est avant l'instantané a pu être effacé en ligne (AJI-110), même au milieu d'une lecture coupée (AJI-116).
-        fromSnapshot(previous)?.let { return it }
+        fromSnapshot(previous, max)?.let { return it }
         val recent = mutableListOf<Pair<String, Instant>>()
         val received = mutableListOf<SyncEnvelope>()
         var rejected = 0
@@ -189,12 +192,22 @@ class FirebaseSyncBackend internal constructor(
      * @throws NewerCipherFormatException s'il vient d'une version plus récente de l'app. Lire le journal à la place
      * donnerait un carnet incomplet : ce que l'instantané couvre a pu y être effacé (AJI-114).
      */
-    private suspend fun fromSnapshot(previous: Position?): PullResult? {
+    private suspend fun fromSnapshot(previous: Position?, max: Int): PullResult? {
         val current = snapshots.current() ?: return null
         // Une série coupée n'a lu que jusqu'à son dernier document, quelle que soit l'heure de son début.
         val readUntil = previous?.let { it.resume?.time ?: (it.readAt - OVERLAP) }
         if (readUntil != null && readUntil >= current.coversUntil) return null
-        val envelopes = snapshots.read(current)
+        val done = previous?.snapshot?.takeIf { it.id == current.id }?.count ?: 0
+        // D'une page à l'autre, la lecture reste ouverte ; coupée, ou l'instantané remplacé, on le rouvre.
+        val reader = reading?.takeIf { it.id == current.id && it.count == done } ?: snapshots.open(current).also { it.skip(done) }
+        reading = null
+        val envelopes = reader.take(max)
+        if (envelopes.size == max) {
+            reading = reader
+            // Le reste de la position ne bouge pas tant que l'instantané n'est pas lu en entier.
+            val position = (previous ?: Position(Instant.EPOCH, emptySet())).at(SnapshotPlace(current.id, reader.count))
+            return PullResult(envelopes.sortedBy { it.hlc }, SyncCursor(position.encode()), more = true)
+        }
         // La suite reprend juste après ce qu'il couvre.
         val position = Position(current.coversUntil + OVERLAP, emptySet(), seenMark = previous?.seenMark)
         return PullResult(envelopes.sortedBy { it.hlc }, SyncCursor(position.encode()), more = true)
@@ -237,7 +250,9 @@ class FirebaseSyncBackend internal constructor(
     suspend fun publishSnapshot(entries: List<SyncEnvelope>, until: Instant, refused: Set<String> = emptySet()): Boolean {
         val missing = refused - entries.map { it.id }.toSet()
         if (missing.isEmpty()) return snapshots.publish(entries, until)
-        val carried = snapshots.current()?.let { snapshots.read(it) }.orEmpty().filter { it.id in missing }
+        val carried = snapshots.current()?.let { current ->
+            snapshots.open(current).let { reader -> generateSequence { reader.next() }.filter { it.id in missing }.toList() }
+        }.orEmpty()
         val online = (missing - carried.map { it.id }.toSet()).chunked(PAGE).flatMap { ids ->
             firestore.get(ids.map { "$root/journal/$it" }, ENTRY_FIELDS).mapNotNull(::open)
         }
@@ -256,21 +271,28 @@ class FirebaseSyncBackend internal constructor(
         if (first.any { document -> open(document)?.let { isKnown(it) } == true }) return true
         // Les premières entrées ont pu être effacées, couvertes par l'instantané (AJI-110) : il les remplace ici.
         val current = snapshots.current() ?: return false
-        return readOrNull(current).orEmpty().any { isKnown(it) }
+        return ifReadable {
+            val reader = snapshots.open(current)
+            var entry = reader.next()
+            while (entry != null && !isKnown(entry)) entry = reader.next()
+            entry != null
+        } ?: false
     }
 
     /** Vrai si la clé ouvre le journal en ligne, ou s'il est vide. Plusieurs essais : une entrée peut être abîmée. */
     suspend fun opensJournal(): Boolean {
         val current = snapshots.current()
-        if (current != null) return readOrNull(current) != null
+        if (current != null) return ifReadable { snapshots.open(current) } != null
         val entries = firestore.first(root, "journal", "receivedAt", count = 5)
         return entries.isEmpty() || entries.any { open(it) != null }
     }
 
-    /** `null` s'il ne s'ouvre pas ; trop récent, il demande une mise à jour : ce n'est pas la clé qui est en cause. */
-    private suspend fun readOrNull(current: Snapshots.Current): List<SyncEnvelope>? = try {
-        snapshots.read(current)
+    /** `null` si l'instantané ne s'ouvre pas ; trop récent ou trop gros, ce n'est pas la clé qui est en cause. */
+    private inline fun <T> ifReadable(read: () -> T): T? = try {
+        read()
     } catch (e: NewerCipherFormatException) {
+        throw e
+    } catch (e: SnapshotTooLargeException) {
         throw e
     } catch (_: IOException) {
         null
@@ -288,6 +310,9 @@ class FirebaseSyncBackend internal constructor(
         return cipher.openEntry(header, document.bytes("body") ?: return null)
     }
 
+    /** Un instantané lu en partie : [count] entrées déjà rendues. */
+    internal class SnapshotPlace(val id: String, val count: Int)
+
     /**
      * Jusqu'où le journal a été lu, et les entrées rendues dans l'intervalle qui sera relu. [later] : les entrées
      * d'une version plus récente, mises de côté par une app qui lisait jusqu'à la version [laterFormat].
@@ -301,22 +326,36 @@ class FirebaseSyncBackend internal constructor(
         val resume: Firestore.Resume? = null,
         /** Ce que ce téléphone a dit au carnet avoir tout lu (AJI-110). */
         val seenMark: Instant? = null,
+        /** L'instantané en cours de lecture : le reste de la position est alors celui d'avant (AJI-119). */
+        val snapshot: SnapshotPlace? = null,
     ) {
+        fun at(place: SnapshotPlace) = Position(readAt, seen, later, laterFormat, resume, seenMark, place)
+
         fun encode(): String = (
             listOf(readAt.toString()) + seen + later.map { "$LATER$laterFormat $it" } +
-                listOfNotNull(resume?.let { "$RESUME${it.time} ${it.path}" }, seenMark?.let { "$SEEN$it" })
+                listOfNotNull(
+                    resume?.let {
+                        "$RESUME${it.time} ${it.path}"
+                    },
+                    seenMark?.let { "$SEEN$it" },
+                    snapshot?.let { "$SNAPSHOT${it.count} ${it.id}" },
+                )
             ).joinToString("\n")
 
         companion object {
             private const val LATER = "!"
             private const val RESUME = ">"
             private const val SEEN = "~"
+            private const val SNAPSHOT = "@"
 
             /** `null` pour le curseur d'un autre transport : on relit tout, les doublons sont ignorés plus loin. */
             fun parse(text: String): Position? {
                 val lines = text.split('\n')
                 val readAt = runCatching { Instant.parse(lines.first()) }.getOrNull() ?: return null
-                val (marks, others) = lines.drop(1).partition { it.startsWith(SEEN) }
+                val (places, known) = lines.drop(1).partition { it.startsWith(SNAPSHOT) }
+                val snapshot = places.firstOrNull()?.removePrefix(SNAPSHOT)?.split(' ', limit = 2)?.takeIf { it.size == 2 }
+                    ?.let { (count, id) -> count.toIntOrNull()?.takeIf { it > 0 }?.let { SnapshotPlace(id, it) } }
+                val (marks, others) = known.partition { it.startsWith(SEEN) }
                 val seenMark = marks.firstOrNull()?.let { runCatching { Instant.parse(it.removePrefix(SEEN)) }.getOrNull() }
                 val (resumes, rest) = others.partition { it.startsWith(RESUME) }
                 val (marked, seen) = rest.partition { it.startsWith(LATER) }
@@ -338,6 +377,7 @@ class FirebaseSyncBackend internal constructor(
                     later.minOfOrNull { it.first } ?: 0,
                     resume,
                     seenMark,
+                    snapshot,
                 )
             }
         }
