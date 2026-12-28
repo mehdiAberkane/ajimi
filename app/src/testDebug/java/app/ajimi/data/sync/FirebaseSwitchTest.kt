@@ -73,6 +73,7 @@ class FirebaseSwitchTest {
                     HttpReply(reply.status, reply.body.replace(TRAP_ROOT_IN_EMULATOR, TRAP_ROOT), reply.date)
                 }
             },
+            ReversingBox(),
         )
 
         var requestsLeft = Int.MAX_VALUE

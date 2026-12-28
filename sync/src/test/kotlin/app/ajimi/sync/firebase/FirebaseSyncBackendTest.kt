@@ -181,13 +181,13 @@ class FirebaseSyncBackendTest {
         listOf(kept, refused, replaced).forEach { online(it, daysAgo) }
         a.pullAll()
         b.pullAll()
-        assertTrue(a.backend.publishSnapshot(listOf(kept), daysAgo.plusSeconds(60), setOf(refused.id, "disparue")))
+        assertTrue(a.publishes(listOf(kept), daysAgo.plusSeconds(60), setOf(refused.id, "disparue")))
         a.backend.purgeCovered(100)
         assertEquals(0, emulator.console.below(root).count { "/journal/" in it })
         assertEquals(setOf(kept, refused), Phone().pullAll().first.toSet())
 
         // L'instantané suivant la reprend du précédent : elle n'est plus dans le journal.
-        assertTrue(a.backend.publishSnapshot(listOf(kept), daysAgo.plusSeconds(120), setOf(refused.id)))
+        assertTrue(a.publishes(listOf(kept), daysAgo.plusSeconds(120), setOf(refused.id)))
         assertEquals(setOf(kept, refused), Phone().pullAll().first.toSet())
     }
 
@@ -215,12 +215,12 @@ class FirebaseSyncBackendTest {
     @Test
     fun `a snapshot cut while being sent leaves nothing once the next one is made`() = runTest {
         assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
-        val until = Instant.now().minusSeconds(3600)
+        val until = Instant.now().minusSeconds(7200)
         val entry = heavy(a)
         // Coupé après chaque morceau tour à tour, puis juste avant la fiche.
         for (sent in 1..3) {
             a.commitsLeft = sent
-            assertFailsWith<IOException> { a.backend.publishSnapshot(listOf(entry), until) }
+            assertFailsWith<IOException> { a.publishes(listOf(entry), until) }
             a.commitsLeft = Int.MAX_VALUE
             assertEquals(sent, snapshotDocuments().size, "des morceaux sans fiche")
             assertEquals(1, a.snapshotMemory.started().size)
@@ -229,7 +229,7 @@ class FirebaseSyncBackendTest {
             assertEquals(emptyList(), snapshotDocuments())
             assertEquals(emptySet(), a.snapshotMemory.started())
         }
-        assertTrue(a.backend.publishSnapshot(listOf(entry), until))
+        assertTrue(a.publishes(listOf(entry), until))
         assertEquals(4, snapshotDocuments().size)
         a.backend.tidySnapshots()
         assertEquals(4, snapshotDocuments().size, "celui en cours reste")
@@ -239,13 +239,13 @@ class FirebaseSyncBackendTest {
     @Test
     fun `a snapshot whose reply was lost is kept, and the one it replaced is erased later`() = runTest {
         assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
-        val until = Instant.now().minusSeconds(3600)
-        assertTrue(a.backend.publishSnapshot(listOf(a.entry("Ancien")), until))
+        val until = Instant.now().minusSeconds(7200)
+        assertTrue(a.publishes(listOf(a.entry("Ancien")), until))
         val old = snapshotDocuments().toSet()
         // Publié, mais la coupure arrive avant l'effacement de l'ancien.
         a.commitsLeft = 2
         val entry = a.entry("Nouveau")
-        assertFailsWith<IOException> { a.backend.publishSnapshot(listOf(entry), until.plusSeconds(60)) }
+        assertFailsWith<IOException> { a.publishes(listOf(entry), until.plusSeconds(60)) }
         a.commitsLeft = Int.MAX_VALUE
         assertEquals(4, snapshotDocuments().size)
         // Un simple membre n'efface rien.
@@ -268,9 +268,9 @@ class FirebaseSyncBackendTest {
     @Test
     fun `a snapshot comes page by page, resumes after a restart, and starts over once replaced`() = runTest {
         assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
-        val until = Instant.now().minusSeconds(3600)
+        val until = Instant.now().minusSeconds(7200)
         val entries = List(25) { a.entry("Resto $it", at = until.minusSeconds(100L - it)) }
-        assertTrue(a.backend.publishSnapshot(entries, until))
+        assertTrue(a.publishes(entries, until))
         val recent = a.entry("Après")
         a.backend.push(listOf(recent))
 
@@ -288,7 +288,7 @@ class FirebaseSyncBackendTest {
         assertEquals(listOf(recent), restarted.pull(third.cursor, max = 10).envelopes)
 
         // Remplacé au milieu de la lecture : le nouveau, depuis le début.
-        assertTrue(a.backend.publishSnapshot(entries.drop(5), until.plusSeconds(60)))
+        assertTrue(a.publishes(entries.drop(5), until.plusSeconds(60)))
         assertEquals(entries.subList(5, 15), b.backend.pull(first.cursor, max = 10).envelopes)
     }
 
@@ -297,7 +297,7 @@ class FirebaseSyncBackendTest {
         assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         b.pullAll()
         assertEquals(0, b.backend.onlineBytes())
-        assertTrue(a.backend.publishSnapshot(listOf(heavy(a)), Instant.now().minusSeconds(3600)))
+        assertTrue(a.publishes(listOf(heavy(a)), Instant.now().minusSeconds(3600)))
         val (sha, photo) = photo(1000)
         a.backend.putPhoto(sha, photo)
         val (_, cursor) = b.pullAll()
@@ -309,6 +309,10 @@ class FirebaseSyncBackendTest {
         assertEquals(b.backend.onlineBytes(), next.onlineBytes())
         assertEquals(emptyList(), b.requests)
     }
+
+    /** Publie sans demander si tout le monde a lu jusque-là : pour essayer le reste. */
+    private suspend fun Phone.publishes(entries: List<SyncEnvelope>, until: Instant, refused: Set<String> = emptySet()) =
+        backend.publishSnapshot(entries, until, refused) { true }
 
     /** Toute une série de lectures, page par page, depuis [cursor]. */
     private suspend fun Phone.pullAll(cursor: SyncCursor? = null): Pair<List<SyncEnvelope>, SyncCursor?> {
@@ -357,7 +361,7 @@ class FirebaseSyncBackendTest {
         assertNull(a.backend.compactionPoint(), "la compaction attend")
 
         // Même si le journal est effacé quand même, la reprise s'en aperçoit et lit l'instantané.
-        assertTrue(a.backend.publishSnapshot(history, daysAgo.plusSeconds(3600)))
+        assertTrue(a.publishes(history, daysAgo.plusSeconds(3600)))
         a.backend.purgeCovered(500)
         assertEquals(0, emulator.console.below(root).count { "/journal/" in it })
         val (resumed, position) = b.pullAll(second.cursor)
@@ -372,7 +376,7 @@ class FirebaseSyncBackendTest {
         val daysAgo = Instant.now().minusSeconds(3 * 86_400)
         val history = longHistory(daysAgo)
         val first = b.backend.pull(null, max = 100)
-        assertTrue(a.backend.publishSnapshot(history.take(50), daysAgo.plusSeconds(50)))
+        assertTrue(a.publishes(history.take(50), daysAgo.plusSeconds(50)))
         assertEquals(history.drop(100).toSet(), b.pullAll(first.cursor).first.toSet())
     }
 
@@ -391,7 +395,7 @@ class FirebaseSyncBackendTest {
     fun `a new phone reads the snapshot, then only what came after, in a few reads whatever the history`() = runTest {
         assertEquals(200, emulator.console.commit(Write(root, mapOf("ownerId" to a.member, "createdAt" to ServerTime))))
         // Une longue histoire, arrivée il y a une heure : le même resto renommé 1 500 fois, et un autre jamais touché.
-        val hourAgo = Instant.now().minusSeconds(3600)
+        val hourAgo = Instant.now().minusSeconds(3 * 3600)
         val history = List(1500) { a.entry("Nom $it", at = hourAgo.plusMillis(it.toLong())) }
         history.chunked(300).forEach { batch ->
             val writes = batch.map { entry ->
@@ -420,7 +424,7 @@ class FirebaseSyncBackendTest {
         // Ce qui compte encore : le dernier nom. Le reste est remplacé.
         val kept = listOf(history.last())
         assertTrue(a.backend.publishSnapshot(kept, point))
-        assertFalse(b.backend.publishSnapshot(kept, point.plusSeconds(1)), "seul le propriétaire publie")
+        assertFalse(b.publishes(kept, point.plusSeconds(1)), "seul le propriétaire publie")
         assertNull(a.backend.compactionPoint(), "rien de plus à couvrir")
         val recent = a.entry("Après l'instantané")
         a.backend.push(listOf(recent))
@@ -451,11 +455,17 @@ class FirebaseSyncBackendTest {
         a.pullAll()
         b.pullAll()
         val point = assertNotNull(a.backend.compactionPoint())
+        val lowest = FirebaseNotebook(notebook, a, a.firestore).devices().minOf { assertNotNull(it.seenUntil) }
+        assertTrue(point < lowest && point <= Instant.now().minusSeconds(3600), "une heure de marge, même si tout le monde a tout lu")
+        assertFalse(a.backend.publishSnapshot(emptyList(), lowest.plusMillis(1)), "pas plus loin que le moins avancé")
         val silent = Phone()
         assertNull(a.backend.compactionPoint(), "un nouveau, ou une ancienne version de l'app")
-        assertFalse(a.backend.publishSnapshot(emptyList(), point.plusSeconds(3600)), "pas au-delà de maintenant")
+        assertFalse(a.publishes(emptyList(), point.plusSeconds(3600)), "pas au-delà de maintenant")
         val devices = FirebaseNotebook(notebook, a, a.firestore).devices().associate { it.uid to it.seenUntil }
         assertEquals(setOf(silent.uid), devices.filterValues { it == null }.keys, "l'écran sait lequel")
+        // Entré juste après le calcul du point : relu avant de publier, et rien ne reste en ligne (AJI-121).
+        assertFalse(a.backend.publishSnapshot(listOf(a.entry()), point), "un téléphone n'a encore rien lu")
+        assertEquals(emptyList(), snapshotDocuments())
         FirebaseNotebook(notebook, a, a.firestore).remove(silent.uid)
         assertNotNull(a.backend.compactionPoint(), "retiré, il ne retient plus rien (AJI-118)")
     }

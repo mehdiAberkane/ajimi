@@ -91,7 +91,8 @@ service cloud.firestore {
           && !('closedAt' in resource.data)
           && isUuidV7(after.snapshot)
           && after.compactedUntil is timestamp
-          && after.compactedUntil <= request.time
+          // Une heure de marge : un bogue du téléphone du propriétaire n'efface pas ce qui vient d'arriver (AJI-121).
+          && after.compactedUntil <= request.time - duration.value(1, 'h')
           && after.compactedUntil > resource.data.get('compactedUntil', timestamp.value(0))
           && !exists(snapshotPath(after.snapshot))
           && getAfter(snapshotPath(after.snapshot)).data.coversUntil == after.compactedUntil;

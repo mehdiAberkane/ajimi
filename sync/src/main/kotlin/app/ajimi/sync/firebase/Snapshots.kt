@@ -79,6 +79,17 @@ internal class Snapshots(
      * téléphone ne l'a jamais dit (ancienne version de l'app), ou si l'instantané en cours va déjà presque aussi loin.
      */
     suspend fun nextPoint(): Instant? {
+        // Les règles refusent moins d'une heure : un bogue ici ne peut pas effacer ce qui vient d'arriver (AJI-121).
+        val until = minOf(readByAll() ?: return null, Instant.now() - MARGIN)
+        val covered = current()?.coversUntil
+        return until.takeIf { covered == null || it > covered + MIN_STEP }
+    }
+
+    /** Tous les téléphones du carnet ont lu ce qui est arrivé avant [until]. */
+    suspend fun isReadByAll(until: Instant): Boolean = readByAll().let { it != null && until <= it }
+
+    /** Le plus petit `seenUntil`, ou `null` si un téléphone ne l'a jamais dit. */
+    private suspend fun readByAll(): Instant? {
         val removed = firestore.some(root, "removed", emptyList(), MAX_LISTED).map { it.id }.toSet()
         var point: Instant? = null
         var everyone = true
@@ -87,16 +98,16 @@ internal class Snapshots(
             val seen = device.time("seenUntil")
             if (seen == null) everyone = false else point = point?.let { minOf(it, seen) } ?: seen
         }
-        val until = point?.takeIf { everyone } ?: return null
-        val covered = current()?.coversUntil
-        return until.takeIf { covered == null || it > covered + MIN_STEP }
+        return point?.takeIf { everyone }
     }
 
     /**
      * Publie un instantané de [entries] qui couvre jusqu'à [until], et efface le précédent.
+     * @param isRead vérifié une fois tout envoyé, juste avant de publier : un téléphone a pu entrer dans le carnet entre-temps,
+     *   et compter sur des entrées que la suite effacera (AJI-121).
      * @return faux si c'est refusé (ce téléphone n'est pas celui du propriétaire, règles pas encore publiées, trop gros…).
      */
-    suspend fun publish(entries: List<SyncEnvelope>, until: Instant): Boolean {
+    suspend fun publish(entries: List<SyncEnvelope>, until: Instant, isRead: suspend (Instant) -> Boolean): Boolean {
         val plain = SnapshotContent.encode(entries) ?: return false
         val previous = current()
         val id = newId()
@@ -111,6 +122,7 @@ internal class Snapshots(
             val part = sealed.copyOfRange(n * FirebaseSyncBackend.PART_BYTES, minOf(sealed.size, (n + 1) * FirebaseSyncBackend.PART_BYTES))
             if (firestore.commit(listOf(SetDocument(path, mapOf("data" to part)))) != null) return false.also { forget(id, paths.take(n)) }
         }
+        if (!isRead(until)) return false.also { forget(id, paths) }
         val meta = SetDocument(
             "$root/snapshots/$id",
             mapOf("deviceId" to account.uid(), "parts" to count, "coversUntil" to until),
@@ -175,6 +187,9 @@ internal class Snapshots(
 
         /** Pas de nouvel instantané pour moins d'une journée de plus. */
         val MIN_STEP: Duration = Duration.ofDays(1)
+
+        /** L'heure exigée par les règles, et cinq minutes pour une horloge de téléphone un peu en avance. */
+        val MARGIN: Duration = Duration.ofMinutes(65)
 
         private const val MAX_DELETES = 400
         private const val MAX_LISTED = 1000

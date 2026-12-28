@@ -70,6 +70,9 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
     override suspend fun loadClocks(type: EntityType, id: String): Map<String, String> =
         journal.clocks(type.wire, id).associate { it.field to it.hlc }
 
+    override suspend fun entriesAt(type: EntityType, id: String, hlc: String): List<JournalEntry> =
+        journal.entriesAt(type.wire, id, hlc).map { it.toEntry() }
+
     override suspend fun saveState(type: EntityType, id: String, state: JsonObject): Boolean = adapter(type).saveJson(state)
 
     override suspend fun saveClocks(type: EntityType, id: String, clocks: Map<String, String>) {

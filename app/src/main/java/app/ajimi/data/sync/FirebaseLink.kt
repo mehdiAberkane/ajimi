@@ -1,6 +1,8 @@
 package app.ajimi.data.sync
 
 import android.content.Context
+import app.ajimi.data.places.KeystoreSecretBox
+import app.ajimi.data.places.SecretBox
 import app.ajimi.domain.notebook.FirebaseInvitation
 import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
@@ -77,11 +79,14 @@ data class NotebookDevices(
 /**
  * Ce qui relie ce téléphone à Firebase (AJI-72, AJI-80) : le projet, le compte anonyme et la clé du carnet.
  *
- * Gardés dans le stockage privé de l'app, comme le carnet lui-même. Ils n'en sortent que dans une sauvegarde chiffrée
+ * Gardés dans le stockage privé de l'app, comme le carnet lui-même ; le compte et la clé y sont chiffrés par une clé de
+ * l'Android Keystore ([SealedTextStore]). Ils n'en sortent que dans une sauvegarde chiffrée
  * ([access]). Ils restent là après un retour au dossier : le compte et la clé ne se recréent pas.
  */
 @Singleton
-class FirebaseLink @Inject constructor(@ApplicationContext context: Context, private val http: FirebaseHttp) {
+class FirebaseLink(context: Context, private val http: FirebaseHttp, private val box: SecretBox) {
+    @Inject constructor(@ApplicationContext context: Context, http: FirebaseHttp) : this(context, http, KeystoreSecretBox("ajimi-firebase"))
+
     /**
      * @param owner le membre de ce téléphone est le propriétaire du carnet.
      * @param closing ce téléphone a commencé à effacer le carnet en ligne.
@@ -109,9 +114,11 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
      * Crée le carnet en ligne depuis ce téléphone. Peut être refait sans risque après une coupure.
      * @throws IllegalArgumentException si [projectId] ou [apiKey] n'ont pas la bonne forme.
      * @throws NotebookNotAllowedException si Firebase refuse ce carnet.
+     * @throws AccountLostException si ce téléphone avait une clé qui ne s'ouvre plus : une autre couperait le carnet en deux.
      */
     suspend fun found(projectId: String, apiKey: String, notebook: NotebookStatus.Configured) {
         val config = FirebaseConfig(projectId.trim(), apiKey.trim())
+        if (keyStore(notebook.notebookId).isLost()) throw AccountLostException()
         val account = account(config).also { it.create() }
         // La clé d'abord : un carnet en ligne dont la clé se serait perdue ne servirait à rien.
         if (key(notebook.notebookId) == null) keyStore(notebook.notebookId).save(NotebookKey.generate().encode())
@@ -296,7 +303,7 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
 
     private fun snapshotMemory(projectId: String, notebookId: String) = SnapshotMemory(store("snapshots-$projectId-$notebookId"))
 
-    private fun accountStore(projectId: String) = store("account-$projectId")
+    private fun accountStore(projectId: String) = SealedTextStore(store("account-$projectId"), box)
 
     private suspend fun online(link: SavedLink, notebookId: String) =
         FirebaseNotebook(link.config(), notebookId, account(link.config()), http)
@@ -323,7 +330,7 @@ class FirebaseLink @Inject constructor(@ApplicationContext context: Context, pri
 
     private suspend fun key(notebookId: String): NotebookKey? = keyStore(notebookId).load()?.let(NotebookKey::parse)
 
-    private fun keyStore(notebookId: String) = store("key-$notebookId")
+    private fun keyStore(notebookId: String) = SealedTextStore(store("key-$notebookId"), box)
 
     private fun store(name: String): TextStore = FileTextStore(File(dir, name))
 }

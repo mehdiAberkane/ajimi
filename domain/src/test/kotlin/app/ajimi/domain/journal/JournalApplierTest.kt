@@ -51,6 +51,51 @@ class JournalApplierTest {
         assertEquals(JsonPrimitive("Laotien"), r1["cuisine"])
     }
 
+    /** AJI-121 : le nœud de l'horloge est le membre, que ses deux téléphones partagent. */
+    @Test
+    fun `two changes with the same clock end the same way in every order`() = runTest {
+        fun change(id: Int, vararg fields: Pair<String, String>) = JournalEntry(
+            "01890000-0000-7000-8000-00000000000$id",
+            "nb",
+            "member-a",
+            Hlc(1_000, 0, "member-a").encode(),
+            JournalEntry.SCHEMA_VERSION,
+            EntityType.RESTAURANT.wire,
+            "r1",
+            JsonObject(
+                fields.associate {
+                    it.first to
+                        JsonPrimitive(it.second)
+                },
+            ),
+        )
+        val first = change(1, "name" to "Chez Lu", "cuisine" to "Thaï")
+        val second = change(2, "name" to "Lulu", "district" to "Croix-Rousse")
+        val third = change(3, "district" to "Ainay")
+        val expected = mapOf("id" to "r1", "name" to "Lulu", "cuisine" to "Thaï", "district" to "Ainay").mapValues {
+            JsonPrimitive(it.value)
+        }
+
+        val orders = listOf(first, second, third).let { (a, b, c) ->
+            listOf(listOf(a, b, c), listOf(a, c, b), listOf(b, a, c), listOf(b, c, a), listOf(c, a, b), listOf(c, b, a))
+        }
+        for (order in orders) {
+            val store = InMemoryJournalPersistence()
+            val applier = JournalApplier(store, "nb")
+            order.forEach { assertEquals(ApplyOutcome.APPLIED, applier.apply(it, fromRemote = true)) }
+            assertEquals<Map<String, Any>>(
+                expected,
+                store.states.getValue(EntityType.RESTAURANT to "r1"),
+                order.joinToString {
+                    it.id.takeLast(1)
+                },
+            )
+            // La réparation d'AJI-112 ne remet pas la valeur qui a perdu.
+            order.forEach { applier.repair(it) }
+            assertEquals<Map<String, Any>>(expected, store.states.getValue(EntityType.RESTAURANT to "r1"), "après réparation")
+        }
+    }
+
     private suspend fun restaurants(vararg names: String): List<JournalEntry> {
         val writer = phone("member-a", InMemoryJournalPersistence()) { 1_000L }
         return names.map { writer.write(EntityType.RESTAURANT, "r-$it", buildJsonObject { put("name", it) }) }

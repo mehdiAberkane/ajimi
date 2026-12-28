@@ -37,6 +37,8 @@ class InMemoryJournalPersistence : JournalPersistence {
     override suspend fun hasEntry(id: String) = id in entries
     override suspend fun loadState(type: EntityType, id: String) = states[type to id]
     override suspend fun loadClocks(type: EntityType, id: String) = clocks[type to id].orEmpty()
+    override suspend fun entriesAt(type: EntityType, id: String, hlc: String) =
+        entries.values.map { it.first }.filter { it.entityType == type.wire && it.entityId == id && it.hlc == hlc }
     override suspend fun saveState(type: EntityType, id: String, state: JsonObject): Boolean {
         if (rejectState(state)) return false
         states[type to id] = state

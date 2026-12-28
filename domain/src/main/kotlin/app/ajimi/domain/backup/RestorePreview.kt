@@ -74,6 +74,9 @@ class RestorePreview(notebook: JournalPersistence, notebookId: String, now: () -
 
         override suspend fun loadClocks(type: EntityType, id: String) = clocks[type to id] ?: notebook.loadClocks(type, id)
 
+        /** Une égalité entre deux entrées de la sauvegarde n'est pas départagée ici : elle ne change pas les nombres. */
+        override suspend fun entriesAt(type: EntityType, id: String, hlc: String) = notebook.entriesAt(type, id, hlc)
+
         override suspend fun saveState(type: EntityType, id: String, state: JsonObject): Boolean {
             states[type to id] = state
             return true
