@@ -36,12 +36,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.backup.BackupRestore
 import app.ajimi.data.sync.OnlineRestore
 import app.ajimi.sync.crypto.PassphraseFile
+import app.ajimi.ui.components.SecureScreen
 import app.ajimi.ui.screens.message
 
 private val BACKUP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
@@ -197,6 +200,7 @@ private fun AskPassphrase(wrong: Boolean, onDismiss: () -> Unit, onConfirm: (Str
     var phrase by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text(stringResource(R.string.backup_locked_title)) },
         text = {
             PassphraseField(
@@ -216,6 +220,7 @@ private fun AskPassphrase(wrong: Boolean, onDismiss: () -> Unit, onConfirm: (Str
 @Composable
 private fun PassphraseField(value: String, onValueChange: (String) -> Unit, label: String, error: String?, enabled: Boolean = true) {
     var visible by remember { mutableStateOf(false) }
+    if (visible) SecureScreen()
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
