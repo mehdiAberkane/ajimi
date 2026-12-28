@@ -57,7 +57,8 @@ data class VisitDraft(val dateEpochDay: Long, val price: String = "", val commen
 
 data class VisitFields(val dateEpochDay: Long, val pricePaidCents: Long?, val comment: String, val opinion: String = "")
 
-enum class VisitError { FUTURE_DATE, INVALID_PRICE, TOO_LONG, OPINION_TOO_LONG }
+/** De haut en bas de l'écran : le premier est celui qu'on montre. */
+enum class VisitError { FUTURE_DATE, INVALID_PRICE, OPINION_TOO_LONG, TOO_LONG }
 
 object VisitForm {
     const val COMMENT_MAX = 2000

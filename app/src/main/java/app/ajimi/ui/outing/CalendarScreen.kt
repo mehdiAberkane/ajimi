@@ -4,10 +4,17 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,10 +40,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -71,11 +80,27 @@ fun CalendarScreen(onPlan: (epochDay: Long) -> Unit, onOpen: (outingId: String) 
     ) {
         if (current.hasUpcomingReminder) NotificationsBanner()
         MonthHeader(current, locale, viewModel::previousMonth, viewModel::nextMonth)
-        MonthGridView(current, locale, viewModel::select)
-        Text(
-            current.selected.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.titlecase(locale) },
-            style = MaterialTheme.typography.titleMedium,
-        )
+        // Le mois glisse du côté d'où il vient ; pendant ce temps, l'ancien garde ses propres sorties.
+        AnimatedContent(
+            targetState = current,
+            contentKey = { it.month },
+            transitionSpec = {
+                val side = if (targetState.month > initialState.month) 1 else -1
+                slideInHorizontally { it * side } + fadeIn() togetherWith slideOutHorizontally { -it * side } + fadeOut()
+            },
+            label = "mois",
+            modifier = Modifier.monthSwipe(onPrevious = viewModel::previousMonth, onNext = viewModel::nextMonth),
+        ) { shown -> MonthGridView(shown, locale, viewModel::select) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                current.selected.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale)).replaceFirstChar { it.titlecase(locale) },
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = viewModel::backToToday, enabled = current.selected != current.today) {
+                Text(stringResource(R.string.calendar_today))
+            }
+        }
         val outings = current.ofSelectedDay
         if (outings.isEmpty()) {
             Text(stringResource(R.string.outing_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -86,6 +111,31 @@ fun CalendarScreen(onPlan: (epochDay: Long) -> Unit, onOpen: (outingId: String) 
         }
     }
 }
+
+/** Balayer vers la gauche passe au mois suivant, vers la droite au précédent, comme on tourne une page (AJI-166). */
+@Composable
+private fun Modifier.monthSwipe(onPrevious: () -> Unit, onNext: () -> Unit): Modifier {
+    val previous by rememberUpdatedState(onPrevious)
+    val next by rememberUpdatedState(onNext)
+    return pointerInput(Unit) {
+        var moved = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { moved = 0f },
+            onDragEnd = {
+                when {
+                    moved <= -SWIPE.toPx() -> next()
+                    moved >= SWIPE.toPx() -> previous()
+                }
+            },
+        ) { change, amount ->
+            change.consume()
+            moved += amount
+        }
+    }
+}
+
+/** Assez pour ne pas changer de mois par mégarde en touchant un jour. */
+private val SWIPE = 48.dp
 
 /** Sans l'autorisation des notifications, les rappels ne s'affichent pas : on le dit, avec de quoi l'accorder. */
 @Composable

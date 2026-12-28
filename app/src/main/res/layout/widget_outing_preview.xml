@@ -48,7 +48,7 @@
             android:maxLines="1"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
-            android:text="@string/outing_widget_directions"
+            android:text="@string/directions"
             android:textColor="@color/widget_on_accent"
             android:textSize="14sp" />
 

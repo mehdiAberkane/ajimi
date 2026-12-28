@@ -61,6 +61,7 @@
     <string name="tab_calendar">Agenda</string>
     <string name="outing_title">Sortie</string>
     <string name="outing_plan">Prévoir une sortie</string>
+    <string name="calendar_today">Aujourd\'hui</string>
     <string name="outing_none">Rien de prévu ce jour-là.</string>
     <string name="outing_untitled">Sortie</string>
     <string name="outing_previous_month">Mois précédent</string>
@@ -298,7 +299,7 @@
     <string name="restaurant_tags_help">Séparés par des virgules : terrasse, végé, brunch…</string>
     <string name="restaurant_recommended_by">Recommandé par</string>
     <string name="restaurant_note">Note libre</string>
-    <string name="restaurant_too_long">Un des champs est trop long.</string>
+    <string name="field_too_long">Trop long : %1$d caractères au plus.</string>
     <string name="restaurant_delete_title">Supprimer ce resto ?</string>
     <string name="restaurant_delete_body">Il disparaîtra du carnet, sur tous les téléphones. Tu peux le restaurer pendant 30 jours (Réglages → Corbeille). Ensuite, les fichiers de ses photos seront effacés.</string>
     <string name="leave_title">Abandonner les modifications ?</string>
@@ -313,7 +314,7 @@
     <string name="outing_widget_description">La prochaine sortie de l\'agenda, avec l\'itinéraire et l\'appel</string>
     <string name="outing_widget_empty">Rien de prévu</string>
     <string name="outing_widget_on">%1$s à %2$s</string>
-    <string name="outing_widget_directions">Itinéraire</string>
+    <string name="directions">Itinéraire</string>
     <string name="outing_widget_preview_when">Samedi à 20:00</string>
     <string name="shortcut_new_visit">Nouvelle visite</string>
     <string name="visit_place_search">Dans quel resto ?</string>

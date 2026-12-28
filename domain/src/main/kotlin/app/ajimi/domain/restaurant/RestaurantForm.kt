@@ -46,6 +46,20 @@ data class RestaurantFields(
 
 enum class RestaurantError { NAME_REQUIRED, TOO_LONG, INVALID_PRICE, INVALID_LINK, INVALID_PHONE, INVALID_BOOKING }
 
+/** Les champs qui peuvent être refusés, de haut en bas de l'écran. */
+enum class RestaurantInput(val max: Int) {
+    NAME(RestaurantForm.NAME_MAX),
+    ADDRESS(RestaurantForm.ADDRESS_MAX),
+    DISTRICT(RestaurantForm.SHORT_MAX),
+    CUISINE(RestaurantForm.SHORT_MAX),
+    HOURS(OpeningHours.MAX_LENGTH),
+    PHONE(PhoneNumber.MAX_LENGTH),
+    BOOKING(SharedLink.URL_MAX),
+    RECOMMENDED_BY(RestaurantForm.SHORT_MAX),
+    NOTE(RestaurantForm.NOTE_MAX),
+    LINK(SharedLink.URL_MAX),
+}
+
 object RestaurantForm {
     const val NAME_MAX = 100
     const val ADDRESS_MAX = 200
@@ -56,7 +70,9 @@ object RestaurantForm {
 
     sealed interface Result {
         data class Valid(val fields: RestaurantFields) : Result
-        data class Invalid(val errors: Set<RestaurantError>) : Result
+
+        /** @param inputs les champs à corriger, de haut en bas ; vide si le refus ne vient pas d'un champ. */
+        data class Invalid(val errors: Set<RestaurantError>, val inputs: List<RestaurantInput>) : Result
     }
 
     fun validate(draft: RestaurantDraft): Result {
@@ -71,12 +87,16 @@ object RestaurantForm {
         // Des horaires lisibles sont réécrits au format OSM ; les autres sont gardés tels quels, sans « ouvert maintenant ».
         val hoursText = line(draft.openingHours)
         val openingHours = OpeningHours.parse(hoursText)?.toOsm() ?: hoursText
-        if (name.length > NAME_MAX || address.length > ADDRESS_MAX || note.length > NOTE_MAX ||
-            hoursText.length > OpeningHours.MAX_LENGTH ||
-            listOf(district, cuisine, recommendedBy).any { it.length > SHORT_MAX }
-        ) {
-            errors += RestaurantError.TOO_LONG
-        }
+        val inputs = mapOf(
+            RestaurantInput.NAME to name,
+            RestaurantInput.ADDRESS to address,
+            RestaurantInput.DISTRICT to district,
+            RestaurantInput.CUISINE to cuisine,
+            RestaurantInput.HOURS to hoursText,
+            RestaurantInput.RECOMMENDED_BY to recommendedBy,
+            RestaurantInput.NOTE to note,
+        ).filter { (input, text) -> text.length > input.max }.keys.toMutableSet()
+        if (inputs.isNotEmpty()) errors += RestaurantError.TOO_LONG
         if (draft.priceLevel != null && draft.priceLevel !in PRICE_MIN..PRICE_MAX) errors += RestaurantError.INVALID_PRICE
         val url = draft.sourceUrl.trim()
         if (url.isNotEmpty() && !SharedLink.isSafeUrl(url)) errors += RestaurantError.INVALID_LINK
@@ -84,7 +104,13 @@ object RestaurantForm {
         if (phone.isNotEmpty() && PhoneNumber.dial(phone) == null) errors += RestaurantError.INVALID_PHONE
         val bookingUrl = draft.bookingUrl.trim()
         if (bookingUrl.isNotEmpty() && !SharedLink.isSafeUrl(bookingUrl)) errors += RestaurantError.INVALID_BOOKING
-        if (errors.isNotEmpty()) return Result.Invalid(errors)
+        if (errors.isNotEmpty()) {
+            if (RestaurantError.NAME_REQUIRED in errors) inputs += RestaurantInput.NAME
+            if (RestaurantError.INVALID_PHONE in errors) inputs += RestaurantInput.PHONE
+            if (RestaurantError.INVALID_BOOKING in errors) inputs += RestaurantInput.BOOKING
+            if (RestaurantError.INVALID_LINK in errors) inputs += RestaurantInput.LINK
+            return Result.Invalid(errors, inputs.sorted())
+        }
         // Des coordonnées incomplètes ou hors limites ne valent rien : on les oublie.
         val position = if (draft.latitude != null && draft.longitude != null &&
             draft.latitude in -90.0..90.0 && draft.longitude in -180.0..180.0

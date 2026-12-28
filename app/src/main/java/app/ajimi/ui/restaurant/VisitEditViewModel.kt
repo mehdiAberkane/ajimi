@@ -202,12 +202,16 @@ class VisitEditViewModel @Inject constructor(
     /**
      * Enregistre la visite. [inProgress] : vrai pour la garder « en cours » et la compléter plus tard (AJI-99), faux pour
      * la terminer. Une visite déjà terminée le reste.
+     * @param onInvalid la première erreur, de haut en bas de l'écran, quand la saisie est refusée.
      */
-    fun save(onSaved: () -> Unit, inProgress: Boolean = false) {
+    fun save(onSaved: () -> Unit, inProgress: Boolean = false, onInvalid: (VisitError) -> Unit = {}) {
         val current = mutable.value
         if (current.busy || !current.loaded) return
         when (val result = VisitForm.validate(current.draft, today())) {
-            is VisitForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
+            is VisitForm.Result.Invalid -> {
+                mutable.update { it.copy(errors = result.errors) }
+                onInvalid(result.errors.min())
+            }
             is VisitForm.Result.Valid -> {
                 mutable.update { it.copy(busy = true, failed = false) }
                 launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {

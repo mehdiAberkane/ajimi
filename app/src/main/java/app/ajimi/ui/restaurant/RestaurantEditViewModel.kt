@@ -18,6 +18,7 @@ import app.ajimi.domain.geo.Place
 import app.ajimi.domain.restaurant.RestaurantDraft
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
+import app.ajimi.domain.restaurant.RestaurantInput
 import app.ajimi.domain.restaurant.SharedPlace
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.ui.components.FormDraft
@@ -47,6 +48,8 @@ data class RestaurantEditState(
     val loaded: Boolean = false,
     val draft: RestaurantDraft = RestaurantDraft(),
     val errors: Set<RestaurantError> = emptySet(),
+    /** Les champs à corriger, de haut en bas. */
+    val invalid: List<RestaurantInput> = emptyList(),
     val busy: Boolean = false,
     /** Le dernier enregistrement a échoué : la saisie est gardée. */
     val failed: Boolean = false,
@@ -118,7 +121,9 @@ class RestaurantEditViewModel @Inject constructor(
         mutable.update { it.copy(loaded = true, draft = draft) }
     }
 
-    fun edit(change: (RestaurantDraft) -> RestaurantDraft) = mutable.update { it.copy(draft = change(it.draft), errors = emptySet()) }
+    fun edit(change: (RestaurantDraft) -> RestaurantDraft) = mutable.update {
+        it.copy(draft = change(it.draft), errors = emptySet(), invalid = emptyList())
+    }
 
     fun openSearch() = mutable.update { state ->
         val draft = state.draft
@@ -168,6 +173,7 @@ class RestaurantEditViewModel @Inject constructor(
             ),
             search = null,
             errors = emptySet(),
+            invalid = emptyList(),
         )
     }
 
@@ -192,11 +198,15 @@ class RestaurantEditViewModel @Inject constructor(
 
     fun locationDenied() = mutable.update { it.copy(location = LocationState.UNAVAILABLE) }
 
-    fun save(onSaved: (String) -> Unit) {
+    /** @param onInvalid le premier champ à corriger, quand la saisie est refusée. */
+    fun save(onInvalid: (RestaurantInput) -> Unit = {}, onSaved: (String) -> Unit) {
         val current = mutable.value
         if (current.busy || !current.loaded) return
         when (val result = RestaurantForm.validate(current.draft)) {
-            is RestaurantForm.Result.Invalid -> mutable.update { it.copy(errors = result.errors) }
+            is RestaurantForm.Result.Invalid -> {
+                mutable.update { it.copy(errors = result.errors, invalid = result.inputs) }
+                result.inputs.firstOrNull()?.let(onInvalid)
+            }
             is RestaurantForm.Result.Valid -> {
                 mutable.update { it.copy(busy = true, failed = false) }
                 launchSave(onFailed = { mutable.update { it.copy(busy = false, failed = true) } }) {

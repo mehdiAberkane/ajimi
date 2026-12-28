@@ -1,14 +1,7 @@
 package app.ajimi.ui.restaurant
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,9 +30,10 @@ import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.components.ConfirmLeave
 import app.ajimi.ui.components.CriteriaScores
+import app.ajimi.ui.components.LongForm
 import app.ajimi.ui.components.PeoplePicker
-import app.ajimi.ui.components.SaveFailed
 import app.ajimi.ui.components.ScoreRow
+import app.ajimi.ui.components.rememberFieldFocus
 
 @Composable
 fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltViewModel()) {
@@ -50,16 +44,18 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
     ConfirmLeave(viewModel.changed, onLeave = onSaved)
     var pickingDate by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        Modifier
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    val focus = rememberFieldFocus<VisitError>()
+
+    LongForm(
+        saveLabel = stringResource(if (state.inProgress) R.string.visit_finish else R.string.save),
+        onSave = { viewModel.save(onSaved, onInvalid = focus::show) },
+        busy = state.busy,
+        failed = state.failed,
+        spacing = 12.dp,
     ) {
         DishWishReminder(wishes)
         Text(stringResource(R.string.visit_date), style = MaterialTheme.typography.labelLarge)
-        OutlinedButton(onClick = { pickingDate = true }, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { pickingDate = true }, modifier = focus.on(VisitError.FUTURE_DATE).fillMaxWidth()) {
             Text(visitDay(state.draft.dateEpochDay))
         }
         if (VisitError.FUTURE_DATE in state.errors) {
@@ -95,18 +91,21 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
             isError = VisitError.INVALID_PRICE in state.errors,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = focus.on(VisitError.INVALID_PRICE).fillMaxWidth(),
         )
         ReceiptPrice(state.receipt, onPhoto = viewModel::readReceipt, onAmount = viewModel::price)
         OutlinedTextField(
             value = state.draft.opinion,
             onValueChange = { v -> viewModel.edit { it.copy(opinion = v.take(VisitForm.OPINION_MAX + 20)) } },
             label = { Text(stringResource(R.string.opinion_mine)) },
-            supportingText = { Text(stringResource(R.string.opinion_help)) },
+            supportingText = {
+                val tooLong = VisitError.OPINION_TOO_LONG in state.errors
+                Text(if (tooLong) stringResource(R.string.field_too_long, VisitForm.OPINION_MAX) else stringResource(R.string.opinion_help))
+            },
             isError = VisitError.OPINION_TOO_LONG in state.errors,
             minLines = 3,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = focus.on(VisitError.OPINION_TOO_LONG).fillMaxWidth(),
         )
         if (state.hasComment) {
             OutlinedTextField(
@@ -114,9 +113,14 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
                 onValueChange = { v -> viewModel.edit { it.copy(comment = v.take(VisitForm.COMMENT_MAX + 20)) } },
                 label = { Text(stringResource(R.string.visit_comment_shared)) },
                 isError = VisitError.TOO_LONG in state.errors,
+                supportingText = if (VisitError.TOO_LONG in state.errors) {
+                    { Text(stringResource(R.string.field_too_long, VisitForm.COMMENT_MAX)) }
+                } else {
+                    null
+                },
                 minLines = 3,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = focus.on(VisitError.TOO_LONG).fillMaxWidth(),
             )
         }
 
@@ -133,13 +137,9 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
 
         // À table, on peut garder la visite « en cours » et la compléter plus tard, depuis n'importe quel téléphone (AJI-99).
         val canStayOpen = viewModel.isNew || state.inProgress
-        SaveFailed(state.failed)
-        Button(onClick = { viewModel.save(onSaved) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(if (state.inProgress) R.string.visit_finish else R.string.save))
-        }
         if (canStayOpen) {
             OutlinedButton(onClick = {
-                viewModel.save(onSaved, inProgress = true)
+                viewModel.save(onSaved, inProgress = true, onInvalid = focus::show)
             }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (state.inProgress) R.string.visit_keep_open else R.string.visit_save_open))
             }
