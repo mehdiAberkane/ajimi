@@ -25,8 +25,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import app.ajimi.R
-import app.ajimi.domain.visit.Money
 import app.ajimi.ui.components.CameraCapture
+import app.ajimi.ui.components.Shown
 
 /** Sous le prix : lire le total sur une photo du ticket, et choisir un autre montant lu si ce n'est pas le bon. */
 @Composable
@@ -78,7 +78,7 @@ fun ReceiptPrice(receipt: ReceiptState, onPhoto: (Uri, () -> Unit) -> Unit, onAm
         if (receipt is ReceiptState.Read && receipt.reading.others.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (listOfNotNull(receipt.reading.totalCents) + receipt.reading.others).forEach { cents ->
-                    SuggestionChip(onClick = { onAmount(cents) }, label = { Text(Money.format(cents)) })
+                    SuggestionChip(onClick = { onAmount(cents) }, label = { Text(Shown.money(cents)) })
                 }
             }
         }

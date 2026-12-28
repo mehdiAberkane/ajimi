@@ -34,7 +34,7 @@ import app.ajimi.data.places.GoogleInfoProblem
 import app.ajimi.data.places.PlaceInfo
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.SharedLink
-import java.util.Locale
+import app.ajimi.ui.components.AppLanguage
 
 /**
  * Le bloc « Selon Google » (AJI-106) : affiché tel que Google le donne, jamais enregistré, jamais sur la carte.
@@ -104,7 +104,7 @@ private fun PlaceDetails(info: PlaceInfo) {
         info.priceLevel?.let { "€".repeat(it) },
         info.rating?.let { rating ->
             val count = pluralStringResource(R.plurals.google_info_reviews, info.ratingCount, info.ratingCount)
-            "★ " + String.format(Locale.FRANCE, "%.1f", rating) + " ($count)"
+            "★ " + String.format(AppLanguage.locale, "%.1f", rating) + " ($count)"
         },
     ).joinToString(" · ")
     if (summary.isNotEmpty()) Text(summary, style = MaterialTheme.typography.bodyMedium)

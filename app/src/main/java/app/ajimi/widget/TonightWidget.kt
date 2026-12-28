@@ -14,10 +14,10 @@ import app.ajimi.R
 import app.ajimi.data.OpenTarget
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.domain.hours.OpeningHours
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
+import app.ajimi.ui.components.Shown
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -82,7 +82,7 @@ class TonightWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.widget_details, View.VISIBLE)
         } else {
             views.setTextViewText(R.id.widget_name, pick.name)
-            val score = pick.average?.let { context.getString(R.string.average_out_of_ten, Ranking.format(it)) }
+            val score = pick.average?.let { context.getString(R.string.average_out_of_ten, Shown.score(it)) }
             val toTry = context.getString(R.string.widget_to_try).takeIf { pick.visitCount == 0 }
             val details = listOfNotNull(pick.cuisine, pick.district, score ?: toTry).filter(String::isNotBlank).joinToString(" · ")
             views.setTextViewText(R.id.widget_details, details)

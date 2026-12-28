@@ -72,7 +72,7 @@ internal fun candidates(
     }
 }
 
-/** Un resto choisi ce soir (AJI-103) : par qui (`null` : moi), et s'il est commun. */
+/** Un resto choisi ce soir (AJI-103) : par qui (`null` : moi ; vide : prénom pas encore arrivé), et s'il est commun. */
 data class VoteUi(val restaurantId: String, val name: String, val voters: List<String?>, val common: Boolean, val mine: Boolean)
 
 /** Les votes de la soirée : [mine] mes choix (au plus 3), [tally] tous les restos choisis, les communs d'abord. */
@@ -89,7 +89,7 @@ internal fun votesState(votes: List<Vote>, candidates: List<Candidate>, names: M
         VoteUi(
             candidate.id,
             candidate.name,
-            voted.voters.map { if (it == me) null else names[it]?.ifBlank { null } ?: "?" },
+            voted.voters.map { if (it == me) null else names[it].orEmpty().trim() },
             voted.common,
             me in voted.voters,
         )

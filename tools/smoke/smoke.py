@@ -7,7 +7,7 @@ Les autres tests tournent sur du code non minifié, sans code natif. Celui-ci vo
 retirée par R8, une bibliothèque native absente. Parcours, avec des données inventées :
 ouverture, création du carnet, lien partagé, visite, lecture d'un ticket de caisse (ML Kit), carte (MapLibre), relance.
 
-Émulateur seulement, et seulement si Ajimi n'y est pas déjà : le script installe puis désinstalle l'app.
+Émulateur seulement (Android 13 ou plus récent), et seulement si Ajimi n'y est pas déjà : le script installe puis désinstalle l'app.
 """
 import os
 import re
@@ -148,8 +148,8 @@ def journey(shot):
     tap("Retour")
 
     tap("Carte")
-    # Le nom que MapLibre donne à sa vue ; puis le temps de dessiner, là où le code natif planterait.
-    find(r"Showing a Map created with MapLibre.*")
+    # Le nom que MapLibre donne à sa vue, dans la langue de l'app ; puis le temps de dessiner, là où le code natif planterait.
+    find(r"Affichage d.une carte créée avec MapLibre.*")
     time.sleep(10)
     check_alive()
     shot("carte")
@@ -178,6 +178,8 @@ def main():
     try:
         adb("logcat", "-b", "all", "-c", check=False)
         adb("install", apk)
+        # Le parcours cherche les textes en français ; l'émulateur est en anglais, et l'app le suit (AJI-137).
+        shell(f"cmd locale set-app-locales {PACKAGE} --user 0 --locales fr-FR")
         # Pas de fenêtre de permission au milieu du parcours : la position n'est pas ce qu'on essaie.
         shell(f"pm grant {PACKAGE} android.permission.ACCESS_COARSE_LOCATION", check=False)
         adb("push", TICKET, ON_PHONE)

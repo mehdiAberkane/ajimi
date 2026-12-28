@@ -31,11 +31,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.ui.components.InviteDialog
+import app.ajimi.ui.components.Shown
 import app.ajimi.ui.screens.message
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /** Réglages → Téléphones du carnet : qui a accès au carnet en ligne, inviter, retirer (AJI-80). */
 @Composable
@@ -189,5 +188,4 @@ private fun DeviceDetails(device: DeviceRow, enabled: Boolean, onRemove: () -> U
     }
 }
 
-private fun day(at: Instant): String =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(at.atZone(ZoneId.systemDefault()))
+private fun day(at: Instant): String = Shown.moment.format(at.atZone(ZoneId.systemDefault()))

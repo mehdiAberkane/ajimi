@@ -23,15 +23,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ajimi.R
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.stats.YearReview
-import app.ajimi.domain.visit.Money
 import app.ajimi.ui.booklet.rememberBookletExport
+import app.ajimi.ui.components.AppLanguage
+import app.ajimi.ui.components.Shown
 import app.ajimi.ui.restaurant.ShareColors
 import app.ajimi.ui.restaurant.ShareRestaurant
 import kotlinx.coroutines.launch
 import java.time.format.TextStyle
-import java.util.Locale
 
 /** Les lignes du bilan, les mêmes à l'écran et sur l'image partagée. */
 internal object YearReviewText {
@@ -48,22 +47,22 @@ internal object YearReviewText {
             ),
         )
         review.busiestMonth?.let { month ->
-            val name = month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.FRENCH) // l'appli est en français
+            val name = month.getDisplayName(TextStyle.FULL_STANDALONE, AppLanguage.locale)
             val visits = res.getQuantityString(R.plurals.visit_count, review.busiestMonthVisits, review.busiestMonthVisits)
             add(context.getString(R.string.year_busiest, name, visits))
         }
         review.topCuisine?.let { add(context.getString(R.string.year_cuisine, it)) }
         review.averageSpendCents?.let {
-            add(context.getString(R.string.year_budget, Money.format(review.totalSpentCents), Money.format(it)))
+            add(context.getString(R.string.year_budget, Shown.money(review.totalSpentCents), Shown.money(it)))
         }
     }
 
     fun top(context: Context, review: YearReview): List<String> = review.top.mapIndexed { index, r ->
-        context.getString(R.string.year_top_line, index + 1, r.name, Ranking.format(r.average))
+        context.getString(R.string.year_top_line, index + 1, r.name, Shown.score(r.average))
     }
 
     fun dish(context: Context, review: YearReview): String? =
-        review.dish?.let { context.getString(R.string.year_dish_line, it.name, it.restaurantName, Ranking.format(it.average)) }
+        review.dish?.let { context.getString(R.string.year_dish_line, it.name, it.restaurantName, Shown.score(it.average)) }
 
     fun render(context: Context, review: YearReview, colors: ShareColors): Bitmap = ShareRestaurant.card(context, colors) {
         add(ShareRestaurant.Line(title(context, review), 76f, colors.text, bold = true))

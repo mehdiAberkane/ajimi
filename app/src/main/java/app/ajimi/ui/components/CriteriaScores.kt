@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.ajimi.R
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.visit.Criterion
 
 @StringRes
@@ -50,7 +49,7 @@ fun CriteriaScores(mine: Map<Criterion, Int>, onScore: (Criterion, Int?) -> Unit
 @Composable
 fun CriteriaAverages(averages: Map<Criterion, Double>, modifier: Modifier = Modifier) {
     if (averages.isEmpty()) return
-    val parts = averages.map { (criterion, average) -> "${stringResource(criterionLabel(criterion))} ${Ranking.format(average)}" }
+    val parts = averages.map { (criterion, average) -> "${stringResource(criterionLabel(criterion))} ${Shown.score(average)}" }
     Text(
         parts.joinToString(" · "),
         style = MaterialTheme.typography.bodyMedium,

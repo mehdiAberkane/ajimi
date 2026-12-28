@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,11 +25,12 @@ import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.domain.visit.Criterion
+import app.ajimi.ui.components.AppLanguage
 import app.ajimi.ui.components.CriteriaAverages
+import app.ajimi.ui.components.Shown
 import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.format.TextStyle
@@ -42,7 +42,7 @@ internal fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?, crit
             Text(restaurant.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             if (average != null) {
                 Text(
-                    stringResource(R.string.average_out_of_ten, Ranking.format(average)),
+                    stringResource(R.string.average_out_of_ten, Shown.score(average)),
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -121,12 +121,11 @@ private fun HoursField(raw: String) {
             style = MaterialTheme.typography.bodyMedium,
         )
         val closed = stringResource(R.string.restaurant_closed_day)
-        val locale = LocalConfiguration.current.locales[0]
         DayOfWeek.entries.forEach { day ->
             val ranges = hours.week[day].orEmpty()
             Row {
                 Text(
-                    day.getDisplayName(TextStyle.SHORT, locale),
+                    day.getDisplayName(TextStyle.SHORT, AppLanguage.locale),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.width(56.dp),
                 )

@@ -37,12 +37,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
-import app.ajimi.domain.restaurant.Ranking
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.TonightFilter
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.components.Shown
 import app.ajimi.ui.restaurant.priceLabel
 
 /** « Où on mange ce soir ? » : des filtres, les restos qui conviennent, et un tirage au sort. */
@@ -79,7 +79,7 @@ fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltVi
                 supportingContent = { details(c).takeIf { it.isNotEmpty() }?.let { Text(it) } },
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        c.average?.let { Text(stringResource(R.string.average_out_of_ten, Ranking.format(it))) }
+                        c.average?.let { Text(stringResource(R.string.average_out_of_ten, Shown.score(it))) }
                         VoteButton(c.id in votes.mine, onClick = { onVote(c.id) })
                     }
                 },
@@ -219,6 +219,7 @@ private fun VoteButton(chosen: Boolean, onClick: () -> Unit) {
 private fun Votes(votes: VotesState, onOpen: (String) -> Unit, onVote: (String) -> Unit) {
     if (votes.tally.isEmpty()) return
     val you = stringResource(R.string.vote_you)
+    val someone = stringResource(R.string.someone)
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.vote_title), style = MaterialTheme.typography.titleMedium)
@@ -245,7 +246,7 @@ private fun Votes(votes: VotesState, onOpen: (String) -> Unit, onVote: (String) 
                                 )
                             }
                             Text(
-                                stringResource(R.string.vote_by, v.voters.joinToString(", ") { it ?: you }),
+                                stringResource(R.string.vote_by, v.voters.joinToString(", ") { it?.ifEmpty { someone } ?: you }),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -273,7 +274,7 @@ private fun Picked(c: Candidate, onOpen: (String) -> Unit) {
             Text(stringResource(R.string.tonight_picked), style = MaterialTheme.typography.labelLarge)
             Text(c.name, style = MaterialTheme.typography.headlineSmall)
             details(c).takeIf { it.isNotEmpty() }?.let { Text(it) }
-            c.average?.let { Text(stringResource(R.string.average_out_of_ten, Ranking.format(it))) }
+            c.average?.let { Text(stringResource(R.string.average_out_of_ten, Shown.score(it))) }
         }
     }
 }

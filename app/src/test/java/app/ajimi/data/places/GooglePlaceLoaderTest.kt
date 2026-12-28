@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.util.Locale
 
 class GooglePlaceLoaderTest {
     private class Call(val url: String, val headers: Map<String, String>)
@@ -23,7 +24,8 @@ class GooglePlaceLoaderTest {
     private fun loader(http: PlacesHttp, withKey: Boolean = true) = GooglePlaceLoader(GooglePlaces(http, null)) { key.takeIf { withKey } }
 
     @Test
-    fun `a place shows what google says, asking only the listed fields, in french`() = runBlocking {
+    fun `a place shows what google says, asking only the listed fields, in the app's language`() = runBlocking {
+        val machine = Locale.getDefault()
         val http = FakeHttp {
             PlacesReply(
                 200,
@@ -36,7 +38,17 @@ class GooglePlaceLoaderTest {
                 """.trimIndent(),
             )
         }
-        val state = loader(http).load("ChIJinvente0001")
+        val state = try {
+            // Une langue que l'app ne parle pas donne le français (AJI-137).
+            for (locale in listOf(Locale.US, Locale.GERMANY)) {
+                Locale.setDefault(locale)
+                loader(http).load("ChIJinvente0001")
+            }
+            Locale.setDefault(Locale.FRANCE)
+            loader(http).load("ChIJinvente0001")
+        } finally {
+            Locale.setDefault(machine)
+        }
 
         assertEquals(
             GoogleInfo.Loaded(
@@ -54,7 +66,8 @@ class GooglePlaceLoaderTest {
             ),
             state,
         )
-        val call = http.calls.single()
+        assertEquals(listOf("en", "fr", "fr"), http.calls.map { it.url.substringAfter("languageCode=") })
+        val call = http.calls.last()
         assertEquals("https://places.googleapis.com/v1/places/ChIJinvente0001?languageCode=fr", call.url)
         assertFalse(call.url.contains(key))
         val fields = call.headers.getValue("X-Goog-FieldMask").split(",")

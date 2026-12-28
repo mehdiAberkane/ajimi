@@ -33,6 +33,13 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
+    androidResources {
+        // Les langues traduites, et elles seules : sinon celles des bibliothèques feraient croire à Android que l'app les parle
+        // toutes. L'app a ainsi son choix de langue dans les réglages d'Android 13 et après (AJI-137).
+        localeFilters += listOf("fr", "en")
+        generateLocaleConfig = true
+    }
+
     packaging {
         // Bibliothèques natives compressées dans l'APK : téléchargement (mise à jour depuis l'app) bien plus léger.
         jniLibs.useLegacyPackaging = true

@@ -3,6 +3,7 @@ package app.ajimi.data.geo
 import app.ajimi.domain.geo.Nominatim
 import app.ajimi.domain.geo.Place
 import app.ajimi.sync.http.SafeHttp
+import app.ajimi.ui.components.AppLanguage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -30,7 +31,7 @@ class AddressSearch(private val http: HttpsGet, private val now: () -> Long) {
     private var lastRequest = 0L
 
     suspend fun search(query: String): AddressResult {
-        val url = Nominatim.searchUrl(query) ?: return AddressResult.InvalidQuery
+        val url = Nominatim.searchUrl(query, language = AppLanguage.tag) ?: return AddressResult.InvalidQuery
         return mutex.withLock {
             val wait = lastRequest + Nominatim.MIN_INTERVAL_MILLIS - now()
             if (wait > 0) delay(wait)

@@ -31,6 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -149,7 +151,10 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
                     onClick = { viewModel.edit { it.copy(priceLevel = level) } },
                     shape = SegmentedButtonDefaults.itemShape(index, levels.size),
                     icon = {},
-                ) { Text(level?.let(::priceLabel) ?: "?") }
+                ) {
+                    val unknown = stringResource(R.string.restaurant_price_unknown)
+                    if (level == null) Text("?", Modifier.semantics { contentDescription = unknown }) else Text(priceLabel(level))
+                }
             }
         }
 

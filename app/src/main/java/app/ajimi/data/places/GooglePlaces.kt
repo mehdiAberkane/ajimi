@@ -2,6 +2,7 @@ package app.ajimi.data.places
 
 import app.ajimi.domain.restaurant.GooglePlace
 import app.ajimi.sync.http.SafeHttp
+import app.ajimi.ui.components.AppLanguage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -136,7 +137,11 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
      */
     suspend fun details(key: String, placeId: String): PlaceInfo? {
         require(GooglePlace.isId(placeId)) { "Place ID invalide" }
-        val reply = http.send("$PLACES/places/$placeId?languageCode=fr", headers(key) + ("X-Goog-FieldMask" to DETAIL_FIELDS), null)
+        val reply = http.send(
+            "$PLACES/places/$placeId?languageCode=${AppLanguage.tag}",
+            headers(key) + ("X-Goog-FieldMask" to DETAIL_FIELDS),
+            null,
+        )
         if (reply.status == 404) return null
         if (reply.status !in 200..299) {
             refusal(reply, PlacesApi.PLACES, acceptBadRequest = false)

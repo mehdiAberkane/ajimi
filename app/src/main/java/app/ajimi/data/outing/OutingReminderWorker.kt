@@ -21,14 +21,13 @@ import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.outing.OutingTime
+import app.ajimi.ui.components.Shown
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /** Affiche le rappel d'une sortie. Sans l'autorisation des notifications, ne fait rien. */
 class OutingReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -97,7 +96,7 @@ class OutingReminderWorker(context: Context, params: WorkerParameters) : Corouti
         internal fun notification(context: Context, id: String, data: Data, place: RestaurantEntity?): Notification {
             val name = data.getString(KEY_NAME).orEmpty()
             val day = data.getLong(KEY_DAY, LocalDate.now().toEpochDay())
-            val time = OutingTime.time(data.getInt(KEY_MINUTE, 0)).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+            val time = Shown.time(context, OutingTime.time(data.getInt(KEY_MINUTE, 0)))
             val date = FieldBounds.day(day)
             val today = LocalDate.now()
             val text = when (date) {
@@ -105,7 +104,7 @@ class OutingReminderWorker(context: Context, params: WorkerParameters) : Corouti
                 today.plusDays(1) -> context.getString(R.string.outing_reminder_tomorrow, time)
                 else -> context.getString(
                     R.string.outing_reminder_on,
-                    date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                    date.format(Shown.day),
                     time,
                 )
             }
