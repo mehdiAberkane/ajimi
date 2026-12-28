@@ -24,8 +24,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -117,6 +119,59 @@ class BackupRestoreTest {
                 assertEquals(a.db.content(), b.db.content())
             }
         }
+    }
+
+    /** AJI-124 */
+    @Test
+    fun `photos not received yet are counted, not passed over`() = runTest {
+        fill()
+        a.put(EntityType.PHOTO, "p2", "visitId" to "v1", "sha256" to Sha256.of("pas encore là".encodeToByteArray()))
+        assertEquals(BackupExport(entries = 10, photos = 1, restaurants = 1, visits = 1, missingPhotos = 1), export())
+        otherPhone { b -> assertTrue((b.restore() as BackupRestore.Done).complete, "le fichier contient bien ce qu'il annonce") }
+    }
+
+    @Test
+    fun `an export that cannot be made leaves the older backup chosen as target alone, and no draft`() = runTest {
+        fill()
+        val drafts = File(RuntimeEnvironment.getApplication().cacheDir, "backup")
+        export()
+        assertEquals(emptyList(), drafts.list().orEmpty().toList())
+        val old = file.readBytes()
+        drafts.deleteRecursively()
+        // Plus moyen de préparer la nouvelle.
+        drafts.writeText("")
+        assertFailsWith<IOException> { export() }
+        assertContentEquals(old, file.readBytes())
+        drafts.delete()
+    }
+
+    @Test
+    fun `a backup that holds less than it says, or too much to read, is not restored whole`() = runTest {
+        fill()
+        export()
+        val whole = file.readBytes()
+        val lines = journalLines()
+        val announced = Backup.MANIFEST to
+            Backup.encodeManifest(BackupManifest(notebookId = notebook, createdAt = 0, entries = 9, photos = 1, memberId = memberA))
+        file.writeBytes(zip(announced, Backup.JOURNAL to lines.dropLast(2).joinToString("\n")))
+        otherPhone { b ->
+            val done = b.restore() as BackupRestore.Done
+            assertEquals(listOf(7, 2, 1), listOf(done.applied, done.missingEntries, done.missingPhotos))
+            assertFalse(done.complete)
+        }
+        file.writeBytes(whole)
+        for (small in listOf<
+            (
+                TestNotebook,
+            ) -> BackupImporter,
+            >({ it.boundedImporter(maxFiles = 2) }, { it.boundedImporter(maxJournalBytes = 50) })) {
+            otherPhone { b ->
+                val done = small(b).restore(Uri.fromFile(file), null) {} as BackupRestore.Done
+                assertTrue(done.cutShort)
+                assertFalse(done.complete)
+            }
+        }
+        otherPhone { b -> assertTrue((b.restore() as BackupRestore.Done).complete) }
     }
 
     @Test

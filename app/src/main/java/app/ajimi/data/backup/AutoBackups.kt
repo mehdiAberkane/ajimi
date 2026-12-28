@@ -56,13 +56,17 @@ enum class AutoBackupProblem {
     KEY,
 }
 
-/** @param folder `null` : la sauvegarde automatique est coupée. */
+/**
+ * @param folder `null` : la sauvegarde automatique est coupée.
+ * @param missingPhotos les photos absentes de la dernière sauvegarde, pas encore reçues par ce téléphone (AJI-124).
+ */
 data class AutoBackupState(
     val folder: Uri? = null,
     val since: Long = 0,
     val last: Long? = null,
     val problem: AutoBackupProblem? = null,
     val running: Boolean = false,
+    val missingPhotos: Int = 0,
 ) {
     fun isLate(now: Long): Boolean = folder != null && AutoBackup.isLate(last, since, now)
 }
@@ -108,6 +112,7 @@ class AutoBackups internal constructor(
             since = prefs.getLong(SINCE, 0),
             last = prefs.getLong(LAST, -1).takeIf { it >= 0 },
             problem = prefs.getString(PROBLEM, null)?.let { name -> AutoBackupProblem.entries.firstOrNull { it.name == name } },
+            missingPhotos = prefs.getInt(MISSING, 0),
         ),
     )
     val state: StateFlow<AutoBackupState> = mutable.asStateFlow()
@@ -128,6 +133,7 @@ class AutoBackups internal constructor(
             putString(FOLDER, folder.toString())
             putLong(SINCE, now)
             remove(LAST)
+            remove(MISSING)
             remove(PROBLEM)
         }
         mutable.value = AutoBackupState(folder = folder, since = now)
@@ -137,7 +143,7 @@ class AutoBackups internal constructor(
     suspend fun disable(): Unit = mutex.withLock {
         store.save("")
         state.value.folder?.let { release(it) }
-        prefs.edit { listOf(FOLDER, SINCE, LAST, PROBLEM).forEach(::remove) }
+        prefs.edit { listOf(FOLDER, SINCE, LAST, PROBLEM, MISSING).forEach(::remove) }
         mutable.value = AutoBackupState()
     }
 
@@ -152,11 +158,12 @@ class AutoBackups internal constructor(
         mutable.update { it.copy(running = true) }
         try {
             val key = store.load()?.takeIf { it.isNotEmpty() }?.let(box::open)?.let(PassphraseFile.StandingKey::decode)
+            var missing = 0
             val problem = if (key == null) {
                 AutoBackupProblem.KEY
             } else {
                 try {
-                    withContext(Dispatchers.IO) { write(open(folder), key.newFile(), now) }
+                    missing = withContext(Dispatchers.IO) { write(open(folder), key.newFile(), now) }.missingPhotos
                     null
                 } catch (e: CancellationException) {
                     throw e
@@ -165,21 +172,30 @@ class AutoBackups internal constructor(
                 }
             }
             prefs.edit {
-                if (problem == null) putLong(LAST, now).remove(PROBLEM) else putString(PROBLEM, problem.name)
+                if (problem == null) putLong(LAST, now).putInt(MISSING, missing).remove(PROBLEM) else putString(PROBLEM, problem.name)
             }
-            mutable.update { it.copy(last = if (problem == null) now else it.last, problem = problem) }
+            mutable.update {
+                if (problem ==
+                    null
+                ) {
+                    it.copy(last = now, problem = null, missingPhotos = missing)
+                } else {
+                    it.copy(problem = problem)
+                }
+            }
         } finally {
             mutable.update { it.copy(running = false) }
         }
     }
 
-    private suspend fun write(folder: BackupFolder, lock: PassphraseFile, now: Long) {
+    private suspend fun write(folder: BackupFolder, lock: PassphraseFile, now: Long): BackupExport {
         val name = AutoBackup.fileName(phone(), LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()))
         val partial = folder.create(name + AutoBackup.PARTIAL)
-        try {
-            exporter.write(partial, lock, now)
-            verify(partial, lock)
-            folder.rename(partial, name)
+        val export = try {
+            exporter.write(partial, lock, now).also {
+                verify(partial, lock)
+                folder.rename(partial, name)
+            }
         } catch (e: Throwable) {
             runCatching { folder.delete(partial) }
             throw e
@@ -189,6 +205,7 @@ class AutoBackups internal constructor(
             val files = folder.files()
             AutoBackup.toDelete(files.keys.toList(), phone(), name).forEach { old -> runCatching { folder.delete(files.getValue(old)) } }
         }
+        return export
     }
 
     /** Relit tout ce qui vient d'être écrit : chaque bloc est authentifié, le dernier compris. */
@@ -225,6 +242,7 @@ class AutoBackups internal constructor(
         private const val SINCE = "since"
         private const val LAST = "last"
         private const val PROBLEM = "problem"
+        private const val MISSING = "missingPhotos"
         private const val PHONE = "phone"
         private const val DAILY = "auto-backup"
         private const val NOW = "auto-backup-now"

@@ -38,7 +38,12 @@ import java.util.zip.ZipInputStream
 import javax.inject.Inject
 
 sealed interface BackupRestore {
-    /** @param online ce qu'est devenu l'accès au carnet en ligne, ou `null` si la sauvegarde n'y change rien. */
+    /**
+     * @param online ce qu'est devenu l'accès au carnet en ligne, ou `null` si la sauvegarde n'y change rien.
+     * @param missingEntries les changements annoncés par la sauvegarde mais pas trouvés dedans (AJI-124).
+     * @param missingPhotos de même pour les photos.
+     * @param cutShort la sauvegarde dépasse ce que l'app accepte de lire : la fin a été laissée de côté.
+     */
     data class Done(
         val applied: Int,
         val duplicates: Int,
@@ -46,7 +51,13 @@ sealed interface BackupRestore {
         val photos: Int,
         val badPhotos: Int,
         val online: OnlineRestore? = null,
-    ) : BackupRestore
+        val missingEntries: Int = 0,
+        val missingPhotos: Int = 0,
+        val cutShort: Boolean = false,
+    ) : BackupRestore {
+        /** Tout ce que la sauvegarde annonce a été lu. */
+        val complete get() = missingEntries == 0 && missingPhotos == 0 && !cutShort
+    }
 
     /** Ce n'est pas une sauvegarde Ajimi lisible. */
     data object NotABackup : BackupRestore
@@ -79,14 +90,25 @@ sealed interface BackupRestore {
  *
  * Les entrées restaurées sont renvoyées à la synchro, pour le cas où le dossier partagé les aurait perdues.
  */
-class BackupImporter @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+class BackupImporter internal constructor(
+    private val context: Context,
     private val session: NotebookSession,
     private val photoFiles: LocalPhotoFiles,
     private val observeStatus: ObserveNotebookStatus,
     private val meta: AppMetaRepository,
     private val sync: SyncRunner,
+    private val maxFiles: Int,
+    private val maxJournalBytes: Long,
 ) {
+    @Inject constructor(
+        @ApplicationContext context: Context,
+        session: NotebookSession,
+        photoFiles: LocalPhotoFiles,
+        observeStatus: ObserveNotebookStatus,
+        meta: AppMetaRepository,
+        sync: SyncRunner,
+    ) : this(context, session, photoFiles, observeStatus, meta, sync, Backup.MAX_ZIP_ENTRIES, Backup.MAX_JOURNAL_BYTES)
+
     /**
      * @param confirmed l'utilisateur a vu ce que la sauvegarde changerait ([BackupRestore.NeedsConfirmation]) et l'accepte.
      * @param onProgress appelé avec le nombre d'entrées du journal traitées.
@@ -170,12 +192,15 @@ class BackupImporter @Inject constructor(
     private fun JournalEntry.isMember(manifest: BackupManifest) =
         entityType == EntityType.MEMBER.wire && entityId == manifest.memberId && notebookId == manifest.notebookId
 
-    /** Les fichiers de l'archive après le manifeste, en nombre borné. Le reste d'un fichier pas lu en entier est sauté. */
-    private suspend fun contents(zip: ZipInputStream, onEntry: suspend (ZipEntry) -> Unit) {
+    /**
+     * Les fichiers de l'archive après le manifeste, en nombre borné. Le reste d'un fichier pas lu en entier est sauté.
+     * @return faux s'il y en avait trop : la fin n'a pas été lue.
+     */
+    private suspend fun contents(zip: ZipInputStream, onEntry: suspend (ZipEntry) -> Unit): Boolean {
         var seen = 1
         while (true) {
-            val entry = zip.nextEntry ?: break
-            if (++seen > Backup.MAX_ZIP_ENTRIES) break
+            val entry = zip.nextEntry ?: return true
+            if (++seen > maxFiles) return false
             if (!entry.isDirectory) onEntry(entry)
         }
     }
@@ -198,7 +223,9 @@ class BackupImporter @Inject constructor(
         var photos = 0
         var badPhotos = 0
         var access: String? = null
-        contents(zip) { entry ->
+        var lines = 0
+        var wholeJournal = true
+        val wholeArchive = contents(zip) { entry ->
             when {
                 entry.name == Backup.JOURNAL -> {
                     // Par lots, une transaction chacun (AJI-48). Une restauration coupée garde les lots finis :
@@ -217,7 +244,8 @@ class BackupImporter @Inject constructor(
                         batch.clear()
                         onProgress(applied + duplicates + rejected)
                     }
-                    lines(zip) { line ->
+                    wholeJournal = lines(zip) { line ->
+                        lines++
                         val journalEntry = line?.let(Backup::decodeEntry)
                         when (journalEntry?.id) {
                             null -> rejected++
@@ -241,14 +269,25 @@ class BackupImporter @Inject constructor(
             }
         }
         val online = access?.let { sync.recover(checked.manifest.memberId, it) }
-        return BackupRestore.Done(applied, duplicates, rejected, photos, badPhotos, online)
+        return BackupRestore.Done(
+            applied,
+            duplicates,
+            rejected,
+            photos,
+            badPhotos,
+            online,
+            missingEntries = (checked.manifest.entries - lines).coerceAtLeast(0),
+            missingPhotos = (checked.manifest.photos - photos - badPhotos).coerceAtLeast(0),
+            cutShort = !wholeArchive || !wholeJournal,
+        )
     }
 
     /**
-     * Les lignes du journal, le tout borné à [Backup.MAX_JOURNAL_BYTES].
+     * Les lignes du journal, le tout borné à [maxJournalBytes].
      * Une ligne trop longue n'est pas gardée en mémoire : elle arrive comme `null`, et compte comme refusée.
+     * @return faux si le journal dépasse cette borne : la fin n'a pas été lue.
      */
-    private suspend fun lines(input: InputStream, onLine: suspend (String?) -> Unit) {
+    private suspend fun lines(input: InputStream, onLine: suspend (String?) -> Unit): Boolean {
         val bytes = ByteArrayOutputStream()
         var tooLong = false
         var total = 0L
@@ -266,7 +305,7 @@ class BackupImporter @Inject constructor(
             val n = input.read(buffer)
             if (n < 0) break
             total += n
-            if (total > Backup.MAX_JOURNAL_BYTES) break
+            if (total > maxJournalBytes) return false
             for (i in 0 until n) {
                 val b = buffer[i]
                 when {
@@ -281,6 +320,7 @@ class BackupImporter @Inject constructor(
             }
         }
         flush()
+        return true
     }
 
     private companion object {

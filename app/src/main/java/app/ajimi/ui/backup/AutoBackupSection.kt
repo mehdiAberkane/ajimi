@@ -109,6 +109,9 @@ private fun Progress(state: AutoBackupState) {
     folder?.let { Text(stringResource(R.string.auto_backup_folder, it)) }
     val last = state.last
     Text(if (last == null) stringResource(R.string.auto_backup_none) else stringResource(R.string.auto_backup_last, formatMoment(last)))
+    if (last != null && state.missingPhotos > 0) {
+        Text(stringResource(R.string.auto_backup_missing_photos, state.missingPhotos), color = MaterialTheme.colorScheme.error)
+    }
     if (state.isLate(System.currentTimeMillis())) {
         Text(stringResource(R.string.auto_backup_late), color = MaterialTheme.colorScheme.error)
     }

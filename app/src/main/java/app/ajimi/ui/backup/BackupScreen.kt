@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -244,25 +245,29 @@ private fun Status(state: BackupState) {
             Text(stringResource(R.string.backup_exporting))
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        is BackupState.Exported -> Text(
-            stringResource(
-                R.string.backup_exported,
-                state.export.restaurants,
-                state.export.visits,
-                state.export.photos,
-                state.export.entries,
-            ),
-        )
+        is BackupState.Exported -> {
+            val export = state.export
+            Text(stringResource(R.string.backup_exported, export.restaurants, export.visits, export.photos, export.entries))
+            if (export.missingPhotos > 0) {
+                Text(stringResource(R.string.backup_missing_photos, export.missingPhotos), color = MaterialTheme.colorScheme.error)
+            }
+        }
         is BackupState.Restoring -> {
             Text(stringResource(R.string.backup_restoring, state.done))
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         is BackupState.Restored -> when (val result = state.result) {
             is BackupRestore.Done -> {
+                val title = if (result.complete) R.string.backup_restored else R.string.backup_restored_partly
                 Text(
-                    stringResource(R.string.backup_restored, result.applied, result.duplicates, result.rejected, result.photos) +
+                    stringResource(title, result.applied, result.duplicates, result.rejected, result.photos) +
                         if (result.badPhotos > 0) "\n" + stringResource(R.string.backup_bad_photos, result.badPhotos) else "",
+                    color = if (result.complete) Color.Unspecified else MaterialTheme.colorScheme.error,
                 )
+                if (result.missingEntries + result.missingPhotos > 0) {
+                    Text(stringResource(R.string.backup_restore_missing, result.missingEntries, result.missingPhotos))
+                }
+                if (result.cutShort) Text(stringResource(R.string.backup_restore_cut))
                 when (val online = result.online) {
                     null -> Unit
                     OnlineRestore.Back -> Text(stringResource(R.string.backup_online_back))
