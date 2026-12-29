@@ -705,6 +705,16 @@
     <string name="stats_last_month">Last month</string>
     <string name="stats_budget_line">%1$s · %2$s</string>
     <string name="stats_budget_unpriced">Visits with a price: %1$d / %2$d</string>
+    <string name="cap_left">%1$s left in %2$s</string>
+    <string name="cap_over">%2$s limit exceeded by %1$s</string>
+    <string name="cap_of">%1$s spent out of %2$s</string>
+    <string name="cap_set">Set a monthly limit</string>
+    <string name="cap_change">Change the limit</string>
+    <string name="cap_title">Monthly limit</string>
+    <string name="cap_label">Amount (€)</string>
+    <string name="cap_help">The same for every member of the notebook. Empty: no limit.</string>
+    <string name="stats_per_person">Average per person</string>
+    <string name="stats_per_person_help">The number at the table comes from the visit, or else from the members and “who with”.</string>
     <string name="stats_invitations">Whose treat</string>
     <string name="stats_cuisines">Restaurants by cuisine</string>
     <string name="stats_cuisine_line">notebook: %1$d · tried: %2$d</string>

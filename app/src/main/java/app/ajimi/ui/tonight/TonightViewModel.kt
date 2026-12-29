@@ -3,6 +3,7 @@ package app.ajimi.ui.tonight
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ajimi.data.BudgetRepository
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
@@ -20,6 +21,7 @@ import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
 import app.ajimi.domain.restaurant.Memberships
+import app.ajimi.domain.stats.MonthlyCap
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.Tonight
@@ -156,7 +158,11 @@ class TonightViewModel @Inject constructor(
     private val today: Today,
     private val location: CurrentLocation,
     private val radius: TonightRadiusStore,
+    budget: BudgetRepository,
 ) : ViewModel() {
+    /** Ce qu'il reste du plafond du mois (AJI-162) ; `null` sans plafond. */
+    val cap: StateFlow<MonthlyCap?> = budget.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val here = MutableStateFlow(location.last())
     private val locating = MutableStateFlow(Locating.WAITING)
     private val around = combine(radius.radiusKm, here, locating, ::Around)

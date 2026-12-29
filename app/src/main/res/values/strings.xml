@@ -757,6 +757,16 @@
     <string name="stats_last_month">Le mois dernier</string>
     <string name="stats_budget_line">%1$s · %2$s</string>
     <string name="stats_budget_unpriced">Visites avec un prix : %1$d / %2$d</string>
+    <string name="cap_left">Il reste %1$s en %2$s</string>
+    <string name="cap_over">Plafond de %2$s dépassé de %1$s</string>
+    <string name="cap_of">%1$s dépensés sur %2$s</string>
+    <string name="cap_set">Fixer un plafond par mois</string>
+    <string name="cap_change">Changer le plafond</string>
+    <string name="cap_title">Plafond du mois</string>
+    <string name="cap_label">Montant (€)</string>
+    <string name="cap_help">Le même pour tous les membres du carnet. Vide : pas de plafond.</string>
+    <string name="stats_per_person">Par personne, en moyenne</string>
+    <string name="stats_per_person_help">Le nombre à table vient de la visite, sinon des membres et de « avec qui ».</string>
     <string name="stats_invitations">Qui a invité</string>
     <string name="stats_cuisines">Restos par cuisine</string>
     <string name="stats_cuisine_line">carnet : %1$d · testés : %2$d</string>

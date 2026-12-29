@@ -422,6 +422,8 @@ class JournalApplierTest {
             EntityType.THEME_LIST to buildJsonObject { put("name", "x".repeat(41)) },
             EntityType.THEME_LIST_ITEM to buildJsonObject { put("restaurantId", "x".repeat(201)) },
             EntityType.DISH_WISH to buildJsonObject { put("name", "x".repeat(81)) },
+            EntityType.NOTEBOOK_SETTINGS to buildJsonObject { put("monthlyCapCents", 0) },
+            EntityType.NOTEBOOK_SETTINGS to buildJsonObject { put("monthlyCapCents", huge) },
             EntityType.DISH_WISH to buildJsonObject { put("restaurantId", 3) },
             EntityType.RESTAURANT_VERDICT to buildJsonObject { put("secondId", "x".repeat(201)) },
             EntityType.RESTAURANT_VERDICT to buildJsonObject { put("same", "oui") },
@@ -536,6 +538,8 @@ class JournalApplierTest {
                 put("closures", JsonArray(List(20) { JsonPrimitive("2027-08-01/2027-08-15") }))
                 put("diets", JsonArray(listOf(JsonPrimitive("vegan"))))
             },
+            EntityType.NOTEBOOK_SETTINGS to buildJsonObject { put("monthlyCapCents", null as Long?) },
+            EntityType.NOTEBOOK_SETTINGS to buildJsonObject { put("monthlyCapCents", 100_000_00L) },
             // Un régime ajouté par une version plus récente.
             EntityType.PERSON to buildJsonObject { put("diets", JsonArray(listOf(JsonPrimitive("low_salt")))) },
             EntityType.PHOTO to buildJsonObject {

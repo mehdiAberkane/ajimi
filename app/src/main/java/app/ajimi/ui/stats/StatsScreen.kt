@@ -42,6 +42,7 @@ import java.time.LocalDate
 @Composable
 fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val cap by viewModel.cap.collectAsStateWithLifecycle()
     val year by viewModel.year.collectAsStateWithLifecycle()
     val stats = state.stats ?: return
     if (stats.isEmpty) {
@@ -64,6 +65,7 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
         }
         Overview(stats.overview)
         Section(R.string.stats_budget) {
+            MonthlyCapLine(cap, viewModel::setCap)
             BudgetLine(R.string.stats_this_month, stats.thisMonth)
             BudgetLine(R.string.stats_last_month, stats.lastMonth)
         }
@@ -130,6 +132,14 @@ private fun Overview(o: Overview) {
         }
         o.myAverageScore?.let { Figure(R.string.stats_my_average_score, stringResource(R.string.average_out_of_ten, Shown.score(it))) }
         o.averageSpendCents?.let { Figure(R.string.stats_average_spend, Shown.money(it)) }
+        o.averagePerPersonCents?.let {
+            Figure(R.string.stats_per_person, Shown.money(it))
+            Text(
+                stringResource(R.string.stats_per_person_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (o.pricedVisits > 0) {
             Figure(R.string.stats_total_spent, Shown.money(o.totalSpentCents))
             if (o.pricedVisits < o.visits) {

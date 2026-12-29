@@ -17,6 +17,7 @@ import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
+import app.ajimi.domain.stats.MonthlyCap
 import app.ajimi.domain.tonight.TonightVotes
 import app.ajimi.domain.visit.Bill
 import app.ajimi.domain.visit.Money
@@ -175,6 +176,7 @@ object FieldBounds {
         EntityType.DISH_WISH to mapOf("restaurantId" to id, "name" to Text(DishForm.NAME_MAX)),
         EntityType.RESTAURANT_VERDICT to mapOf("firstId" to id, "secondId" to id, "same" to Flag),
         EntityType.VISIT_OPINION to mapOf("visitId" to id, "memberId" to id, "text" to Text(VisitForm.OPINION_MAX)),
+        EntityType.NOTEBOOK_SETTINGS to mapOf("monthlyCapCents" to Whole(MonthlyCap.bounds, nullable = true)),
         EntityType.TONIGHT_VOTE to mapOf(
             "memberId" to id,
             "evening" to day,

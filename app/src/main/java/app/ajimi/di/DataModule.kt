@@ -7,6 +7,7 @@ import app.ajimi.data.local.AchievementDao
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.BackupDao
+import app.ajimi.data.local.BudgetDao
 import app.ajimi.data.local.CuisineDao
 import app.ajimi.data.local.DishDao
 import app.ajimi.data.local.DishWishDao
@@ -84,6 +85,9 @@ object DatabaseModule {
 
     @Provides
     fun themeListDao(db: AjimiDatabase): ThemeListDao = db.themeListDao()
+
+    @Provides
+    fun budgetDao(db: AjimiDatabase): BudgetDao = db.budgetDao()
 
     @Provides
     fun tonightVoteDao(db: AjimiDatabase): TonightVoteDao = db.tonightVoteDao()

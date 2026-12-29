@@ -8,6 +8,7 @@ import app.ajimi.data.local.DishWishEntity
 import app.ajimi.data.local.FieldClockEntity
 import app.ajimi.data.local.JournalEntryEntity
 import app.ajimi.data.local.MemberEntity
+import app.ajimi.data.local.NotebookSettingsEntity
 import app.ajimi.data.local.OutingEntity
 import app.ajimi.data.local.PersonEntity
 import app.ajimi.data.local.PhotoEntity
@@ -57,6 +58,7 @@ class RoomJournalPersistence @Inject constructor(private val db: AjimiDatabase) 
         EntityType.TONIGHT_VOTE to Adapter(TonightVoteEntity.serializer(), entities::tonightVote, entities::upsert),
         EntityType.DISH_WISH to Adapter(DishWishEntity.serializer(), entities::dishWish, entities::upsert),
         EntityType.VISIT_OPINION to Adapter(VisitOpinionEntity.serializer(), entities::visitOpinion, entities::upsert),
+        EntityType.NOTEBOOK_SETTINGS to Adapter(NotebookSettingsEntity.serializer(), entities::notebookSettings, entities::upsert),
         EntityType.RESTAURANT_VERDICT to
             Adapter(RestaurantVerdictEntity.serializer(), entities::restaurantVerdict, entities::upsert),
     )

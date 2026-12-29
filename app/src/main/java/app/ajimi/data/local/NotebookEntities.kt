@@ -241,6 +241,20 @@ data class ThemeListItemEntity(
     val deletedAt: Long? = null,
 )
 
+/** Les réglages que tous les membres partagent (AJI-162). Une seule ligne, au même id sur tous les téléphones. */
+@Serializable
+@Entity(tableName = "notebook_settings")
+data class NotebookSettingsEntity(
+    @PrimaryKey val id: String = ID,
+    /** Le plafond des additions du mois ; `null` sans plafond. */
+    val monthlyCapCents: Long? = null,
+    val deletedAt: Long? = null,
+) {
+    companion object {
+        const val ID = "notebook"
+    }
+}
+
 /** Horloge du dernier changement retenu, champ par champ (dernière écriture gagnante). */
 @Entity(tableName = "field_clock", primaryKeys = ["entityType", "entityId", "field"])
 data class FieldClockEntity(val entityType: String, val entityId: String, val field: String, val hlc: String)
