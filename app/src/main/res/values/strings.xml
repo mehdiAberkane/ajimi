@@ -112,6 +112,7 @@
     <string name="map_hit_approximate">%1$s · position approximative</string>
     <string name="map_focus_approximate">Position approximative, lue dans son lien Google Maps</string>
     <string name="map_approximate">Position approximative (lien Google Maps)</string>
+    <string name="map_group">Plusieurs restos : touche pour zoomer</string>
     <string name="map_open">Ouvrir la fiche</string>
     <string name="map_tried">Testé</string>
     <string name="map_here">Vous, à peu près</string>
@@ -286,6 +287,11 @@
     <string name="firebase_space">Place prise en ligne : %1$s sur 1 Go gratuit.</string>
     <string name="firebase_almost_full">Place prise en ligne : %1$s sur 1 Go gratuit. C\'est presque plein : une fois la limite atteinte, plus rien ne partira. Retire des photos (la place se libère après 30 jours), ou passe le projet Firebase à l\'offre payante.</string>
     <string name="firebase_error_config">L\'identifiant du projet ou la clé d\'API n\'a pas la bonne forme.</string>
+    <plurals name="map_stack">
+        <item quantity="one">%1$d resto ici</item>
+        <item quantity="many">%1$d restos ici</item>
+        <item quantity="other">%1$d restos ici</item>
+    </plurals>
     <plurals name="map_without_position">
         <item quantity="one">%d resto sans position, absent de la carte</item>
         <item quantity="many">%d restos sans position, absents de la carte</item>
