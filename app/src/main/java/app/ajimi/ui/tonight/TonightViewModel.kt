@@ -1,17 +1,21 @@
 package app.ajimi.ui.tonight
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.ThemeListRepository
+import app.ajimi.data.TonightRadiusStore
 import app.ajimi.data.TonightVoteRepository
 import app.ajimi.data.VisitRepository
+import app.ajimi.data.geo.CurrentLocation
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantPerson
 import app.ajimi.data.toCandidate
+import app.ajimi.domain.geo.LatLng
 import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
@@ -20,10 +24,12 @@ import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
+import app.ajimi.domain.tonight.TonightReach
 import app.ajimi.domain.tonight.TonightVotes
 import app.ajimi.domain.tonight.Vote
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.Today
+import app.ajimi.ui.nearby.Locating
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,7 +57,42 @@ data class TonightState(
     val total: Int = 0,
     /** Le resto tiré au sort, s'il fait toujours partie des résultats. */
     val picked: Candidate? = null,
+    val reach: ReachState = ReachState(),
 )
+
+/** Où l'on cherche : autour de la position du téléphone, ou partout. */
+data class Around(val radiusKm: Int? = Tonight.DEFAULT_RADIUS_KM, val here: LatLng? = null, val locating: Locating = Locating.WAITING) {
+    /** Tant qu'on ne sait pas où l'on est, rien n'est proposé : le hasard tomberait à l'autre bout du monde. */
+    val searching: Boolean get() = radiusKm != null && here == null && (locating == Locating.WAITING || locating == Locating.IN_PROGRESS)
+}
+
+/** Ce que la distance a changé : [farther] et [withoutPosition] comptent les restos écartés. */
+data class ReachState(val around: Around = Around(), val farther: Int = 0, val withoutPosition: Int = 0)
+
+internal fun tonightState(
+    all: List<Candidate>,
+    around: Around,
+    f: TonightFilter,
+    people: List<PersonSummary> = emptyList(),
+    lists: List<ThemeList> = emptyList(),
+    picked: String? = null,
+): TonightState {
+    val reach = if (around.searching) TonightReach(emptyList()) else Tonight.reach(all, around.here, around.radiusKm)
+    val results = Tonight.filter(reach.near, f)
+    return TonightState(
+        filter = f,
+        // Ceux des restos proches ; un choix déjà fait reste visible, pour pouvoir l'enlever.
+        districts = Tonight.choices(reach.near.map { it.district } + f.districts),
+        cuisines = Tonight.choices(reach.near.map { it.cuisine } + f.cuisines),
+        people = people.filter { it.visitCount > 0 },
+        lists = lists.filter { it.count > 0 || it.id in f.lists },
+        criteria = Criterion.entries.filter { c -> c in f.criteria || reach.near.any { c in it.criteria } },
+        results = results,
+        total = all.size,
+        picked = results.firstOrNull { it.id == picked },
+        reach = ReachState(around, reach.farther, reach.withoutPosition),
+    )
+}
 
 internal fun candidates(
     lists: RestaurantLists,
@@ -105,7 +146,15 @@ class TonightViewModel @Inject constructor(
     memberDao: MemberDao,
     observeNotebookStatus: ObserveNotebookStatus,
     private val today: Today,
+    private val location: CurrentLocation,
+    private val radius: TonightRadiusStore,
 ) : ViewModel() {
+    private val here = MutableStateFlow(location.last())
+    private val locating = MutableStateFlow(Locating.WAITING)
+    private val around = combine(radius.radiusKm, here, locating, ::Around)
+
+    /** Quand la position a été trouvée, pour ne pas la relire à chaque retour d'une fiche. */
+    private var locatedAt = 0L
     private val filter = MutableStateFlow(TonightFilter())
     private val pickedId = MutableStateFlow<String?>(null)
 
@@ -119,24 +168,13 @@ class TonightViewModel @Inject constructor(
 
     /** `null` le temps de la première lecture : le carnet n'est pas vide pour autant. */
     val state: StateFlow<TonightState?> = combine(
-        all,
+        combine(all, around, ::Pair),
         persons.observeAll(),
         filter,
         pickedId,
         themeLists.observeLists(),
-    ) { all, people, f, picked, lists ->
-        val results = Tonight.filter(all, f)
-        TonightState(
-            filter = f,
-            districts = Tonight.choices(all.map { it.district }),
-            cuisines = Tonight.choices(all.map { it.cuisine }),
-            people = people.filter { it.visitCount > 0 },
-            lists = lists.filter { it.count > 0 || it.id in f.lists },
-            criteria = Criterion.entries.filter { c -> c in f.criteria || all.any { c in it.criteria } },
-            results = results,
-            total = all.size,
-            picked = results.firstOrNull { it.id == picked },
-        )
+    ) { (all, around), people, f, picked, lists ->
+        tonightState(all, around, f, people, lists, picked)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Les votes de ce soir (AJI-103) : la soirée court jusqu'à 6 h, puis laisse la place à la suivante (AJI-131). */
@@ -153,6 +191,42 @@ class TonightViewModel @Inject constructor(
     /** Ajoute ou retire mon vote ; [onFull] si j'ai déjà mes 3 choix. */
     fun vote(restaurantId: String, onFull: () -> Unit) {
         viewModelScope.launch { if (!votes.toggle(restaurantId, today.now())) onFull() }
+    }
+
+    fun hasPermission(): Boolean = location.hasPermission()
+
+    fun shouldAsk(): Boolean = radius.radiusKm.value != null && location.shouldAskTonight()
+
+    fun denied() {
+        here.value = null
+        locating.value = Locating.DENIED
+    }
+
+    /** À l'ouverture de l'écran : relit la position, sauf en cherchant partout ou si elle vient d'être lue. */
+    fun locateIfNeeded() {
+        val recent = locating.value == Locating.FOUND && SystemClock.elapsedRealtime() - locatedAt < FRESH_MILLIS
+        if (radius.radiusKm.value != null && !recent) locate()
+    }
+
+    /** Lit la position une fois ; la dernière connue sert en attendant, et si elle est introuvable. */
+    fun locate() {
+        if (locating.value == Locating.IN_PROGRESS) return
+        if (!hasPermission()) return denied()
+        locating.value = Locating.IN_PROGRESS
+        viewModelScope.launch {
+            val found = location.get()?.let { (lat, lon) -> LatLng.of(lat, lon) }
+            if (found != null) {
+                here.value = found
+                locatedAt = SystemClock.elapsedRealtime()
+            }
+            locating.value = if (found != null) Locating.FOUND else Locating.UNAVAILABLE
+        }
+    }
+
+    /** [km] à la ronde ; `null` : partout. */
+    fun setRadius(km: Int?) {
+        radius.set(km)
+        pickedId.value = null
     }
 
     private fun change(block: (TonightFilter) -> TonightFilter) {
@@ -176,4 +250,8 @@ class TonightViewModel @Inject constructor(
     }
 
     private fun <T> Set<T>.toggle(value: T) = if (value in this) this - value else this + value
+
+    private companion object {
+        const val FRESH_MILLIS = 5 * 60_000L
+    }
 }

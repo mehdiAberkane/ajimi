@@ -1,5 +1,7 @@
 package app.ajimi.domain.tonight
 
+import app.ajimi.domain.geo.LatLng
+import app.ajimi.domain.geo.PlacePosition
 import app.ajimi.domain.hours.Closure
 import app.ajimi.domain.visit.Criterion
 import java.time.LocalDate
@@ -28,6 +30,29 @@ class TonightTest {
         assertEquals(listOf("lu"), ids(TonightFilter(status = Status.SAFE_BET)))
         assertEquals(listOf("lu"), ids(TonightFilter(withPerson = "julie")))
         assertEquals(listOf("za"), ids(TonightFilter(districts = setOf("Oberkampf"), status = Status.TO_TRY)))
+    }
+
+    @Test
+    fun `only what is close enough for tonight`() {
+        val lyon = LatLng(45.76, 4.84)
+        fun at(id: String, latitude: Double, longitude: Double, approximate: Boolean = false) =
+            lu.copy(id = id, position = PlacePosition(LatLng(latitude, longitude), approximate))
+        val near = at("croix-rousse", 45.774, 4.83)
+        val vienne = at("vienne", 45.525, 4.874, approximate = true)
+        val newYork = at("new-york", 40.71, -74.0)
+        val lost = lu.copy(id = "sans-position")
+        val all = listOf(near, vienne, newYork, lost)
+
+        val reach = Tonight.reach(all, lyon, Tonight.DEFAULT_RADIUS_KM)
+        assertEquals(listOf("croix-rousse", "vienne"), reach.near.map { it.id })
+        assertEquals(1 to 1, reach.farther to reach.withoutPosition)
+        assertEquals(1.7, reach.near.first().distanceKm!!, 0.1)
+        assertEquals(listOf("croix-rousse"), Tonight.reach(all, lyon, 5).near.map { it.id })
+
+        val everywhere = Tonight.reach(all, lyon, null)
+        assertEquals(all.map { it.id }, everywhere.near.map { it.id })
+        assertEquals(0 to 0, everywhere.farther to everywhere.withoutPosition)
+        assertEquals(TonightReach(all), Tonight.reach(all, null, 40), "sans position du téléphone, rien n'est écarté")
     }
 
     @Test

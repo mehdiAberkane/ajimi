@@ -12,8 +12,12 @@ import androidx.core.content.edit
 import app.ajimi.OpenLink
 import app.ajimi.R
 import app.ajimi.data.OpenTarget
+import app.ajimi.data.TonightRadiusStore
+import app.ajimi.data.geo.CurrentLocation
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.toCandidate
+import app.ajimi.domain.geo.LatLng
+import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
 import app.ajimi.ui.components.Shown
@@ -26,10 +30,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 
 /**
  * Widget « Ce soir ? » : propose un resto du carnet au hasard, parmi ceux qui ne sont pas fermés à cette
- * heure. « Un autre » tire à nouveau ; toucher le resto ouvre sa fiche, toucher le titre ouvre « Ce soir ? ».
+ * heure, et assez proches de la dernière position lue par l'app (AJI-172). « Un autre » tire à nouveau ; toucher le resto ouvre sa fiche, toucher le titre ouvre « Ce soir ? ».
  * Tout est lu sur le téléphone ; le widget n'affiche que le nom, la cuisine, le quartier et la note.
  */
 class TonightWidget : AppWidgetProvider() {
@@ -38,6 +43,8 @@ class TonightWidget : AppWidgetProvider() {
     @InstallIn(SingletonComponent::class)
     interface Deps {
         fun database(): AjimiDatabase
+        fun location(): CurrentLocation
+        fun radius(): TonightRadiusStore
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refresh(context)
@@ -62,17 +69,21 @@ class TonightWidget : AppWidgetProvider() {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, TonightWidget::class.java))
         if (ids.isEmpty()) return
-        val db = EntryPointAccessors.fromApplication(context, Deps::class.java).database()
-        val candidates = runCatching { db.restaurantDao().observeSummaries().first() }.getOrDefault(emptyList())
+        val deps = EntryPointAccessors.fromApplication(context, Deps::class.java)
+        val candidates = runCatching { deps.database().restaurantDao().observeSummaries().first() }.getOrDefault(emptyList())
             .map { it.toCandidate() }.filter { it.name.isNotBlank() }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val pick = Tonight.pick(Tonight.filter(candidates, TonightFilter(openNow = true)), prefs.getString(KEY_LAST, null))
+        val open = suggestions(candidates, deps.location().last(), deps.radius().radiusKm.value)
+        val pick = Tonight.pick(open, prefs.getString(KEY_LAST, null))
         prefs.edit { putString(KEY_LAST, pick?.id) }
 
         val views = RemoteViews(context.packageName, R.layout.widget_tonight)
         if (pick == null) {
             views.setTextViewText(R.id.widget_name, context.getString(R.string.widget_empty))
-            views.setTextViewText(R.id.widget_details, context.getString(R.string.widget_empty_details))
+            views.setTextViewText(
+                R.id.widget_details,
+                context.getString(if (candidates.isEmpty()) R.string.widget_empty_details else R.string.widget_none_near),
+            )
             views.setViewVisibility(R.id.widget_details, View.VISIBLE)
         } else {
             views.setTextViewText(R.id.widget_name, pick.name)
@@ -99,6 +110,14 @@ class TonightWidget : AppWidgetProvider() {
     }
 
     companion object {
+        /** Les restos à tirer au sort : à [radiusKm] au plus de [here], et pas fermés à cette heure. */
+        internal fun suggestions(
+            candidates: List<Candidate>,
+            here: LatLng?,
+            radiusKm: Int?,
+            now: LocalDateTime = LocalDateTime.now(),
+        ): List<Candidate> = Tonight.filter(Tonight.reach(candidates, here, radiusKm).near, TonightFilter(openNow = true), now)
+
         private const val ACTION_ANOTHER = "app.ajimi.action.WIDGET_ANOTHER"
         private const val PREFS = "widget"
         private const val KEY_LAST = "last"

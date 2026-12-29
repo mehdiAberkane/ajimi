@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.location.LocationManagerCompat
+import app.ajimi.domain.geo.LatLng
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelChildren
@@ -26,7 +27,8 @@ import kotlin.coroutines.resume
 
 /**
  * La position approximative du téléphone (arrondie par Android, quelques centaines de mètres), lue une fois : au clic sur
- * « Je suis ici » (AJI-11) ou « Me localiser », et à l'ouverture de la carte (AJI-65). Ajimi ne la suit jamais.
+ * « Je suis ici » (AJI-11) ou « Me localiser », à l'ouverture de la carte (AJI-65) et de « Ce soir ? » (AJI-172). Ajimi ne la suit
+ * jamais : seule la dernière lue est gardée, sur ce téléphone, arrondie à un kilomètre environ.
  * La carte centrée dessus montre la zone au serveur de tuiles (voir docs/SECURITY.md).
  */
 @Singleton
@@ -35,11 +37,33 @@ class CurrentLocation @Inject constructor(@param:ApplicationContext private val 
     private val prefs = context.getSharedPreferences("location", Context.MODE_PRIVATE)
 
     /** Vrai une seule fois : la carte ne redemande pas l'accès à chaque ouverture, le bouton est là pour ça. */
-    fun shouldAskOnMap(): Boolean {
-        if (hasPermission() || prefs.getBoolean(ASKED_ON_MAP, false)) return false
-        prefs.edit { putBoolean(ASKED_ON_MAP, true) }
+    fun shouldAskOnMap(): Boolean = shouldAsk(ASKED_ON_MAP)
+
+    /** Pareil pour « Ce soir ? », qui cherche autour du téléphone. */
+    fun shouldAskTonight(): Boolean = shouldAsk(ASKED_TONIGHT)
+
+    private fun shouldAsk(key: String): Boolean {
+        if (hasPermission() || prefs.getBoolean(key, false)) return false
+        prefs.edit { putBoolean(key, true) }
         return true
     }
+
+    /**
+     * La dernière position lue par l'app, pour répondre tout de suite, et pour le widget qui n'a pas le droit de la lire.
+     * `null` si l'accès a été retiré depuis.
+     */
+    fun last(): LatLng? {
+        if (!hasPermission()) return null
+        return LatLng.of(prefs.getString(LAST_LATITUDE, null)?.toDoubleOrNull(), prefs.getString(LAST_LONGITUDE, null)?.toDoubleOrNull())
+    }
+
+    private fun remember(latitude: Double, longitude: Double) = prefs.edit {
+        putString(LAST_LATITUDE, rounded(latitude))
+        putString(LAST_LONGITUDE, rounded(longitude))
+    }
+
+    /** Au centième de degré : assez pour un rayon de quelques kilomètres, sans garder l'adresse. */
+    private fun rounded(degrees: Double): String = (Math.round(degrees * 100) / 100.0).toString()
 
     fun hasPermission(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -57,7 +81,9 @@ class CurrentLocation @Inject constructor(@param:ApplicationContext private val 
         // Avec la seule permission approximative, le fournisseur « fused » n'allume pas le GPS : sans position réseau
         // (intérieur, Wi-Fi coupé), rien n'arrivait (AJI-107). On interroge tous les fournisseurs, le premier qui répond gagne.
         val fresh = withTimeoutOrNull(TIMEOUT_MILLIS) { firstAnswer(providers) { current(manager, it) } }
-        return (fresh ?: lastKnown(manager, providers))?.let { it.latitude to it.longitude }
+        val found = fresh ?: lastKnown(manager, providers) ?: return null
+        remember(found.latitude, found.longitude)
+        return found.latitude to found.longitude
     }
 
     private suspend fun current(manager: LocationManager, provider: String): Location? = suspendCancellableCoroutine { continuation ->
@@ -107,6 +133,9 @@ class CurrentLocation @Inject constructor(@param:ApplicationContext private val 
             LocationManager.GPS_PROVIDER,
         )
         const val ASKED_ON_MAP = "asked_on_map"
+        const val ASKED_TONIGHT = "asked_tonight"
+        const val LAST_LATITUDE = "last_latitude"
+        const val LAST_LONGITUDE = "last_longitude"
     }
 }
 
