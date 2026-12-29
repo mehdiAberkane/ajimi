@@ -52,6 +52,14 @@
         <item quantity="many">Ça fait plus de %1$d ans que vous n\'êtes pas retournés chez %2$s (%3$s/10).</item>
         <item quantity="other">Ça fait plus de %1$d ans que vous n\'êtes pas retournés chez %2$s (%3$s/10).</item>
     </plurals>
+    <string name="years_ago_setting">Souvenirs du jour</string>
+    <string name="years_ago_explain">Au plus une fois par jour, un resto où vous étiez ce même jour, une autre année.</string>
+    <string name="years_ago_title">Un souvenir</string>
+    <plurals name="years_ago">
+        <item quantity="one">Il y a un an, vous étiez chez %2$s.</item>
+        <item quantity="many">Il y a %1$d ans, vous étiez chez %2$s.</item>
+        <item quantity="other">Il y a %1$d ans, vous étiez chez %2$s.</item>
+    </plurals>
     <string name="notify_channel">Changements du carnet</string>
     <string name="notify_channel_description">Fiches ajoutées ou modifiées par les autres membres.</string>
     <plurals name="notify_added">
@@ -744,6 +752,16 @@
         <item quantity="other">%1$d visites sans date ne sont dans aucune année.</item>
     </plurals>
     <string name="year_share">Partager en image</string>
+    <string name="memories_title">Souvenirs</string>
+    <string name="memories_explain">Toutes les photos du carnet, par mois, par resto ou par liste.</string>
+    <string name="memories_empty">Les photos ajoutées aux visites et aux fiches se retrouveront ici.</string>
+    <string name="memories_by_month">Par mois</string>
+    <string name="memories_by_place">Par resto</string>
+    <string name="memories_by_list">Par liste</string>
+    <string name="memories_no_list">Dans aucune liste</string>
+    <string name="memories_open_visit">Voir la visite</string>
+    <string name="memories_open_place">Voir la fiche</string>
+    <string name="photo_position">%1$d sur %2$d</string>
     <string name="stats_title">Statistiques</string>
     <string name="stats_explain">Le carnet en chiffres : restos, notes, budget, cuisines, top 10.</string>
     <string name="stats_empty">Pas encore de visite : les statistiques arriveront avec les premières.</string>

@@ -171,7 +171,11 @@ class RestaurantDetailViewModel @Inject constructor(
     private val undo: UndoInbox,
     shortcuts: AppShortcuts,
 ) : ViewModel() {
-    private val id = savedStateHandle.toRoute<RestaurantRoute>().id
+    private val route = savedStateHandle.toRoute<RestaurantRoute>()
+    private val id = route.id
+
+    /** La visite à montrer en ouvrant la fiche (AJI-159). */
+    val openOn: String? = route.visitId
 
     init {
         shortcuts.opened(id)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -42,6 +44,7 @@ import app.ajimi.domain.photo.PhotoKind
 import app.ajimi.domain.restaurant.RestaurantShare
 import app.ajimi.ui.components.CameraCapture
 import app.ajimi.ui.lists.RestaurantThemeLists
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -90,7 +93,6 @@ fun RestaurantDetailScreen(
         camera.launch(uri)
     }
     var visitToDelete by rememberSaveable { mutableStateOf<String?>(null) }
-    var removingPhoto by rememberSaveable { mutableStateOf(false) }
     var sharing by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
@@ -105,7 +107,18 @@ fun RestaurantDetailScreen(
         is RestaurantDetailState.Loaded -> {
             val id = current.restaurant.id
             // Liste paresseuse : seules les visites à l'écran sont composées, même sur une fiche de 100 visites.
+            val list = rememberLazyListState()
+            var opened by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                val visit = current.visits.indexOfFirst { it.visit.id == viewModel.openOn }
+                if (opened || visit < 0) return@LaunchedEffect
+                // Les visites ferment la liste : on compte depuis la fin.
+                val count = snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > current.visits.size }
+                list.scrollToItem(count - current.visits.size + visit)
+                opened = true
+            }
             LazyColumn(
+                state = list,
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -168,23 +181,28 @@ fun RestaurantDetailScreen(
     }
 
     val loaded = state as? RestaurantDetailState.Loaded
-    val viewed = viewing?.let { id -> (placePhotos + loaded?.visits.orEmpty().flatMap { it.photos }).firstOrNull { it.id == id } }
-    if (viewed != null) {
+    // Les photos de la même visite, ou celles de la fiche : on passe de l'une à l'autre du doigt.
+    val album = (loaded?.visits.orEmpty().map { it.photos } + listOf(placePhotos)).firstOrNull { of -> of.any { it.id == viewing } }
+    var removed by rememberSaveable { mutableStateOf<String?>(null) }
+    viewing?.takeIf { album != null }?.let { first ->
         PhotoViewer(
-            sha256 = viewed.sha256,
-            onDelete = { removingPhoto = true },
+            album.orEmpty().map { ViewedPhoto(it.id, it.sha256) },
+            first = first,
+            title = null,
+            actionLabel = stringResource(R.string.photo_remove),
+            onAction = { removed = it },
             onDismiss = { viewing = null },
         )
-        if (removingPhoto) {
+        removed?.let { photoId ->
             ConfirmDialog(
                 title = R.string.photo_remove_title,
                 body = R.string.photo_remove_body,
                 onConfirm = {
-                    removingPhoto = false
+                    removed = null
                     viewing = null
-                    viewModel.deletePhoto(viewed.id)
+                    viewModel.deletePhoto(photoId)
                 },
-                onDismiss = { removingPhoto = false },
+                onDismiss = { removed = null },
             )
         }
     }

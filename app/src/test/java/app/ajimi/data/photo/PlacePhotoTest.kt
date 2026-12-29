@@ -5,10 +5,12 @@ import app.ajimi.data.NoTransports
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.TestNotebook
 import app.ajimi.data.local.PhotoEntity
+import app.ajimi.data.local.VisitEntity
 import app.ajimi.data.sync.SyncTransport
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.notebook.NotebookStatus
+import app.ajimi.domain.photo.Memory
 import app.ajimi.domain.photo.PhotoKind
 import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.sync.InMemorySyncBackend
@@ -71,15 +73,32 @@ class PlacePhotoTest {
         assertEquals(front.sha256, theirs.db.restaurantDao().observeSummaries().first().single().coverSha256)
         assertEquals(emptyList(), theirs.db.photoDao().observeForRestaurant(lu).first(), "aucune visite")
 
+        // Dans « Souvenirs » (AJI-159), avec celle d'une visite, qui garde le jour de la visite.
+        val visit = VisitEntity("v", lu, dateEpochDay = 20_000)
+        mine.session.put(EntityType.VISIT, visit.id, visit, VisitEntity.serializer())
+        val dinner = PhotoEntity(UuidV7.generate(), "v", Sha256.of(byteArrayOf(1)), 10, 10, createdAt = 3)
+        mine.session.put(EntityType.PHOTO, dinner.id, dinner, PhotoEntity.serializer())
+        val memories = mine.db.photoDao().observeMemories().first()
+        assertEquals(listOf(front.id to "", menu.id to "", dinner.id to "v"), memories.map { it.id to it.visitId })
+        assertEquals(Memory(dinner.id, dinner.sha256, "v", lu, "Chez Lu", 20_000), memories.last())
+        mine.session.save(EntityType.VISIT, visit.id, visit, visit.copy(deletedAt = 4), VisitEntity.serializer())
+        assertEquals(2, mine.db.photoDao().observeMemories().first().size)
+
         // Retirée, elle passe par la corbeille ; la fiche supprimée, ses photos ne servent plus.
         mine.db.photoDao().let { dao ->
             assertEquals(setOf(front.sha256, menu.sha256), dao.referencedHashes().toSet())
             mine.session.save(EntityType.PHOTO, front.id, front, front.copy(deletedAt = 5), PhotoEntity.serializer())
-            assertEquals("Chez Lu" to front.sha256, mine.db.trashDao().observe(0).first().single().let { it.restaurantName to it.sha256 })
+            assertEquals(
+                "Chez Lu" to front.sha256,
+                mine.db.trashDao().observe(0).first().single { it.type == "photo" }.let {
+                    it.restaurantName to
+                        it.sha256
+                },
+            )
             assertNull(mine.db.restaurantDao().observeSummaries().first().single().coverSha256, "la carte n'illustre pas le resto")
             RestaurantRepository(mine.db.restaurantDao(), mine.session).delete(lu)
             assertEquals(emptyList(), dao.referencedHashes())
-            assertEquals(setOf(front.sha256, menu.sha256), dao.removedHashes().toSet())
+            assertEquals(setOf(front.sha256, menu.sha256, dinner.sha256), dao.removedHashes().toSet())
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
+import app.ajimi.domain.photo.Memory
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -29,6 +30,19 @@ interface PhotoDao {
     /** Celles de la fiche elle-même, sans visite (AJI-160). */
     @Query("SELECT * FROM photo WHERE restaurantId = :restaurantId AND deletedAt IS NULL ORDER BY createdAt")
     fun observeOfPlace(restaurantId: String): Flow<List<PhotoEntity>>
+
+    /** Toutes les photos à montrer, visites et fiches (AJI-159) : de quoi les ranger, sans lire ni visites ni fichiers. */
+    @Query(
+        """
+        SELECT p.id, p.sha256, CASE WHEN p.restaurantId <> '' THEN '' ELSE p.visitId END AS visitId, r.id AS restaurantId,
+            r.name AS restaurantName, CASE WHEN p.restaurantId <> '' THEN p.createdAt / 86400000 ELSE v.dateEpochDay END AS epochDay
+        FROM photo p LEFT JOIN visit v ON v.id = p.visitId AND v.deletedAt IS NULL
+            JOIN restaurant r ON r.id = CASE WHEN p.restaurantId <> '' THEN p.restaurantId ELSE v.restaurantId END
+        WHERE p.deletedAt IS NULL AND r.deletedAt IS NULL
+        ORDER BY p.createdAt
+        """,
+    )
+    fun observeMemories(): Flow<List<Memory>>
 
     /** Les photos qui servent encore. Une visite ou un resto pas encore reçu ne compte pas comme supprimé. */
     @Query("SELECT DISTINCT p.sha256 $STILL_USED")

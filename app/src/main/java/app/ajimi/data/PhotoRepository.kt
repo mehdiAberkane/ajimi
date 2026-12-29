@@ -8,6 +8,7 @@ import app.ajimi.data.photo.PhotoImporter
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.photo.Memory
 import app.ajimi.domain.photo.PhotoKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonPrimitive
@@ -21,6 +22,9 @@ class PhotoRepository @Inject constructor(
     private val session: NotebookSession,
 ) {
     fun observeForRestaurant(restaurantId: String): Flow<List<PhotoEntity>> = dao.observeForRestaurant(restaurantId)
+
+    /** Toutes celles du carnet, pour « Souvenirs » (AJI-159). */
+    fun observeMemories(): Flow<List<Memory>> = dao.observeMemories()
 
     /** Celles de la fiche elle-même (AJI-160). */
     fun observeOfPlace(restaurantId: String): Flow<List<PhotoEntity>> = dao.observeOfPlace(restaurantId)

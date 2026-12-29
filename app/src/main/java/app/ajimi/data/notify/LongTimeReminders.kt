@@ -107,19 +107,21 @@ class LongTimeReminders @Inject constructor(@param:ApplicationContext private va
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
     }
 
-    /** Passe quelques fois par jour ; [LongTimeReminders.check] et [OutingFollowUps.check] décident s'il y a quelque chose à dire. */
+    /** Passe quelques fois par jour ; [LongTimeReminders.check], [OutingFollowUps.check] et [YearsAgoReminders.check] décident s'il y a quelque chose à dire. */
     class Worker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
         @EntryPoint
         @InstallIn(SingletonComponent::class)
         interface Deps {
             fun longTimeReminders(): LongTimeReminders
             fun outingFollowUps(): OutingFollowUps
+            fun yearsAgoReminders(): YearsAgoReminders
         }
 
         override suspend fun doWork(): Result {
             val deps = EntryPointAccessors.fromApplication(applicationContext, Deps::class.java)
             deps.outingFollowUps().check()
             deps.longTimeReminders().check()
+            deps.yearsAgoReminders().check()
             return Result.success()
         }
     }
@@ -131,8 +133,8 @@ class LongTimeReminders @Inject constructor(@param:ApplicationContext private va
         private const val CHANNEL = "long-time"
         private const val NOTIFICATION_ID = 2
         private const val WORK = "long-time"
-        private val DAY_START: LocalTime = LocalTime.of(10, 0)
-        private val DAY_END: LocalTime = LocalTime.of(20, 0)
+        internal val DAY_START: LocalTime = LocalTime.of(10, 0)
+        internal val DAY_END: LocalTime = LocalTime.of(20, 0)
 
         fun schedule(context: Context) {
             // Un rappel « ça fait longtemps » peut attendre : pas sur une batterie faible (AJI-49). UPDATE pour que les

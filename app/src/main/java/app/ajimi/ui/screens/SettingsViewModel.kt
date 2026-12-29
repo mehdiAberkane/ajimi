@@ -9,6 +9,7 @@ import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.notify.ChangeNotifier
 import app.ajimi.data.notify.LongTimeReminders
+import app.ajimi.data.notify.YearsAgoReminders
 import app.ajimi.data.outing.OutingFollowUps
 import app.ajimi.domain.notebook.Invitation
 import app.ajimi.domain.notebook.NotebookStatus
@@ -46,6 +47,7 @@ class SettingsViewModel @Inject constructor(
     private val setup: NotebookSetup,
     private val changeNotifier: ChangeNotifier,
     private val longTimeReminders: LongTimeReminders,
+    private val yearsAgoReminders: YearsAgoReminders,
     private val achievementNotifier: AchievementNotifier,
     private val outingFollowUps: OutingFollowUps,
 ) : ViewModel() {
@@ -55,6 +57,9 @@ class SettingsViewModel @Inject constructor(
 
     val longTime: StateFlow<Boolean> = longTimeReminders.enabled
     fun setLongTime(value: Boolean) = longTimeReminders.setEnabled(value)
+
+    val yearsAgo: StateFlow<Boolean> = yearsAgoReminders.enabled
+    fun setYearsAgo(value: Boolean) = yearsAgoReminders.setEnabled(value)
 
     val followUp: StateFlow<Boolean> = outingFollowUps.enabled
     fun setFollowUp(value: Boolean) = outingFollowUps.setEnabled(value)

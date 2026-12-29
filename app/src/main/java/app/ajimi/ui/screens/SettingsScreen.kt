@@ -52,6 +52,7 @@ fun SettingsScreen(
     onTrash: () -> Unit,
     onImport: () -> Unit,
     onStats: () -> Unit,
+    onMemories: () -> Unit,
     onAchievements: () -> Unit,
     onBackup: () -> Unit,
     onDevices: () -> Unit,
@@ -99,6 +100,7 @@ fun SettingsScreen(
         NotifyChangesItem(viewModel)
         FollowUpItem(viewModel)
         LongTimeItem(viewModel)
+        YearsAgoItem(viewModel)
         AchievementsItem(viewModel)
         ListItem(
             supportingContent = { Text(stringResource(R.string.people_explain)) },
@@ -112,6 +114,10 @@ fun SettingsScreen(
             supportingContent = { Text(stringResource(R.string.lists_explain)) },
             modifier = Modifier.clickable(onClick = onLists),
         ) { Text(stringResource(R.string.lists_title)) }
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.memories_explain)) },
+            modifier = Modifier.clickable(onClick = onMemories),
+        ) { Text(stringResource(R.string.memories_title)) }
         ListItem(
             supportingContent = { Text(stringResource(R.string.stats_explain)) },
             modifier = Modifier.clickable(onClick = onStats),
@@ -259,6 +265,13 @@ private fun FollowUpItem(viewModel: SettingsViewModel) {
 private fun LongTimeItem(viewModel: SettingsViewModel) {
     val enabled by viewModel.longTime.collectAsStateWithLifecycle()
     NotificationSwitch(R.string.long_time_setting, R.string.long_time_setting_explain, enabled, viewModel::setLongTime)
+}
+
+/** « Il y a un an » (AJI-159). */
+@Composable
+private fun YearsAgoItem(viewModel: SettingsViewModel) {
+    val enabled by viewModel.yearsAgo.collectAsStateWithLifecycle()
+    NotificationSwitch(R.string.years_ago_setting, R.string.years_ago_explain, enabled, viewModel::setYearsAgo)
 }
 
 /** « Nouveaux succès » (AJI-58). */

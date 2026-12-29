@@ -35,9 +35,9 @@ data object MapRoute
 @Serializable
 data object SettingsRoute
 
-/** La fiche d'un resto. */
+/** La fiche d'un resto, ouverte sur [visitId] s'il est donné. */
 @Serializable
-data class RestaurantRoute(val id: String)
+data class RestaurantRoute(val id: String, val visitId: String? = null)
 
 /** Création (id nul) ou modification d'un resto ; [fromShare] : préremplie par un lien partagé. */
 @Serializable
@@ -77,6 +77,10 @@ data object TakeoutImportRoute
 /** Les statistiques du carnet. */
 @Serializable
 data object StatsRoute
+
+/** Toutes les photos du carnet (AJI-159). */
+@Serializable
+data object MemoriesRoute
 
 /** Les succès du carnet et de ses membres. */
 @Serializable
