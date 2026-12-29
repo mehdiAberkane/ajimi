@@ -68,7 +68,8 @@ La CI fait la même chose, et cherche en plus les secrets dans l'historique, les
 les défauts de sécurité propres à Android (`tools/mobsfscan.sh`) et les failles des workflows ; CodeQL analyse le code
 Kotlin. Lint bloque les défauts de sécurité Android (TLS, fichiers partagés, composants ouverts…), et l'APK de release ne
 peut être ni débogable ni autorisé au HTTP en clair. Gradle et ses dépendances sont vérifiés par empreinte (`gradle/verification-metadata.xml`, régénéré par
-`tools/verification-metadata.sh` après une mise à jour).
+`tools/verification-metadata.sh` après une mise à jour). Les outils de la CI figés à la main sont comparés chaque mois aux
+versions publiées (`tools/tool-updates.py`).
 
 L'APK de debug est dans `app/build/outputs/apk/debug/`. Il s'installe à côté de la version publiée (identifiant
 `app.ajimi.debug`).

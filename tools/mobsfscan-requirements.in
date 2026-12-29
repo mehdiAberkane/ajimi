@@ -2,5 +2,7 @@
 # Régénérer avec une date de plus d'une semaine (le temps qu'un paquet piégé soit retiré) :
 #   uv pip compile --generate-hashes --python-version 3.12 --exclude-newer AAAA-MM-JJ \
 #     --override tools/mobsfscan-overrides.txt tools/mobsfscan-requirements.in -o tools/mobsfscan-requirements.txt
+# Dependabot ne sait pas le faire : il ignore --override et échoue à chaque alerte (AJI-149). Une alerte se corrige
+# donc ici, à la main ; tools/tool-updates.py signale chaque mois une nouvelle version de mobsfscan.
 # Après chaque mise à jour : tools/mobsfscan.sh doit voir le témoin et passer sur le code.
 mobsfscan==1.2.0
