@@ -4,11 +4,11 @@ import app.ajimi.data.journal.NotebookSession
 import app.ajimi.data.local.ThemeListDao
 import app.ajimi.data.local.ThemeListEntity
 import app.ajimi.data.local.ThemeListItemEntity
-import app.ajimi.data.local.ThemeListMembership
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.JournalEntry
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.lists.ThemeList
+import app.ajimi.domain.lists.ThemeListMembership
 import app.ajimi.domain.lists.ThemeLists
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first

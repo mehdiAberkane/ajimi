@@ -34,6 +34,14 @@ import javax.inject.Inject
 /** [others] : les prénoms des autres membres du carnet ; vide quand on est seul. */
 data class StatsState(val loaded: Boolean = false, val stats: PersonalStats? = null, val others: List<String> = emptyList())
 
+/** Les visites avec leurs notes par membre, pour les statistiques et pour « Notre année ». */
+private fun statVisits(rows: List<StatVisitRow>, ratings: List<RatingEntity>): List<StatVisit> {
+    val scores = ratings.groupBy { it.targetId }.mapValues { (_, list) -> list.associate { it.memberId to it.score } }
+    return rows.map {
+        StatVisit(it.restaurantId, it.restaurantName, it.cuisine, it.dateEpochDay, it.pricePaidCents, scores[it.visitId].orEmpty())
+    }
+}
+
 internal fun statsState(
     rows: List<StatVisitRow>,
     ratings: List<RatingEntity>,
@@ -42,10 +50,7 @@ internal fun statsState(
     today: LocalDate,
     restaurants: List<StatRestaurantRow> = emptyList(),
 ): StatsState {
-    val scores = ratings.groupBy { it.targetId }.mapValues { (_, list) -> list.associate { it.memberId to it.score } }
-    val visits = rows.map {
-        StatVisit(it.restaurantId, it.restaurantName, it.cuisine, it.dateEpochDay, it.pricePaidCents, scores[it.visitId].orEmpty())
-    }
+    val visits = statVisits(rows, ratings)
     val others = members.filter { it.id != me }.map { it.name }
     val all = restaurants.map { StatRestaurant(it.id, it.name, it.cuisine) }
     return StatsState(true, PersonalStatsCalculator.compute(visits, me, today, all), others)
@@ -61,10 +66,7 @@ internal fun yearReviewState(
     dishRatings: List<RatingEntity>,
     selected: Int?,
 ): YearReviewState {
-    val scores = visitRatings.groupBy { it.targetId }.mapValues { (_, list) -> list.associate { it.memberId to it.score } }
-    val visits = rows.map {
-        StatVisit(it.restaurantId, it.restaurantName, it.cuisine, it.dateEpochDay, it.pricePaidCents, scores[it.visitId].orEmpty())
-    }
+    val visits = statVisits(rows, visitRatings)
     val years = YearReviewCalculator.years(visits)
     val year = selected?.takeIf { it in years } ?: years.firstOrNull() ?: return YearReviewState()
     val dishScores = dishRatings.groupBy { it.targetId }.mapValues { (_, list) -> list.map { it.score } }

@@ -9,6 +9,8 @@ import app.ajimi.data.ThemeListRepository
 import app.ajimi.data.geo.CurrentLocation
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.data.map.TrackFile
+import app.ajimi.domain.geo.LatLng
+import app.ajimi.domain.geo.PlacePosition
 import app.ajimi.domain.map.GpxTrack
 import app.ajimi.domain.map.MapPins
 import app.ajimi.domain.map.MapPlace
@@ -16,11 +18,11 @@ import app.ajimi.domain.map.NearbyPin
 import app.ajimi.domain.map.Pin
 import app.ajimi.domain.map.PinKind
 import app.ajimi.domain.map.RoadTrip
+import app.ajimi.domain.restaurant.FilterField
+import app.ajimi.domain.restaurant.FilterValue
+import app.ajimi.domain.restaurant.Memberships
+import app.ajimi.domain.restaurant.RestaurantFilter
 import app.ajimi.domain.search.NotebookSearch
-import app.ajimi.ui.restaurant.FilterField
-import app.ajimi.ui.restaurant.FilterValue
-import app.ajimi.ui.restaurant.Memberships
-import app.ajimi.ui.restaurant.RestaurantFilter
 import app.ajimi.ui.restaurant.searchIndex
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -86,14 +88,14 @@ internal fun mapContent(lists: RestaurantLists, filter: MapFilter, found: Set<St
         true -> lists.tried
         false -> lists.toTry
     }
-    val shown = inTab.filter { filter.fields.matches(it.restaurant, themes) && (found == null || it.restaurant.id in found) }
+    val shown = inTab.filter { filter.fields.matches(it, themes) && (found == null || it.restaurant.id in found) }
     return MapContent(
         pins = mapPins(shown),
         shown = shown.size,
         total = all.size,
         options = FilterField.entries.associateWith { RestaurantFilter.options(inTab, it, themes) }.filterValues { it.isNotEmpty() },
         filter = filter,
-        anyPin = all.any { MapPins.position(it.restaurant.latitude, it.restaurant.longitude, it.restaurant.sourceUrl) != null },
+        anyPin = all.any { PlacePosition.of(it.restaurant.latitude, it.restaurant.longitude, it.restaurant.sourceUrl) != null },
     )
 }
 
@@ -144,8 +146,8 @@ class MapViewModel @Inject constructor(
             val (tried, index) = rest
             index.find(text).mapNotNull { hit ->
                 byId[hit.restaurantId]?.let {
-                    val position = MapPins.position(it.latitude, it.longitude, it.sourceUrl)
-                    MapHit(it.id, it.name, it.id in tried, position != null, position?.second == true)
+                    val position = PlacePosition.of(it.latitude, it.longitude, it.sourceUrl)
+                    MapHit(it.id, it.name, it.id in tried, position != null, position?.approximate == true)
                 }
             }
         }
@@ -250,8 +252,8 @@ class MapViewModel @Inject constructor(
         if (mutableLocating.value == LocateStatus.LOCATING) return
         mutableLocating.value = LocateStatus.LOCATING
         viewModelScope.launch {
-            val found = currentLocation.get()?.takeIf { MapPins.hasPosition(it.first, it.second) }
-            if (found != null) mutableHere.value = Here(found.first, found.second, asked)
+            val found = currentLocation.get()?.let { (lat, lon) -> LatLng.of(lat, lon) }
+            if (found != null) mutableHere.value = Here(found.latitude, found.longitude, asked)
             mutableLocating.value = if (found == null && asked) LocateStatus.UNAVAILABLE else LocateStatus.IDLE
             asked = false
         }

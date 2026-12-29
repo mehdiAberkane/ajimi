@@ -1,20 +1,14 @@
 package app.ajimi.domain.map
 
-data class TrackPoint(val latitude: Double, val longitude: Double)
+import app.ajimi.domain.geo.Distance
+import app.ajimi.domain.geo.LatLng
 
 /**
  * Une trace GPX (AJI-59) : ses tronçons, dans l'ordre. Deux tronçons ne sont pas reliés entre eux :
  * l'enregistrement s'est interrompu, rien ne dit par où l'on est passé.
  */
-data class GpxTrack(val segments: List<List<TrackPoint>>) {
-    val bounds: Bounds = segments.flatten().let { points ->
-        Bounds(
-            south = points.minOf { it.latitude },
-            west = points.minOf { it.longitude },
-            north = points.maxOf { it.latitude },
-            east = points.maxOf { it.longitude },
-        )
-    }
+data class GpxTrack(val segments: List<List<LatLng>>) {
+    val bounds: Bounds = checkNotNull(Bounds.around(segments.flatten())) { "Trace vide" }
 
     companion object {
         const val MAX_BYTES = 10 * 1024 * 1024
@@ -38,8 +32,8 @@ data class GpxTrack(val segments: List<List<TrackPoint>>) {
          */
         fun parse(text: String): GpxTrack? {
             if (text.length > MAX_BYTES) return null
-            val tracks = mutableListOf<MutableList<TrackPoint>>()
-            val routes = mutableListOf<MutableList<TrackPoint>>()
+            val tracks = mutableListOf<MutableList<LatLng>>()
+            val routes = mutableListOf<MutableList<LatLng>>()
             var isGpx = false
             var count = 0
             for (match in tag.findAll(withoutComments(text))) {
@@ -47,13 +41,13 @@ data class GpxTrack(val segments: List<List<TrackPoint>>) {
                 val attributes = match.groupValues[2]
                 when (match.groupValues[1]) {
                     "gpx" -> isGpx = true
-                    "trkseg" -> tracks += mutableListOf<TrackPoint>()
-                    "rte" -> routes += mutableListOf<TrackPoint>()
+                    "trkseg" -> tracks += mutableListOf<LatLng>()
+                    "rte" -> routes += mutableListOf<LatLng>()
                     else -> {
                         val point = point(attributes) ?: continue
                         val target = (if (match.groupValues[1] == "trkpt") tracks else routes).lastOrNull() ?: continue
                         val last = target.lastOrNull()
-                        if (last == null || Geo.distanceKm(last, point) >= MIN_STEP_KM) target += point
+                        if (last == null || Distance.km(last, point) >= MIN_STEP_KM) target += point
                     }
                 }
             }
@@ -78,10 +72,10 @@ data class GpxTrack(val segments: List<List<TrackPoint>>) {
             }
         }
 
-        private fun point(attributes: String): TrackPoint? {
+        private fun point(attributes: String): LatLng? {
             val lat = latitude.find(attributes)?.groupValues?.get(1)?.trim()?.toDoubleOrNull()
             val lon = longitude.find(attributes)?.groupValues?.get(1)?.trim()?.toDoubleOrNull()
-            return if (MapPins.hasPosition(lat, lon)) TrackPoint(lat!!, lon!!) else null
+            return LatLng.of(lat, lon)
         }
     }
 }

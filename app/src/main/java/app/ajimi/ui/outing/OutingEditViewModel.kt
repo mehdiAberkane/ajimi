@@ -15,7 +15,7 @@ import app.ajimi.domain.outing.OutingError
 import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.OutingTime
 import app.ajimi.domain.outing.Reminder
-import app.ajimi.domain.text.TextKey
+import app.ajimi.domain.restaurant.RestaurantChoice
 import app.ajimi.ui.components.FormDraft
 import app.ajimi.ui.components.SaveFailure
 import app.ajimi.ui.components.launchSave
@@ -36,9 +36,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
 
-@Serializable
-data class RestaurantChoice(val id: String, val name: String)
-
 data class OutingEditState(
     val loaded: Boolean = false,
     val draft: OutingDraft = OutingDraft(date = LocalDate.now()),
@@ -50,17 +47,6 @@ data class OutingEditState(
     /** Le dernier enregistrement a échoué : la saisie est gardée. */
     val failed: SaveFailure? = null,
 )
-
-/** Les restos du carnet dont le nom contient [query], accents et casse ignorés. */
-internal fun suggest(restaurants: List<RestaurantChoice>, query: String, max: Int = 6): List<RestaurantChoice> {
-    val key = TextKey.of(query)
-    if (key.isBlank()) return emptyList()
-    return restaurants.asSequence()
-        .filter { TextKey.of(it.name).contains(key) }
-        .sortedWith(compareBy<RestaurantChoice> { !TextKey.of(it.name).startsWith(key) }.thenBy { TextKey.of(it.name) })
-        .take(max)
-        .toList()
-}
 
 /** Ce qu'on préremplit dans l'appli d'agenda du téléphone. */
 data class PhoneEvent(val title: String, val location: String, val note: String, val startMillis: Long, val endMillis: Long)
@@ -170,7 +156,7 @@ class OutingEditViewModel @Inject constructor(
         val value = text.take(OutingForm.MAX_TITLE + 20)
         mutable.update { it.copy(draft = it.draft.copy(title = value), errors = emptySet()) }
         viewModelScope.launch {
-            val found = withContext(Dispatchers.Default) { suggest(all, value) }
+            val found = withContext(Dispatchers.Default) { RestaurantChoice.suggest(all, value) }
             mutable.update { if (it.draft.title == value) it.copy(suggestions = found) else it }
         }
     }

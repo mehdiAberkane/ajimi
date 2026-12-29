@@ -90,6 +90,8 @@ class RestaurantFormTest {
         assertEquals("brunch", Tags.toggle("brunch, terrasse", "Terrasse"))
         assertEquals("Terrasse", Tags.toggle("", "Terrasse"))
         assertEquals(true, Tags.contains(" TERRASSE ", "Terrasse"))
+        assertEquals(listOf("Café"), Tags.parse("Café, cafe, CAFÉ"))
+        assertEquals("brunch", Tags.toggle("brunch, café", "Cafe"))
         assertEquals(false, Tags.contains("grande terrasse", "Terrasse"))
     }
 }

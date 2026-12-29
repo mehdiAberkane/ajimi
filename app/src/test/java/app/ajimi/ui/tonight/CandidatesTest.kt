@@ -6,7 +6,7 @@ import app.ajimi.data.local.CriterionAverageRow
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantPerson
 import app.ajimi.data.local.RestaurantSummary
-import app.ajimi.data.local.ThemeListMembership
+import app.ajimi.domain.lists.ThemeListMembership
 import app.ajimi.domain.visit.Criterion
 import kotlin.test.Test
 import kotlin.test.assertEquals

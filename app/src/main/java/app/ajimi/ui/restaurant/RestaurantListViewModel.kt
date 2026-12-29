@@ -15,6 +15,12 @@ import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.data.local.SearchTextRow
 import app.ajimi.domain.cuisine.Cuisine
 import app.ajimi.domain.cuisine.Cuisines
+import app.ajimi.domain.restaurant.FilterField
+import app.ajimi.domain.restaurant.FilterValue
+import app.ajimi.domain.restaurant.Memberships
+import app.ajimi.domain.restaurant.RestaurantFilter
+import app.ajimi.domain.restaurant.RestaurantSort
+import app.ajimi.domain.restaurant.sortRestaurants
 import app.ajimi.domain.search.NotebookSearch
 import app.ajimi.domain.search.SearchExcerpt
 import app.ajimi.domain.search.SearchField
@@ -62,7 +68,7 @@ data class RestaurantListState(
 
 internal fun tabView(items: List<RestaurantSummary>, filter: RestaurantFilter, sort: RestaurantSort, lists: Memberships = emptyMap()) =
     TabView(
-        items = sortRestaurants(items.filter { filter.matches(it.restaurant, lists) }, sort),
+        items = sortRestaurants(items.filter { filter.matches(it, lists) }, sort),
         total = items.size,
         options = FilterField.entries.associateWith { RestaurantFilter.options(items, it, lists) }.filterValues { it.isNotEmpty() },
         sort = sort,
@@ -170,7 +176,7 @@ class RestaurantListViewModel @Inject constructor(
         // Les filtres valent aussi pour la recherche, qui reste faite dans tout le carnet (AJI-68).
         combine(query, notebook, filter, themeLists.observeMemberships()) { text, (summaries, index), chosen, themes ->
             val found = index.find(text).mapNotNull { hit -> summaries[hit.restaurantId]?.let { SearchResult(it, hit.excerpt) } }
-            SearchResults(text, found.filter { chosen.matches(it.summary.restaurant, themes) })
+            SearchResults(text, found.filter { chosen.matches(it.summary, themes) })
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

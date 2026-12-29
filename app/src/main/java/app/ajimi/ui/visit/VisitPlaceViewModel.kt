@@ -9,9 +9,8 @@ import androidx.lifecycle.viewModelScope
 import app.ajimi.AppShortcuts
 import app.ajimi.data.OutingRepository
 import app.ajimi.data.RestaurantRepository
+import app.ajimi.domain.restaurant.RestaurantChoice
 import app.ajimi.domain.text.TextKey
-import app.ajimi.ui.outing.RestaurantChoice
-import app.ajimi.ui.outing.suggest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,7 +29,7 @@ data class VisitPlace(val choice: RestaurantChoice, val hint: PlaceHint? = null)
 
 /** Sans recherche : le resto de la sortie du jour, le dernier ouvert, puis tous par ordre alphabétique. */
 internal fun visitPlaces(all: List<RestaurantChoice>, today: List<String>, last: String?, query: String): List<VisitPlace> {
-    if (query.isNotBlank()) return suggest(all, query, max = 50).map { VisitPlace(it) }
+    if (query.isNotBlank()) return RestaurantChoice.suggest(all, query, max = 50).map { VisitPlace(it) }
     val byId = all.associateBy { it.id }
     val first = (today.map { it to PlaceHint.TODAY } + listOfNotNull(last).map { it to PlaceHint.LAST_OPENED })
         .distinctBy { it.first }

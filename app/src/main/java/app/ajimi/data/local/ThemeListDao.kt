@@ -3,10 +3,8 @@ package app.ajimi.data.local
 import androidx.room.Dao
 import androidx.room.Query
 import app.ajimi.domain.lists.ThemeList
+import app.ajimi.domain.lists.ThemeListMembership
 import kotlinx.coroutines.flow.Flow
-
-/** Un resto rangé dans une liste active. */
-data class ThemeListMembership(val restaurantId: String, val listId: String, val name: String)
 
 /** Les listes thématiques (AJI-100) et les restos qu'elles rangent. */
 @Dao

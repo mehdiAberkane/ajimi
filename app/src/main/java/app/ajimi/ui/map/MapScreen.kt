@@ -71,8 +71,8 @@ import app.ajimi.domain.map.MapPins
 import app.ajimi.domain.map.Pin
 import app.ajimi.domain.map.PinKind
 import app.ajimi.domain.map.RoadTrip
+import app.ajimi.domain.restaurant.FilterField
 import app.ajimi.ui.restaurant.FieldFilter
-import app.ajimi.ui.restaurant.FilterField
 import app.ajimi.ui.restaurant.FilterSummary
 import app.ajimi.ui.restaurant.SearchField
 import org.maplibre.android.MapLibre

@@ -2,6 +2,7 @@ package app.ajimi.domain.journal
 
 import app.ajimi.domain.cuisine.Cuisines
 import app.ajimi.domain.dish.DishForm
+import app.ajimi.domain.geo.LatLng
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.lists.ThemeLists
 import app.ajimi.domain.notebook.MemberName
@@ -120,8 +121,8 @@ object FieldBounds {
             "openingHours" to Text(2 * OpeningHours.MAX_LENGTH),
             "priceLevel" to Whole(RestaurantForm.PRICE_MIN.toLong()..RestaurantForm.PRICE_MAX.toLong(), nullable = true),
             "tags" to Texts(Tags.MAX_COUNT, Text(Tags.MAX_LENGTH)),
-            "latitude" to Decimal(-90.0..90.0),
-            "longitude" to Decimal(-180.0..180.0),
+            "latitude" to Decimal(LatLng.LATITUDES),
+            "longitude" to Decimal(LatLng.LONGITUDES),
         ),
         EntityType.VISIT to mapOf(
             "restaurantId" to id,

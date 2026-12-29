@@ -13,8 +13,7 @@ import app.ajimi.OpenLink
 import app.ajimi.R
 import app.ajimi.data.OpenTarget
 import app.ajimi.data.local.AjimiDatabase
-import app.ajimi.domain.hours.OpeningHours
-import app.ajimi.domain.tonight.Candidate
+import app.ajimi.data.toCandidate
 import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
 import app.ajimi.ui.components.Shown
@@ -64,13 +63,8 @@ class TonightWidget : AppWidgetProvider() {
         val ids = manager.getAppWidgetIds(ComponentName(context, TonightWidget::class.java))
         if (ids.isEmpty()) return
         val db = EntryPointAccessors.fromApplication(context, Deps::class.java).database()
-        val candidates = runCatching { db.restaurantDao().observeSummaries().first() }.getOrDefault(emptyList()).map { s ->
-            val r = s.restaurant
-            Candidate(
-                r.id, r.name, r.district, r.cuisine, r.priceLevel, s.visitCount, s.averageScore,
-                hours = OpeningHours.parse(r.openingHours), available = r.status.isAvailable,
-            )
-        }.filter { it.name.isNotBlank() }
+        val candidates = runCatching { db.restaurantDao().observeSummaries().first() }.getOrDefault(emptyList())
+            .map { it.toCandidate() }.filter { it.name.isNotBlank() }
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val pick = Tonight.pick(Tonight.filter(candidates, TonightFilter(openNow = true)), prefs.getString(KEY_LAST, null))
         prefs.edit { putString(KEY_LAST, pick?.id) }

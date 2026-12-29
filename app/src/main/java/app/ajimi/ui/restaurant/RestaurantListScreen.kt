@@ -69,7 +69,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantSummary
+import app.ajimi.domain.restaurant.FilterField
 import app.ajimi.domain.restaurant.PlaceStatus
+import app.ajimi.domain.restaurant.RestaurantFilter
+import app.ajimi.domain.restaurant.RestaurantSort
 import app.ajimi.domain.search.SearchExcerpt
 import app.ajimi.domain.search.SearchField
 import app.ajimi.ui.components.EmptyState

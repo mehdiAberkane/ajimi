@@ -1,47 +1,32 @@
-package app.ajimi.ui.restaurant
+package app.ajimi.domain.restaurant
 
-import app.ajimi.data.local.RestaurantEntity
-import app.ajimi.data.local.RestaurantSummary
-import app.ajimi.data.local.ThemeListMembership
+import app.ajimi.domain.lists.ThemeListMembership
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RestaurantFiltersTest {
-    private fun resto(
-        id: String,
-        cuisine: String = "",
-        district: String = "",
-        price: Int? = null,
-        tags: List<String> = emptyList(),
-        by: String = "",
-        createdAt: Long = 0,
-        average: Double? = null,
-    ) = RestaurantSummary(
-        RestaurantEntity(
-            id,
-            name = id,
-            cuisine = cuisine,
-            district = district,
-            priceLevel = price,
-            tags = tags,
-            recommendedBy = by,
-            createdAt = createdAt,
-        ),
-        if (average != null) 1 else 0,
-        average,
-        null,
-    )
+    private data class Resto(
+        override val id: String,
+        override val cuisine: String = "",
+        override val district: String = "",
+        override val priceLevel: Int? = null,
+        override val tags: List<String> = emptyList(),
+        override val recommendedBy: String = "",
+        override val createdAt: Long = 0,
+        override val averageScore: Double? = null,
+        override val name: String = id,
+    ) : ListedRestaurant
 
     private val items = listOf(
-        resto("Lu", cuisine = "Japonais", district = "Marais", price = 2, tags = listOf("terrasse"), createdAt = 3),
-        resto("Bo", cuisine = "japonais", district = "Bastille", price = 1, createdAt = 1, by = "Aki"),
-        resto("Ki", cuisine = "Thaï", district = "marais", price = 3, tags = listOf("Terrasse", "végé"), createdAt = 2),
-        resto("Za", createdAt = 4),
+        Resto("Lu", cuisine = "Japonais", district = "Marais", priceLevel = 2, tags = listOf("terrasse"), createdAt = 3),
+        Resto("Bo", cuisine = "japonais", district = "Bastille", priceLevel = 1, createdAt = 1, recommendedBy = "Aki"),
+        Resto("Ki", cuisine = "Thaï", district = "marais", priceLevel = 3, tags = listOf("Terrasse", "végé"), createdAt = 2),
+        Resto("Za", createdAt = 4),
     )
 
-    private fun RestaurantFilter.ids() = items.filter { matches(it.restaurant) }.map { it.restaurant.id }
+    private fun RestaurantFilter.ids() = items.filter { matches(it) }.map { it.id }
 
     @Test
     fun `a cuisine filter keeps only that type, whatever the accents or case`() {
@@ -76,7 +61,7 @@ class RestaurantFiltersTest {
             emptyList(),
             RestaurantFilter.options(
                 items.filter {
-                    it.restaurant.recommendedBy.isEmpty()
+                    it.recommendedBy.isEmpty()
                 },
                 FilterField.RECOMMENDED_BY,
             ),
@@ -85,11 +70,18 @@ class RestaurantFiltersTest {
 
     @Test
     fun `restaurants are sorted by date added, name or score`() {
-        val scored = items + resto("Mo", average = 8.0, createdAt = 0) + resto("Ne", average = 9.0, createdAt = 0)
-        assertEquals(listOf("Za", "Lu", "Ki", "Bo", "Mo", "Ne"), sortRestaurants(scored, RestaurantSort.NEWEST).map { it.restaurant.id })
-        assertEquals(listOf("Mo", "Ne", "Bo", "Ki", "Lu", "Za"), sortRestaurants(scored, RestaurantSort.OLDEST).map { it.restaurant.id })
-        assertEquals(listOf("Bo", "Ki", "Lu", "Mo", "Ne", "Za"), sortRestaurants(scored, RestaurantSort.NAME).map { it.restaurant.id })
-        assertEquals(listOf("Ne", "Mo"), sortRestaurants(scored, RestaurantSort.SCORE).take(2).map { it.restaurant.id })
+        val scored = items + Resto("Mo", averageScore = 8.0, createdAt = 0) + Resto("Ne", averageScore = 9.0, createdAt = 0)
+        assertEquals(listOf("Za", "Lu", "Ki", "Bo", "Mo", "Ne"), sortRestaurants(scored, RestaurantSort.NEWEST).map { it.id })
+        assertEquals(listOf("Mo", "Ne", "Bo", "Ki", "Lu", "Za"), sortRestaurants(scored, RestaurantSort.OLDEST).map { it.id })
+        assertEquals(listOf("Bo", "Ki", "Lu", "Mo", "Ne", "Za"), sortRestaurants(scored, RestaurantSort.NAME).map { it.id })
+        assertEquals(listOf("Ne", "Mo"), sortRestaurants(scored, RestaurantSort.SCORE).take(2).map { it.id })
+    }
+
+    @Test
+    fun `an accent does not change the place of a name, in either sort`() {
+        val tied = listOf("Zinc", "Épicure", "Fuji").map { Resto(it, averageScore = 8.0) }
+        assertEquals(listOf("Épicure", "Fuji", "Zinc"), sortRestaurants(tied, RestaurantSort.SCORE).map { it.id })
+        assertEquals(listOf("Épicure", "Fuji", "Zinc"), sortRestaurants(tied, RestaurantSort.NAME).map { it.id })
     }
 
     @Test
@@ -100,24 +92,15 @@ class RestaurantFiltersTest {
     }
 
     @Test
-    fun `a filtered tab is sorted, counts all its restaurants, and still offers every value`() {
-        val tab = tabView(items, RestaurantFilter().toggle(FilterField.CUISINE, "japonais"), RestaurantSort.OLDEST)
-        assertEquals(listOf("Bo", "Lu"), tab.items.map { it.restaurant.id })
-        assertEquals(4, tab.total)
-        assertEquals(listOf("", "japonais", "thai"), tab.options.getValue(FilterField.CUISINE).map { it.key })
-        assertFalse(FilterField.RECOMMENDED_BY !in tab.options)
-    }
-
-    @Test
     fun `a list filter keeps the restaurants of the chosen lists, and survives a rename`() {
         val lists = mapOf(
             "Lu" to listOf(ThemeListMembership("Lu", "list:tokyo", "Tokyo"), ThemeListMembership("Lu", "list:anniv", "Anniversaires")),
             "Ki" to listOf(ThemeListMembership("Ki", "list:tokyo", "Tokyo 2027")),
         )
         val tokyo = RestaurantFilter().toggle(FilterField.LIST, "list:tokyo")
-        assertEquals(listOf("Lu", "Ki"), items.filter { tokyo.matches(it.restaurant, lists) }.map { it.restaurant.id })
+        assertEquals(listOf("Lu", "Ki"), items.filter { tokyo.matches(it, lists) }.map { it.id })
         val unlisted = RestaurantFilter().toggle(FilterField.LIST, "")
-        assertEquals(listOf("Bo", "Za"), items.filter { unlisted.matches(it.restaurant, lists) }.map { it.restaurant.id })
+        assertEquals(listOf("Bo", "Za"), items.filter { unlisted.matches(it, lists) }.map { it.id })
 
         val options = RestaurantFilter.options(items, FilterField.LIST, lists)
         assertEquals(listOf("" to 2, "list:anniv" to 1, "list:tokyo" to 2), options.map { it.key to it.count })

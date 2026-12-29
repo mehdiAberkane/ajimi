@@ -3,6 +3,7 @@ package app.ajimi.data.local
 import androidx.room.Dao
 import androidx.room.Embedded
 import androidx.room.Query
+import app.ajimi.domain.restaurant.ListedRestaurant
 import app.ajimi.domain.restaurant.PlaceLink
 import kotlinx.coroutines.flow.Flow
 
@@ -11,10 +12,19 @@ data class RestaurantSummary(
     @Embedded val restaurant: RestaurantEntity,
     val visitCount: Int,
     /** Moyenne sur 10 des notes données aux visites, tous membres confondus ; `null` sans note. */
-    val averageScore: Double?,
+    override val averageScore: Double?,
     /** La dernière visite datée ; une visite sans date (0, `VisitDate.UNKNOWN`) ne compte pas. */
     val lastVisitEpochDay: Long?,
-)
+) : ListedRestaurant {
+    override val id: String get() = restaurant.id
+    override val name: String get() = restaurant.name
+    override val cuisine: String get() = restaurant.cuisine
+    override val district: String get() = restaurant.district
+    override val priceLevel: Int? get() = restaurant.priceLevel
+    override val tags: List<String> get() = restaurant.tags
+    override val recommendedBy: String get() = restaurant.recommendedBy
+    override val createdAt: Long get() = restaurant.createdAt
+}
 
 @Dao
 interface RestaurantDao {

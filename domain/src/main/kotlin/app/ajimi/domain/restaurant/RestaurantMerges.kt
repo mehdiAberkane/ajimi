@@ -1,6 +1,7 @@
 package app.ajimi.domain.restaurant
 
 import app.ajimi.domain.takeout.GoogleSavedLists
+import app.ajimi.domain.text.TextKey
 
 /** La fiche gardée après une fusion ; [noteCut] : les deux notes ne tiennent pas ensemble, la fin est perdue. */
 data class MergedRestaurant(val fields: RestaurantFields, val placeId: String, val noteCut: Boolean)
@@ -42,7 +43,7 @@ object RestaurantMerges {
             district = kept.district.ifEmpty { other.district },
             cuisine = kept.cuisine.ifEmpty { other.cuisine },
             priceLevel = kept.priceLevel ?: other.priceLevel,
-            tags = (kept.tags + other.tags).distinctBy { it.lowercase() }.take(Tags.MAX_COUNT),
+            tags = (kept.tags + other.tags).distinctBy(TextKey::of).take(Tags.MAX_COUNT),
             recommendedBy = kept.recommendedBy.ifEmpty { other.recommendedBy },
             note = note.take(RestaurantForm.NOTE_MAX),
             sourceUrl = url,

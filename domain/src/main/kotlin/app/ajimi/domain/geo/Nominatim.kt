@@ -65,9 +65,7 @@ object Nominatim {
 
     /** @throws kotlinx.serialization.SerializationException si la réponse n'est pas celle attendue. */
     fun parse(body: String): List<Place> = json.decodeFromString<List<Result>>(body).mapNotNull { r ->
-        val lat = r.lat.toDoubleOrNull() ?: return@mapNotNull null
-        val lon = r.lon.toDoubleOrNull() ?: return@mapNotNull null
-        if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return@mapNotNull null
+        val at = LatLng.of(r.lat.toDoubleOrNull(), r.lon.toDoubleOrNull()) ?: return@mapNotNull null
         val a = r.address
         val street = listOfNotNull(a["house_number"], a["road"] ?: a["pedestrian"] ?: a["square"]).joinToString(" ")
         val city = listOfNotNull(a["postcode"], a["city"] ?: a["town"] ?: a["village"] ?: a["municipality"]).joinToString(" ")
@@ -76,8 +74,8 @@ object Nominatim {
             name = clean(r.name, RestaurantForm.NAME_MAX),
             address = clean(address.ifBlank { r.displayName }, RestaurantForm.ADDRESS_MAX),
             district = clean(a["suburb"] ?: a["city_district"] ?: a["neighbourhood"] ?: a["quarter"] ?: "", RestaurantForm.SHORT_MAX),
-            latitude = lat,
-            longitude = lon,
+            latitude = at.latitude,
+            longitude = at.longitude,
             label = clean(r.displayName, 300),
             openingHours = clean(r.extratags?.get("opening_hours").orEmpty(), OpeningHours.MAX_LENGTH),
             phone = PhoneNumber.first(r.extratags?.let { it["phone"] ?: it["contact:phone"] }.orEmpty()),
