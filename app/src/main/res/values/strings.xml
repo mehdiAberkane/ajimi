@@ -345,6 +345,7 @@
     <string name="widget_preview_details">Bistrot · Lyon 1er · 8,5/10</string>
     <string name="widget_empty">Rien pour l\'instant</string>
     <string name="widget_empty_details">Ajoute des restos dans Ajimi</string>
+    <string name="widget_none_near">Aucun resto ouvert assez près</string>
     <string name="share">Partager</string>
     <string name="share_title">Partager la fiche</string>
     <string name="share_explain">À un ami, par l\'appli de ton choix. Seuls le nom, l\'adresse, la note du carnet et les plats à prendre sont envoyés : pas vos commentaires ni avec qui vous y êtes allés.</string>
@@ -805,6 +806,22 @@
     <string name="location_unavailable">Position indisponible (localisation coupée ou refusée).</string>
     <string name="tonight_title">Où on mange ce soir ?</string>
     <string name="tonight_reset">Effacer</string>
+    <string name="tonight_radius">À quelle distance</string>
+    <string name="tonight_everywhere">Partout</string>
+    <string name="tonight_locate">Me localiser</string>
+    <string name="tonight_denied">Position refusée : tout le carnet est proposé, même ce qui est loin. Autorise la position approximative, ici ou dans les réglages d\'Android si le bouton ne demande rien ; elle est lue une fois, jamais suivie.</string>
+    <string name="tonight_unavailable">Position introuvable : tout le carnet est proposé, même ce qui est loin. Active la localisation du téléphone, puis réessaie.</string>
+    <string name="tonight_last_position">Position introuvable : la recherche part de la dernière position connue.</string>
+    <plurals name="tonight_farther">
+        <item quantity="one">%d resto est plus loin.</item>
+        <item quantity="many">%d restos sont plus loin.</item>
+        <item quantity="other">%d restos sont plus loin.</item>
+    </plurals>
+    <plurals name="tonight_without_position">
+        <item quantity="one">%d resto sans position n\'est pas proposé.</item>
+        <item quantity="many">%d restos sans position ne sont pas proposés.</item>
+        <item quantity="other">%d restos sans position ne sont pas proposés.</item>
+    </plurals>
     <string name="tonight_status">Envie de</string>
     <string name="tonight_status_all">Tout</string>
     <string name="tonight_status_safe">Valeur sûre</string>

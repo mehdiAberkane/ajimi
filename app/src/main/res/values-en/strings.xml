@@ -324,6 +324,7 @@
     <string name="widget_preview_details">Bistro · Lyon 1er · 8.5/10</string>
     <string name="widget_empty">Nothing for now</string>
     <string name="widget_empty_details">Add restaurants in Ajimi</string>
+    <string name="widget_none_near">No open restaurant close enough</string>
     <string name="share">Share</string>
     <string name="share_title">Share the restaurant</string>
     <string name="share_explain">With a friend, through the app of your choice. Only the name, address, notebook score and dishes to order are sent: not your comments or who you went with.</string>
@@ -754,6 +755,20 @@
     <string name="location_unavailable">Position unavailable (location turned off or denied).</string>
     <string name="tonight_title">Where are we eating tonight?</string>
     <string name="tonight_reset">Clear</string>
+    <string name="tonight_radius">How far</string>
+    <string name="tonight_everywhere">Anywhere</string>
+    <string name="tonight_locate">Locate me</string>
+    <string name="tonight_denied">Position denied: the whole notebook is suggested, even far away. Allow approximate location, here or in Android’s settings if the button asks nothing; it is read once, never tracked.</string>
+    <string name="tonight_unavailable">Position not found: the whole notebook is suggested, even far away. Turn on the phone’s location, then try again.</string>
+    <string name="tonight_last_position">Position not found: searching from the last known position.</string>
+    <plurals name="tonight_farther">
+        <item quantity="one">%d restaurant is farther away.</item>
+        <item quantity="other">%d restaurants are farther away.</item>
+    </plurals>
+    <plurals name="tonight_without_position">
+        <item quantity="one">%d restaurant without a position isn’t suggested.</item>
+        <item quantity="other">%d restaurants without a position aren’t suggested.</item>
+    </plurals>
     <string name="tonight_status">In the mood for</string>
     <string name="tonight_status_all">Anything</string>
     <string name="tonight_status_safe">A safe bet</string>
