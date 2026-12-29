@@ -36,6 +36,9 @@ enum class EntityType(val wire: String) {
 
     /** L'avis d'un membre sur une visite (AJI-164). Une version plus ancienne de l'app le garde pour plus tard. */
     VISIT_OPINION("visit_opinion"),
+
+    /** Les réglages communs du carnet, une seule ligne : le plafond du mois (AJI-162). Une version plus ancienne la garde pour plus tard. */
+    NOTEBOOK_SETTINGS("notebook_settings"),
     ;
 
     companion object {

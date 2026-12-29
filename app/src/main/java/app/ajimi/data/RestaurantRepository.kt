@@ -17,9 +17,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -68,15 +70,19 @@ class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, p
 
     /**
      * Une seule lecture partagée par les écrans ouverts en même temps (listes, carte, « Ce soir ? »), triée hors du fil
-     * principal (AJI-94). Sans personne à l'écoute, elle s'arrête et oublie sa dernière valeur : une lecture ponctuelle
-     * (`first()`) repart toujours de la base.
+     * principal (AJI-94). Sa première valeur peut dater d'avant une écriture toute récente : pour lire une seule fois, [lists].
      */
-    private val lists: Flow<RestaurantLists> = dao.observeSummaries()
+    private val shared: Flow<RestaurantLists> = dao.observeSummaries()
         .map(RestaurantLists::from)
         .flowOn(Dispatchers.Default)
         .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
 
-    fun observeLists(): Flow<RestaurantLists> = lists
+    fun observeLists(): Flow<RestaurantLists> = shared
+
+    /** Les listes telles que la base les a maintenant, écritures toutes récentes comprises. */
+    suspend fun lists(): RestaurantLists = dao.observeSummaries().first().let {
+        withContext(Dispatchers.Default) { RestaurantLists.from(it) }
+    }
 
     /** Plats et commentaires, pour la recherche. */
     fun observeSearchTexts(): Flow<List<SearchTextRow>> = dao.observeSearchTexts()

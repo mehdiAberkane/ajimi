@@ -1,6 +1,7 @@
 package app.ajimi.ui
 
 import androidx.lifecycle.SavedStateHandle
+import app.ajimi.data.BudgetRepository
 import app.ajimi.data.OutingRepository
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.RatingWriter
@@ -75,6 +76,8 @@ class TheNextDayTest {
         phone.session.put(EntityType.MEMBER, phone.memberId, MemberEntity(phone.memberId, "Moi"), MemberEntity.serializer())
         val restaurants = RestaurantRepository(phone.db.restaurantDao(), phone.session)
         val (lu, ko) = listOf("Lu", "Ko").map { restaurants.save(null, RestaurantFields(it, "", "", "", null, emptyList(), "", "")) }
+        // Observé hors du temps simulé du test : l'heure est relue souvent plutôt que chaque minute.
+        val soon = Today(everyMillis = 20) { now }
         val screen = TonightViewModel(
             restaurants,
             PersonRepository(phone.db.personDao(), phone.session),
@@ -83,10 +86,10 @@ class TheNextDayTest {
             TonightVoteRepository(phone.db.tonightVoteDao(), phone.session),
             phone.db.memberDao(),
             ObserveNotebookStatus(phone.meta),
-            // Observé hors du temps simulé du test : l'heure est relue souvent plutôt que chaque minute.
-            Today(everyMillis = 20) { now },
+            soon,
             CurrentLocation(RuntimeEnvironment.getApplication()),
             TonightRadiusStore(RuntimeEnvironment.getApplication()),
+            BudgetRepository(phone.db.budgetDao(), phone.session, soon),
         )
         assertNull(screen.state.value, "pas « carnet vide » avant d'avoir lu")
         assertEquals(2, screen.state.first { it != null }?.total)

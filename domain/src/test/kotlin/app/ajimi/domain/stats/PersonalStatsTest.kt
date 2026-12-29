@@ -37,6 +37,18 @@ class PersonalStatsTest {
     }
 
     @Test
+    fun `the cost per person divides every bill by the people at the table`() {
+        val visits = listOf(
+            visit("a", price = 6000).copy(party = 2),
+            visit("b", price = 10_000).copy(party = 6),
+            visit("c", price = 9900),
+            visit("d").copy(party = 4),
+        )
+        assertEquals(2000, PersonalStatsCalculator.compute(visits, "me", today).overview.averagePerPersonCents)
+        assertNull(PersonalStatsCalculator.compute(visits.drop(2), "me", today).overview.averagePerPersonCents)
+    }
+
+    @Test
     fun `cuisines count restaurants of the notebook, tried or not, accents and case ignored`() {
         val stats = PersonalStatsCalculator.compute(
             listOf(visit("a", "Japonais"), visit("a", "Japonais"), visit("c", "Thaï")),

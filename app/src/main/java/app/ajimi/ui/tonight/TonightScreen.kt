@@ -56,6 +56,7 @@ import app.ajimi.ui.components.dietNames
 import app.ajimi.ui.components.spokenPrice
 import app.ajimi.ui.nearby.Locating
 import app.ajimi.ui.restaurant.priceLabel
+import app.ajimi.ui.stats.capText
 
 /** « Où on mange ce soir ? » : des filtres, les restos qui conviennent, et un tirage au sort. */
 @Composable
@@ -126,6 +127,7 @@ fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltVi
 @Composable
 private fun Filters(state: TonightState, viewModel: TonightViewModel, radius: @Composable () -> Unit) {
     val f = state.filter
+    val cap by viewModel.cap.collectAsStateWithLifecycle()
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tonight_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -193,6 +195,7 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel, radius: @C
         }
 
         Label(R.string.tonight_budget)
+        cap?.let { Note(capText(LocalContext.current, it)) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = f.maxPrice == null, onClick = {
                 viewModel.maxPrice(null)

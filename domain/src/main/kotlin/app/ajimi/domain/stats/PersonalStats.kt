@@ -18,6 +18,8 @@ data class StatVisit(
     val pricePaidCents: Long?,
     /** Id du membre → note de 1 à 10. */
     val scores: Map<String, Int>,
+    /** Combien à table (AJI-162) ; `null` si on ne sait pas. */
+    val party: Int? = null,
 )
 
 /** Le budget d'un mois : total payé et nombre de visites (dont celles avec un prix). */
@@ -47,6 +49,8 @@ data class Overview(
     val averageSpendCents: Long?,
     val totalSpentCents: Long,
     val pricedVisits: Int,
+    /** Ce que coûte un repas à chacun, en moyenne (AJI-162) ; `null` sans addition partageable. */
+    val averagePerPersonCents: Long? = null,
 )
 
 data class TopRestaurant(val restaurantId: String, val name: String, val average: Double, val visits: Int)
@@ -139,6 +143,7 @@ object PersonalStatsCalculator {
             averageSpendCents = priced.takeIf { it.isNotEmpty() }?.let { Math.round(it.average()) },
             totalSpentCents = priced.sum(),
             pricedVisits = priced.size,
+            averagePerPersonCents = perPerson(visits),
         )
         val regulars = byRestaurant.values.filter { it.size >= 2 }
             .map { Regular(it.first().restaurantId, it.first().restaurantName, it.size) }
@@ -171,6 +176,13 @@ object PersonalStatsCalculator {
             scoreSpread = (1..10).map { value -> allScores.count { it == value } },
             regulars = regulars,
         )
+    }
+
+    /** Le total des additions divisé par tous les couverts : une grande tablée pèse autant que ses convives. */
+    private fun perPerson(visits: List<StatVisit>): Long? {
+        val shared = visits.filter { it.pricePaidCents != null && (it.party ?: 0) > 0 }
+        val covers = shared.sumOf { it.party ?: 0 }
+        return if (covers == 0) null else Math.round(shared.sumOf { it.pricePaidCents ?: 0 }.toDouble() / covers)
     }
 
     private fun budget(visits: List<StatVisit>, month: YearMonth): MonthBudget {

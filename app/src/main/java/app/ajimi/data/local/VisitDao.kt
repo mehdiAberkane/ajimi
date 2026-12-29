@@ -13,6 +13,10 @@ data class StatVisitRow(
     val dateEpochDay: Long,
     val pricePaidCents: Long?,
     val invitedBy: String,
+    /** Combien à table, si on l'a dit. */
+    val partySize: Int? = null,
+    /** Combien de personnes « avec qui ». */
+    val people: Int = 0,
 )
 
 /** Un plat d'une visite active d'un resto actif, pour « Notre année ». */
@@ -25,7 +29,9 @@ data class CriterionAverageRow(val restaurantId: String, val targetType: String,
 interface VisitDao {
     @Query(
         """
-        SELECT v.id AS visitId, v.restaurantId, r.name AS restaurantName, r.cuisine, v.dateEpochDay, v.pricePaidCents, v.invitedBy
+        SELECT v.id AS visitId, v.restaurantId, r.name AS restaurantName, r.cuisine, v.dateEpochDay, v.pricePaidCents, v.invitedBy, v.partySize,
+            (SELECT COUNT(*) FROM visit_person vp JOIN person p ON p.id = vp.personId
+                WHERE vp.visitId = v.id AND vp.deletedAt IS NULL AND p.deletedAt IS NULL) AS people
         FROM visit v JOIN restaurant r ON r.id = v.restaurantId
         WHERE v.deletedAt IS NULL AND r.deletedAt IS NULL
         """,
