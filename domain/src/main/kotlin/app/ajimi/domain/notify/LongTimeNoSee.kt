@@ -12,7 +12,7 @@ data class VisitedRestaurant(
     /** Moyenne sur 10 des notes des visites, tous membres confondus. */
     val average: Double?,
     val lastVisitDay: Long?,
-    /** Ni fermé, ni en travaux. */
+    /** Ni fermé, ni en travaux, ni en congés aujourd'hui. */
     val available: Boolean = true,
 )
 

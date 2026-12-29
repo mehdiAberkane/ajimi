@@ -717,6 +717,13 @@
     <string name="photo_remove">Remove the photo</string>
     <string name="photo_remove_title">Remove this photo?</string>
     <string name="photo_remove_body">It will disappear from the notebook, on all phones. You can restore it for 30 days (Settings → Bin). After that, its file will be erased from each phone and from the sync folder.\n\nBackups already exported and the original photo in your gallery don’t change.</string>
+    <string name="closures_title">Closures</string>
+    <string name="closures_help">Holidays or a one-off closure: on those days, the place is neither suggested nor recalled.</string>
+    <string name="closure_add">Add a closure</string>
+    <string name="closure_pick">First and last day closed</string>
+    <string name="closure_range">%1$s – %2$s</string>
+    <string name="closure_until">Closed until %1$s</string>
+    <string name="closure_today">Closed today</string>
     <string name="place_status">Status of the place</string>
     <string name="place_status_open">Open</string>
     <string name="place_status_works">Under renovation</string>

@@ -4,8 +4,10 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import app.ajimi.domain.hours.Closures
 import app.ajimi.domain.restaurant.PlaceStatus
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 
 // Les entités du carnet. Chacune est aussi @Serializable : le journal les manipule en JSON,
 // avec les noms de propriétés comme noms de champs. Renommer une propriété change donc le format
@@ -43,8 +45,13 @@ data class RestaurantEntity(
     @ColumnInfo(defaultValue = "") val placeId: String = "",
     val createdAt: Long = 0,
     val deletedAt: Long? = null,
+    /** Les jours de fermeture, « 2027-08-01/2027-08-15 » (AJI-97) : voir [Closures]. */
+    @ColumnInfo(defaultValue = "[]") val closures: List<String> = emptyList(),
 ) {
     val status: PlaceStatus get() = PlaceStatus.of(placeStatus)
+
+    /** Ni fermé, ni en travaux, ni en congés ce jour-là. */
+    fun isAvailable(day: LocalDate): Boolean = status.isAvailable && Closures.on(closures, day) == null
 }
 
 @Serializable

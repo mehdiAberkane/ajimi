@@ -768,6 +768,13 @@
     <string name="photo_remove">Retirer la photo</string>
     <string name="photo_remove_title">Retirer cette photo ?</string>
     <string name="photo_remove_body">Elle disparaîtra du carnet, sur tous les téléphones. Tu peux la restaurer pendant 30 jours (Réglages → Corbeille). Ensuite, son fichier sera effacé de chaque téléphone et du dossier de synchro.\n\nLes sauvegardes déjà exportées et la photo d\'origine dans ta galerie ne changent pas.</string>
+    <string name="closures_title">Fermetures</string>
+    <string name="closures_help">Congés ou fermeture exceptionnelle : ces jours-là, le resto n\'est ni proposé ni rappelé.</string>
+    <string name="closure_add">Ajouter une fermeture</string>
+    <string name="closure_pick">Premier et dernier jour de fermeture</string>
+    <string name="closure_range">%1$s – %2$s</string>
+    <string name="closure_until">Fermé jusqu\'au %1$s</string>
+    <string name="closure_today">Fermé aujourd\'hui</string>
     <string name="place_status">État du lieu</string>
     <string name="place_status_open">Ouvert</string>
     <string name="place_status_works">En travaux</string>

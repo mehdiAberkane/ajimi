@@ -8,6 +8,7 @@ import app.ajimi.data.RatingWriter
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.TestNotebook
 import app.ajimi.data.VisitRepository
+import app.ajimi.domain.hours.Closure
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.domain.visit.VisitDate
@@ -51,5 +52,21 @@ class LongTimeRemindersTest {
         visits.save(null, lu, VisitFields(today.minusMonths(5).toEpochDay(), null, ""))
         reminders.check(LocalTime.NOON, today)
         assertEquals(listOf("Ça fait 5 mois que vous n'êtes pas retournés chez Chez Lu (9/10)."), shown())
+    }
+
+    /** AJI-97 */
+    @Test
+    fun `a restaurant on holiday is reminded only once it is open again`() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        phone.start()
+        val closed = Closure(today.minusDays(3), today)
+        val fields = RestaurantFields("Chez Lu", "", "", "", null, emptyList(), "", "", closures = listOf(closed.wire))
+        val lu = restaurants.save(null, fields)
+        visits.rate(visits.save(null, lu, VisitFields(today.minusMonths(5).toEpochDay(), null, "")), 9)
+        val reminders = LongTimeReminders(app, phone.db)
+        reminders.check(LocalTime.NOON, today)
+        assertEquals(emptyList(), shown())
+        reminders.check(LocalTime.NOON, today.plusDays(1))
+        assertEquals(1, shown().size)
     }
 }

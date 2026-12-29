@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 /** Où en est la position du téléphone. */
@@ -34,9 +35,15 @@ data class NearbyState(
 )
 
 /** Les restos à tester encore ouverts, autour de [here], du plus proche au plus loin. */
-internal fun nearbyState(toTry: List<RestaurantSummary>, here: LatLng?, locating: Locating, radiusKm: Int): NearbyState {
+internal fun nearbyState(
+    toTry: List<RestaurantSummary>,
+    here: LatLng?,
+    locating: Locating,
+    radiusKm: Int,
+    today: LocalDate = LocalDate.now(),
+): NearbyState {
     if (here == null) return NearbyState(locating, radiusKm)
-    val open = toTry.filter { it.restaurant.status.isAvailable }
+    val open = toTry.filter { it.restaurant.isAvailable(today) }
     val byId = open.associateBy { it.restaurant.id }
     val list = Nearby.around(
         here,

@@ -199,6 +199,7 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
                 R.string.restaurant_hours_unreadable
             },
         )
+        ClosuresField(draft.closures) { v -> viewModel.edit { it.copy(closures = v) } }
         Text(stringResource(R.string.place_status), style = MaterialTheme.typography.labelLarge)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val choices = listOf(

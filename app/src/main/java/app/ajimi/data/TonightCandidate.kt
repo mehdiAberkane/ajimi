@@ -1,11 +1,12 @@
 package app.ajimi.data
 
 import app.ajimi.data.local.RestaurantSummary
+import app.ajimi.domain.hours.Closures
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.visit.Criterion
 
-/** Ce resto pour « Ce soir ? », le même dans l'écran et dans le widget. Le widget ne filtre que sur les horaires. */
+/** Ce resto pour « Ce soir ? », le même dans l'écran et dans le widget. Le widget ne filtre que sur les horaires et les fermetures. */
 internal fun RestaurantSummary.toCandidate(
     personIds: Set<String> = emptySet(),
     criteria: Map<Criterion, Double> = emptyMap(),
@@ -23,4 +24,5 @@ internal fun RestaurantSummary.toCandidate(
     criteria = criteria,
     available = restaurant.status.isAvailable,
     listIds = listIds,
+    closures = Closures.parse(restaurant.closures),
 )

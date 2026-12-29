@@ -1,5 +1,6 @@
 package app.ajimi.domain.restaurant
 
+import app.ajimi.domain.hours.Closures
 import app.ajimi.domain.takeout.GoogleSavedLists
 import app.ajimi.domain.text.TextKey
 
@@ -54,6 +55,7 @@ object RestaurantMerges {
             status = if (kept.status == PlaceStatus.OPEN) other.status else kept.status,
             phone = kept.phone.ifEmpty { other.phone },
             bookingUrl = kept.bookingUrl.ifEmpty { other.bookingUrl },
+            closures = Closures.clean(kept.closures + other.closures),
         )
         val placeId = if (fromOther) otherPlaceId.ifEmpty { keptPlaceId } else keptPlaceId.ifEmpty { otherPlaceId }
         return MergedRestaurant(fields, placeId, noteCut = note.length > RestaurantForm.NOTE_MAX)

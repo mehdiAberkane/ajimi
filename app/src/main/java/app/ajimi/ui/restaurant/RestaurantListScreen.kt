@@ -423,7 +423,7 @@ internal fun RestaurantRow(
             ).joinToString(" · ")
             val visits = if (tried) pluralStringResource(R.plurals.visit_count, summary.visitCount, summary.visitCount) else null
             val line = listOfNotNull(details.takeIf { it.isNotEmpty() }, visits).joinToString(" — ")
-            val status = placeStatusLabel(r.status)
+            val status = placeStatusLabel(r.status)?.let { stringResource(it) } ?: closedToday(r.closures)
             if (line.isNotEmpty() || status != null || excerpt != null) {
                 Column {
                     if (line.isNotEmpty()) {
@@ -441,7 +441,7 @@ internal fun RestaurantRow(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    status?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                    status?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
         },

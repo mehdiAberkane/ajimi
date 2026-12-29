@@ -3,6 +3,7 @@ package app.ajimi.domain.journal
 import app.ajimi.domain.cuisine.Cuisines
 import app.ajimi.domain.dish.DishForm
 import app.ajimi.domain.geo.LatLng
+import app.ajimi.domain.hours.Closures
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.lists.ThemeLists
 import app.ajimi.domain.notebook.MemberName
@@ -120,6 +121,7 @@ object FieldBounds {
             "placeId" to Text(GooglePlace.ID_MAX),
             // Réécrites au format OSM, des horaires saisis peuvent allonger un peu.
             "openingHours" to Text(2 * OpeningHours.MAX_LENGTH),
+            "closures" to Texts(Closures.MAX_COUNT, Text(Closures.WIRE_LENGTH, Closures.wirePattern)),
             "priceLevel" to Whole(RestaurantForm.PRICE_MIN.toLong()..RestaurantForm.PRICE_MAX.toLong(), nullable = true),
             "tags" to Texts(Tags.MAX_COUNT, Text(Tags.MAX_LENGTH)),
             "latitude" to Decimal(LatLng.LATITUDES),
