@@ -27,6 +27,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Le commit d'avant aussi : main, pour une PR.
+          fetch-depth: 2
+
+      # Avant Gradle, donc avant tout code d'une dépendance ; dans ce job, le seul que le ruleset de main exige (AJI-150).
+      - name: Empreintes des dépendances déjà notées
+        run: |
+          set -euo pipefail
+          git show HEAD^1:gradle/verification-metadata.xml > "$RUNNER_TEMP/verification-metadata.xml"
+          python3 tools/verification-diff.py "$RUNNER_TEMP/verification-metadata.xml" gradle/verification-metadata.xml
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:

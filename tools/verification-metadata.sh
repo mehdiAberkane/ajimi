@@ -4,7 +4,7 @@
 # Gradle n'accepte que les dépendances dont l'empreinte SHA-256 est notée dans ce fichier : une dépendance modifiée
 # en amont fait échouer la construction. Ce script retélécharge tout, comme la CI qui part d'un cache vide, et
 # relance chaque tâche de la CI et de la release pour noter toutes les dépendances. Relire le diff avant de commiter :
-# il ne doit qu'ajouter ou retirer des versions, jamais changer l'empreinte d'une version déjà notée.
+# il ne doit qu'ajouter ou retirer des versions, jamais changer l'empreinte d'une version déjà notée (la CI le refuse, tools/verification-diff.py).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 write=(--console=plain --refresh-dependencies --write-verification-metadata sha256)

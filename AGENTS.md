@@ -19,7 +19,7 @@ Règles :
 - Identifiants UUIDv7, horloge hybride (HLC), suppressions douces, auteur = membre (pas appareil), `schemaVersion` sur chaque entrée.
 - Toute évolution du schéma Room passe par une migration et un nouveau schéma exporté dans `app/schemas/`, jamais par `fallbackToDestructiveMigration`. `MigrationTest` ouvre la base d'aujourd'hui depuis chaque ancien schéma.
 - **Tout champ ajouté à une entité du journal** : une valeur par défaut dans l'entité Room, sa règle dans `FieldBounds` (un test compare les deux), une ligne dans `JournalApplierTest`, une migration. Un téléphone pas encore à jour garde l'entrée et la rejoue après sa mise à jour. Ne jamais changer le sens ni le type d'un champ existant : en ajouter un autre. `SCHEMA_VERSION` ne monte que si une ancienne version ne doit rien appliquer de l'entrée.
-- Dépendances Gradle vérifiées par empreinte (`gradle/verification-metadata.xml`) : après tout changement de dépendance, PR Dependabot comprise, lancer `tools/verification-metadata.sh` et relire le diff. Il ne doit qu'ajouter ou retirer des versions, jamais changer l'empreinte d'une version déjà notée.
+- Dépendances Gradle vérifiées par empreinte (`gradle/verification-metadata.xml`) : après tout changement de dépendance, PR Dependabot comprise, lancer `tools/verification-metadata.sh` et relire le diff. Il ne doit qu'ajouter ou retirer des versions, jamais changer l'empreinte d'une version déjà notée : la CI le refuse (`tools/verification-diff.py`).
 - Outils de la CI figés à la main (gitleaks, osv-scanner, émulateur Firestore, mobsfscan) : `tools/tool-updates.py` dit lesquels sont en retard, la CI le lance chaque mois. Une alerte Dependabot sur `tools/mobsfscan-requirements.txt` se corrige à la main (commande dans le `.in`), Dependabot n'y arrive pas.
 - Textes en français (`res/values`) et en anglais (`res/values-en`) : un texte ajouté ou changé l'est dans les deux, `TranslationTest` le vérifie. Dates, heures et nombres affichés passent par `Shown` et `AppLanguage`, jamais par la langue du téléphone (AJI-137).
 - Parcours clés de l'appli (créer un carnet, ajouter un resto, une visite notée, « Testés ») : `KeyJourneysTest`, toute l'appli sous Robolectric, à chaque PR. Un changement d'écran qui casse un parcours met ce test à jour, avec des données inventées.
@@ -36,7 +36,7 @@ Règles :
 - Google Places : seul le Place ID est enregistré ; le reste n'est qu'affiché, jamais en base ni synchronisé, ni sur la carte. La clé reste chiffrée sur le téléphone, hors des sauvegardes, des journaux et des adresses.
 - Tout ce qui est lu depuis le dossier de synchro est une donnée externe : valider taille, schéma et version avant de l'appliquer.
 - Firebase : toute règle ajoutée ou assouplie dans `firebase/firestore.rules` a un test de refus. Ne jamais publier les règles ni toucher au projet en ligne sans l'accord de l'utilisateur. Pour essayer l'appli, l'émulateur local suffit (voir `docs/FIREBASE.md`).
-- GitHub Actions : épingler les actions par SHA de commit.
+- GitHub Actions : épingler les actions par SHA de commit ; le dépôt refuse d'en lancer une autre.
 
 ## 3. Workflow tickets (Todoom) et Git
 
