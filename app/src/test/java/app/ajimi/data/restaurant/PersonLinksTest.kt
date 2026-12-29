@@ -5,7 +5,7 @@ import app.ajimi.data.linkChanges
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.data.local.VisitPersonEntity
-import app.ajimi.ui.restaurant.filterTried
+import app.ajimi.ui.restaurant.listed
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -36,8 +36,8 @@ class PersonLinksTest {
     fun `the tried list can be filtered by person`() {
         fun s(id: String) = RestaurantSummary(RestaurantEntity(id, name = id), 1, null, null)
         val lists = RestaurantLists(toTry = listOf(s("t")), tried = listOf(s("a"), s("b")))
-        assertEquals(listOf("b"), filterTried(lists, setOf("b")).tried.map { it.restaurant.id })
-        assertEquals(listOf("t"), filterTried(lists, setOf("b")).toTry.map { it.restaurant.id })
-        assertEquals(lists, filterTried(lists, null))
+        assertEquals(listOf("b"), listed(lists, true, setOf("b")).map { it.restaurant.id })
+        assertEquals(listOf("t"), listed(lists, false, setOf("b")).map { it.restaurant.id })
+        assertEquals(lists.tried, listed(lists, true, null))
     }
 }

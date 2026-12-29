@@ -6,6 +6,7 @@
     <string name="someone">Someone</string>
     <string name="restaurant_price_unknown">Unknown price</string>
     <string name="not_rated">Not scored yet</string>
+    <string name="tab_restaurants">Restaurants</string>
     <string name="tab_to_try">To try</string>
     <string name="tab_tried">Tried</string>
     <string name="tab_tonight">Tonight?</string>

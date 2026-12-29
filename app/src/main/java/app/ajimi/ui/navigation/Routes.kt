@@ -2,19 +2,16 @@ package app.ajimi.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.ajimi.R
 import kotlinx.serialization.Serializable
 
+/** Tous les restos du carnet, l'écran d'ouverture (AJI-169). */
 @Serializable
-data object ToTryRoute
-
-@Serializable
-data object TriedRoute
+data object RestaurantsRoute
 
 @Serializable
 data object TonightRoute
@@ -95,8 +92,7 @@ data object VisitPlaceRoute
 
 /** Les onglets de la barre du bas, dans leur ordre d'affichage. */
 enum class TopLevelTab(val route: Any, @param:StringRes val label: Int, val icon: ImageVector) {
-    TO_TRY(ToTryRoute, R.string.tab_to_try, Icons.Outlined.Place),
-    TRIED(TriedRoute, R.string.tab_tried, Icons.Outlined.CheckCircle),
+    RESTAURANTS(RestaurantsRoute, R.string.tab_restaurants, Icons.AutoMirrored.Outlined.List),
     MAP(MapRoute, R.string.tab_map, MapIcon),
     TONIGHT(TonightRoute, R.string.tab_tonight, Icons.Outlined.Search),
     CALENDAR(CalendarRoute, R.string.tab_calendar, Icons.Outlined.DateRange),

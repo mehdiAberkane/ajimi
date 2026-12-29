@@ -1,5 +1,6 @@
 package app.ajimi.ui.restaurant
 
+import app.ajimi.data.RestaurantLists
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.domain.restaurant.FilterField
@@ -41,6 +42,18 @@ class TabViewTest {
         resto("Ki", cuisine = "Thaï", district = "marais", price = 3, tags = listOf("Terrasse", "végé"), createdAt = 2),
         resto("Za", createdAt = 4),
     )
+
+    @Test
+    fun `the whole notebook, or one of the two lists, and who we went with only counts among the tried`() {
+        val lists =
+            RestaurantLists(toTry = listOf(resto("a"), resto("b")), tried = listOf(resto("c", average = 8.0), resto("d", average = 6.0)))
+        fun ids(tried: Boolean?, with: Set<String>? = null) = listed(lists, tried, with).map { it.restaurant.id }
+        assertEquals(listOf("a", "b", "c", "d"), ids(null))
+        assertEquals(listOf("a", "b"), ids(false, setOf("d")))
+        assertEquals(listOf("c", "d"), ids(true))
+        assertEquals(listOf("d"), ids(true, setOf("d")))
+        assertEquals(4, ids(null, setOf("d")).size, "« avec qui » ne se voit pas ici : il ne filtre pas en cachette")
+    }
 
     @Test
     fun `a filtered tab is sorted, counts all its restaurants, and still offers every value`() {

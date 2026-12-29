@@ -127,7 +127,7 @@ def journey(shot):
     write("Ton prénom", "Camille")
     scroll_to("Créer le carnet")
     tap("Créer le carnet")
-    find("À tester")
+    find("Restaurants")
     shot("carnet")
 
     # Un lien partagé remplit le nom et la position : il faut une épingle pour que la carte se charge.
