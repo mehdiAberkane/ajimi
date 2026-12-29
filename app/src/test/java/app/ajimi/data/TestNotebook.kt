@@ -17,6 +17,11 @@ import app.ajimi.domain.meta.MetaKey
 import app.ajimi.domain.notebook.FirebaseInvitation
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.robolectric.RuntimeEnvironment
 import java.nio.file.Files
 
@@ -34,7 +39,8 @@ open class NoTransports : SyncTransports {
 /** Un téléphone de test : vraie base Room en mémoire, vraies classes de l'app autour. */
 class TestNotebook(val notebookId: String, val memberId: String) : AutoCloseable {
     private val context: Context = RuntimeEnvironment.getApplication()
-    val db = Room.inMemoryDatabaseBuilder(context, AjimiDatabase::class.java).build()
+    private val queries = SupervisorJob()
+    val db = Room.inMemoryDatabaseBuilder(context, AjimiDatabase::class.java).setQueryCoroutineContext(Dispatchers.IO + queries).build()
     val photos = LocalPhotoFiles(Files.createTempDirectory("ajimi-photos").toFile())
     val persistence = RoomJournalPersistence(db)
     val meta = RoomAppMetaRepository(db.appMetaDao())
@@ -71,5 +77,9 @@ class TestNotebook(val notebookId: String, val memberId: String) : AutoCloseable
         meta.set(MetaKey.MEMBER_ID, memberId)
     }
 
-    override fun close() = db.close()
+    /** Attend la fin des lectures en cours : sur une base fermée, leur erreur ferait échouer le test suivant. */
+    override fun close() {
+        runBlocking { withTimeout(10_000) { queries.cancelAndJoin() } }
+        db.close()
+    }
 }
