@@ -23,6 +23,9 @@ object PersonName {
      */
     fun idFor(name: String): String = ID_PREFIX + key(name)
 
+    /** Vrai pour l'id d'une personne, faux pour celui d'un membre. */
+    fun isId(id: String): Boolean = id.startsWith(ID_PREFIX)
+
     /** Les personnes dont un mot commence par [query] (accents et casse ignorés), les plus proches d'abord. */
     fun <T> suggest(items: List<T>, query: String, name: (T) -> String, limit: Int = 5): List<T> {
         val q = key(query)

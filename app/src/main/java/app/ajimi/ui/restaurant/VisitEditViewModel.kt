@@ -9,9 +9,11 @@ import app.ajimi.data.DishWishRepository
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.local.DishWishEntity
+import app.ajimi.data.local.MemberDao
 import app.ajimi.data.receipt.ReceiptReader
 import app.ajimi.domain.person.PersonName
 import app.ajimi.domain.receipt.ReceiptReading
+import app.ajimi.domain.visit.Bill
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.VisitDraft
 import app.ajimi.domain.visit.VisitError
@@ -55,7 +57,15 @@ data class VisitEditState(
     val inProgress: Boolean = false,
     /** Le commentaire commun d'avant les avis (AJI-164) : on peut le modifier, pas en commencer un. */
     val hasComment: Boolean = false,
-)
+    /** Les membres du carnet, qui peuvent avoir invité. */
+    val members: List<TableMember> = emptyList(),
+    val inviter: Inviter? = null,
+    /** Combien à table, si on l'a dit ; sinon [tableSize] le propose. */
+    val party: Int? = null,
+) {
+    /** Sans réponse : tous les membres du carnet et les personnes présentes. */
+    val tableSize: Int get() = (party ?: (members.size + people.size)).coerceIn(Bill.partySizes)
+}
 
 /** Le ticket de caisse photographié pour préremplir le prix. */
 sealed interface ReceiptState {
@@ -78,6 +88,8 @@ private data class SavedVisit(
     /** Sans elle, « garder en cours » disparaissait au retour de l'appareil photo. */
     val inProgress: Boolean = false,
     val opinion: String = "",
+    val inviter: Inviter? = null,
+    val party: Int? = null,
 )
 
 @HiltViewModel
@@ -87,6 +99,7 @@ class VisitEditViewModel @Inject constructor(
     private val persons: PersonRepository,
     private val receipts: ReceiptReader,
     dishWishes: DishWishRepository,
+    private val memberDao: MemberDao,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<VisitEditRoute>()
     val isNew = route.visitId == null
@@ -123,10 +136,17 @@ class VisitEditViewModel @Inject constructor(
                 peopleQuery = saved.peopleQuery,
                 inProgress = saved.inProgress,
                 hasComment = saved.comment.isNotEmpty(),
+                inviter = saved.inviter,
+                party = saved.party,
             )
         } else {
             if (isNew) form.initial = saved(mutable.value)
             load()
+        }
+        viewModelScope.launch {
+            val me = repository.me()
+            val members = memberDao.observeActive().first().map { TableMember(it.id, it.name, mine = it.id == me) }
+            mutable.update { it.copy(members = members) }
         }
     }
 
@@ -140,6 +160,8 @@ class VisitEditViewModel @Inject constructor(
         peopleQuery = state.peopleQuery,
         inProgress = state.inProgress,
         opinion = state.draft.opinion,
+        inviter = state.inviter,
+        party = state.party,
     )
 
     private fun load() {
@@ -149,18 +171,21 @@ class VisitEditViewModel @Inject constructor(
                 val draft = visit?.let {
                     VisitDraft(it.dateEpochDay, Shown.moneyInput(it.pricePaidCents), it.comment, repository.myOpinion(id))
                 }
-                val people = persons.peopleForVisit(id).map { it.name }
-                val loaded = mutable.value.let {
-                    it.copy(
+                val people = persons.peopleForVisit(id)
+                // Seulement ce que la visite dit : le ticket et les membres arrivent de leur côté.
+                val fill = { state: VisitEditState ->
+                    state.copy(
                         loaded = true,
-                        draft = draft ?: it.draft,
-                        people = people,
+                        draft = draft ?: state.draft,
+                        people = people.map { p -> p.name },
+                        inviter = inviterOf(visit?.invitedBy.orEmpty(), people.associate { p -> p.id to p.name }),
+                        party = visit?.partySize,
                         inProgress = visit?.inProgress == true,
                         hasComment = visit?.comment?.isNotEmpty() == true,
                     )
                 }
-                form.initial = saved(loaded)
-                mutable.update { loaded.copy(receipt = it.receipt) }
+                form.initial = saved(fill(mutable.value))
+                mutable.update(fill)
             }
         }
     }
@@ -197,10 +222,21 @@ class VisitEditViewModel @Inject constructor(
     fun addPerson(name: String) = mutable.update { state ->
         val clean = PersonName.clean(name) ?: return@update state
         val already = state.people.any { PersonName.key(it) == PersonName.key(clean) }
-        state.copy(people = if (already) state.people else state.people + clean, peopleQuery = "")
+        if (already) return@update state.copy(peopleQuery = "")
+        state.copy(people = state.people + clean, peopleQuery = "", party = state.party?.plus(1)?.coerceIn(Bill.partySizes))
     }
 
-    fun removePerson(name: String) = mutable.update { state -> state.copy(people = state.people - name) }
+    fun removePerson(name: String) = mutable.update { state ->
+        state.copy(
+            people = state.people - name,
+            party = state.party?.minus(1)?.coerceIn(Bill.partySizes),
+            inviter = state.inviter?.takeIf { it.person != name },
+        )
+    }
+
+    fun inviter(inviter: Inviter?) = mutable.update { it.copy(inviter = inviter) }
+
+    fun party(size: Int) = mutable.update { it.copy(party = size.coerceIn(Bill.partySizes)) }
 
     /**
      * Enregistre la visite. [inProgress] : vrai pour la garder « en cours » et la compléter plus tard (AJI-99), faux pour
@@ -222,9 +258,14 @@ class VisitEditViewModel @Inject constructor(
                     // Une seule transaction (AJI-92) : quitter l'écran au milieu ne laisse pas une visite sans ses notes.
                     withContext(NonCancellable) {
                         repository.together {
-                            val id = repository.save(route.visitId, route.restaurantId, result.fields, keep)
-                            val personIds = current.people.mapNotNull { persons.findOrCreate(it) }.toSet()
-                            persons.setVisitPeople(id, personIds)
+                            val personIds = current.people.mapNotNull { name -> persons.findOrCreate(name)?.let { name to it } }.toMap()
+                            val fields = result.fields.copy(
+                                partySize = current.party
+                                    ?: current.tableSize.takeIf { result.fields.pricePaidCents != null && current.members.isNotEmpty() },
+                                invitedBy = current.inviter?.let { it.id.ifEmpty { personIds[it.person] } }.orEmpty(),
+                            )
+                            val id = repository.save(route.visitId, route.restaurantId, fields, keep)
+                            persons.setVisitPeople(id, personIds.values.toSet())
                             repository.giveOpinion(id, result.fields.opinion)
                             if (isNew) {
                                 if (current.score != null) repository.rate(id, current.score)

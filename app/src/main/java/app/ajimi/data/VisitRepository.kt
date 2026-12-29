@@ -77,6 +77,9 @@ class VisitRepository @Inject constructor(
 
     suspend fun get(id: String): VisitEntity? = dao.get(id)
 
+    /** L'id du membre de ce téléphone. */
+    suspend fun me(): String = session.memberId()
+
     /** Le resto a une visite datée de [epochDay] ou d'après. */
     suspend fun visitedSince(restaurantId: String, epochDay: Long): Boolean =
         dao.lastVisitDay(restaurantId).let { it != null && it >= epochDay }
@@ -98,6 +101,8 @@ class VisitRepository @Inject constructor(
             dateEpochDay = fields.dateEpochDay,
             pricePaidCents = fields.pricePaidCents,
             comment = fields.comment,
+            partySize = fields.partySize,
+            invitedBy = fields.invitedBy,
             inProgress = inProgress ?: base.inProgress,
         )
         session.save(EntityType.VISIT, after.id, before, after, VisitEntity.serializer())

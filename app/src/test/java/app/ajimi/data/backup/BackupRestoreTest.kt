@@ -327,7 +327,9 @@ class BackupRestoreTest {
         val bad = listOf(stranger, withoutMember, otherName).map { (first, journal) ->
             zip(first, Backup.JOURNAL to journal.joinToString("\n"))
         }
-        val cuts = listOf(0.3, 0.5, 0.7).map { good.copyOf((good.size * it).toInt()) }
+        // Dans les données : l'index du zip, à la fin, peut manquer sans que rien ne soit perdu.
+        val data = good.toString(Charsets.ISO_8859_1).indexOf("PK\u0001\u0002")
+        val cuts = listOf(0.3, 0.6, 0.9).map { good.copyOf((data * it).toInt()) }
         TestNotebook("", "").use { empty ->
             for (bytes in cuts + bad) {
                 file.writeBytes(bytes)

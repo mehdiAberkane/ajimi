@@ -24,6 +24,7 @@ import app.ajimi.domain.restaurant.SharedPlace
 import app.ajimi.domain.visit.VisitFields
 import app.ajimi.ui.outing.OutingEditViewModel
 import app.ajimi.ui.restaurant.DishEditViewModel
+import app.ajimi.ui.restaurant.Inviter
 import app.ajimi.ui.restaurant.RestaurantEditViewModel
 import app.ajimi.ui.restaurant.VisitEditViewModel
 import kotlinx.coroutines.Dispatchers
@@ -84,8 +85,10 @@ class FormDraftTest {
         CurrentLocation(context),
     )
 
+    private val persons = PersonRepository(phone.db.personDao(), phone.session)
+
     private fun visitForm(handle: SavedStateHandle) =
-        VisitEditViewModel(handle, visits, PersonRepository(phone.db.personDao(), phone.session), ReceiptReader(context), wishes)
+        VisitEditViewModel(handle, visits, persons, ReceiptReader(context), wishes, phone.db.memberDao())
 
     private suspend fun resto() = restaurants.save(null, RestaurantFields("Chez Lu", "", "", "", null, emptyList(), "", ""))
 
@@ -120,12 +123,16 @@ class FormDraftTest {
         assertFalse(form.changed)
         form.edit { it.copy(comment = "Très bon", opinion = "À refaire") }
         form.addPerson("Camille")
+        form.inviter(Inviter(person = "Camille"))
+        form.party(4)
 
         val back = visitForm(handle.afterKill())
         assertTrue(back.state.value.inProgress)
         assertEquals("Très bon", back.state.value.draft.comment)
         assertEquals("À refaire", back.state.value.draft.opinion)
         assertEquals(listOf("Camille"), back.state.value.people)
+        assertEquals(Inviter(person = "Camille"), back.state.value.inviter)
+        assertEquals(4, back.state.value.party)
         assertTrue(back.changed)
     }
 

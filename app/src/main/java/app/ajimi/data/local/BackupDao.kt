@@ -22,6 +22,9 @@ interface BackupDao {
     @Query("SELECT * FROM visit WHERE deletedAt IS NULL ORDER BY dateEpochDay, createdAt")
     suspend fun visits(): List<VisitEntity>
 
+    @Query("SELECT * FROM person")
+    suspend fun persons(): List<PersonEntity>
+
     @Query("SELECT * FROM dish WHERE deletedAt IS NULL ORDER BY createdAt")
     suspend fun dishes(): List<DishEntity>
 

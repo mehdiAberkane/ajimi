@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
+import app.ajimi.data.local.PersonDao
+import app.ajimi.data.local.PersonNameRow
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.local.StatDishRow
@@ -19,6 +21,8 @@ import app.ajimi.domain.stats.StatRestaurant
 import app.ajimi.domain.stats.StatVisit
 import app.ajimi.domain.stats.YearReview
 import app.ajimi.domain.stats.YearReviewCalculator
+import app.ajimi.domain.visit.InvitationCount
+import app.ajimi.domain.visit.Invitations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +36,13 @@ import java.time.LocalDate
 import javax.inject.Inject
 
 /** [others] : les prénoms des autres membres du carnet ; vide quand on est seul. */
-data class StatsState(val loaded: Boolean = false, val stats: PersonalStats? = null, val others: List<String> = emptyList())
+data class StatsState(
+    val loaded: Boolean = false,
+    val stats: PersonalStats? = null,
+    val others: List<String> = emptyList(),
+    /** Qui a invité, combien de fois (AJI-102). */
+    val invitations: List<InvitationCount> = emptyList(),
+)
 
 /** Les visites avec leurs notes par membre, pour les statistiques et pour « Notre année ». */
 private fun statVisits(rows: List<StatVisitRow>, ratings: List<RatingEntity>): List<StatVisit> {
@@ -49,11 +59,18 @@ internal fun statsState(
     me: String?,
     today: LocalDate,
     restaurants: List<StatRestaurantRow> = emptyList(),
+    persons: List<PersonNameRow> = emptyList(),
 ): StatsState {
     val visits = statVisits(rows, ratings)
     val others = members.filter { it.id != me }.map { it.name }
     val all = restaurants.map { StatRestaurant(it.id, it.name, it.cuisine) }
-    return StatsState(true, PersonalStatsCalculator.compute(visits, me, today, all), others)
+    val names = members.associate { it.id to it.name } + persons.associate { it.id to it.name }
+    return StatsState(
+        true,
+        PersonalStatsCalculator.compute(visits, me, today, all),
+        others,
+        Invitations.tally(rows.map { it.invitedBy }, names, me),
+    )
 }
 
 /** « Notre année » : les années qui ont des visites datées, et le bilan de celle choisie (la plus récente par défaut). */
@@ -79,6 +96,7 @@ class StatsViewModel @Inject constructor(
     visitDao: VisitDao,
     restaurantDao: RestaurantDao,
     memberDao: MemberDao,
+    personDao: PersonDao,
     observeNotebookStatus: ObserveNotebookStatus,
 ) : ViewModel() {
     // Les deux plus grosses lectures, faites une fois pour les statistiques et « Notre année » (AJI-136).
@@ -88,11 +106,12 @@ class StatsViewModel @Inject constructor(
     val state: StateFlow<StatsState> = combine(
         visits,
         visitRatings,
-        memberDao.observeActive(),
+        combine(memberDao.observeActive(), personDao.observeNames(), ::Pair),
         observeNotebookStatus(),
         restaurantDao.observeForStats(),
-    ) { rows, ratings, members, status, restaurants ->
-        statsState(rows, ratings, members, (status as? NotebookStatus.Configured)?.memberId, LocalDate.now(), restaurants)
+    ) { rows, ratings, (members, persons), status, restaurants ->
+        val me = (status as? NotebookStatus.Configured)?.memberId
+        statsState(rows, ratings, members, me, LocalDate.now(), restaurants, persons)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsState())
 

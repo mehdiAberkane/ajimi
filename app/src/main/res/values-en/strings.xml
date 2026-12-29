@@ -350,6 +350,14 @@
     <string name="receipt_found">Total read from the receipt: check it before saving.</string>
     <string name="receipt_choose">Total not recognised. Choose the right amount or type it:</string>
     <string name="receipt_nothing">No amount read. Try again with the receipt flat and well lit, or type it.</string>
+    <string name="visit_invite_title">Whose treat?</string>
+    <string name="visit_invite_nobody">Split equally</string>
+    <string name="visit_invited_by">Treated by %1$s</string>
+    <string name="visit_invited_by_me">Your treat</string>
+    <string name="visit_party">How many of you?</string>
+    <string name="visit_party_fewer">One person fewer</string>
+    <string name="visit_party_more">One person more</string>
+    <string name="visit_share">%1$s each, for %2$d</string>
     <string name="visit_comment_shared">Shared comment</string>
     <string name="opinion_mine">Your review</string>
     <string name="opinion_help">Each member writes their own. All of them show on the visit.</string>
@@ -680,6 +688,7 @@
     <string name="stats_last_month">Last month</string>
     <string name="stats_budget_line">%1$s · %2$s</string>
     <string name="stats_budget_unpriced">Visits with a price: %1$d / %2$d</string>
+    <string name="stats_invitations">Whose treat</string>
     <string name="stats_cuisines">Restaurants by cuisine</string>
     <string name="stats_cuisine_line">notebook: %1$d · tried: %2$d</string>
     <string name="stats_top">Top 10</string>
@@ -756,6 +765,10 @@
     <plurals name="tonight_results">
         <item quantity="one">%1$d restaurant</item>
         <item quantity="other">%1$d restaurants</item>
+    </plurals>
+    <plurals name="times_count">
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
     </plurals>
     <plurals name="visit_count">
         <item quantity="one">%1$d visit</item>

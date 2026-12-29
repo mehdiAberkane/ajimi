@@ -25,6 +25,9 @@ interface PersonDao {
     @Query("SELECT id, name FROM person WHERE deletedAt IS NULL")
     suspend fun activeNames(): List<PersonNameRow>
 
+    @Query("SELECT id, name FROM person WHERE deletedAt IS NULL")
+    fun observeNames(): Flow<List<PersonNameRow>>
+
     @Query(
         """
         SELECT p.id, p.name,
