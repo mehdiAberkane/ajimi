@@ -40,7 +40,7 @@ gagne, champ par champ). Deux transports au choix, dans les Réglages :
 | `domain/` | Kotlin pur : modèles, règles et cas d'usage. Ne dépend ni d'Android ni de Room. |
 | `sync/` | Kotlin pur : journal, chiffrement, transports (dossier, Firebase). |
 | `firebase/` | Règles d'accès Firestore. |
-| `tools/` | Scripts de CI : émulateur Firestore, couverture, inventaire des dépendances. |
+| `tools/` | Scripts de CI : émulateur Firestore, couverture, taille de l'APK, inventaire des dépendances. |
 
 Les schémas Room sont versionnés dans `app/schemas/`. Les règles de travail sont dans [AGENTS.md](AGENTS.md).
 
