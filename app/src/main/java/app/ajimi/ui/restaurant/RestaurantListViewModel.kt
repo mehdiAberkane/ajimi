@@ -41,19 +41,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Un onglet : ses restos triés et filtrés, et de quoi filtrer. */
+/** La liste affichée : ses restos triés et filtrés, et de quoi filtrer. */
 data class TabView(
     val items: List<RestaurantSummary>,
-    /** Les restos de l'onglet avant les filtres (AJI-68), mais après le filtre « avec qui ». */
+    /** Les restos de la liste avant les filtres (AJI-68), mais après « À tester », « Testés » et « avec qui ». */
     val total: Int,
-    /** Les valeurs présentes dans l'onglet, par champ : seules celles-là sont proposées. */
+    /** Les valeurs présentes dans la liste, par champ : seules celles-là sont proposées. */
     val options: Map<FilterField, List<FilterValue>>,
     val sort: RestaurantSort,
 )
 
 data class RestaurantListState(
-    val toTry: TabView,
-    val tried: TabView,
+    /** « Testés », « À tester », ou `null` pour tout le carnet (AJI-169). */
+    val tried: Boolean?,
+    val tab: TabView,
     /** Les personnes avec qui on a déjà fait au moins une visite : les choix du filtre. */
     val people: List<PersonSummary>,
     val withPerson: PersonSummary?,
@@ -62,9 +63,7 @@ data class RestaurantListState(
     val filter: RestaurantFilter = RestaurantFilter(),
     /** Le type de chaque resto du carnet, pour prévenir avant d'en remplacer un. */
     val cuisineOf: Map<String, String> = emptyMap(),
-) {
-    fun tab(tried: Boolean): TabView = if (tried) this.tried else toTry
-}
+)
 
 internal fun tabView(items: List<RestaurantSummary>, filter: RestaurantFilter, sort: RestaurantSort, lists: Memberships = emptyMap()) =
     TabView(
@@ -79,9 +78,12 @@ data class Selection(val ids: Set<String> = emptySet(), val busy: Boolean = fals
     val active: Boolean get() = ids.isNotEmpty()
 }
 
-/** Garde seulement les restos testés où on est allés avec la personne choisie. */
-internal fun filterTried(lists: RestaurantLists, restaurantIds: Set<String>?): RestaurantLists =
-    if (restaurantIds == null) lists else lists.copy(tried = lists.tried.filter { it.restaurant.id in restaurantIds })
+/** Les restos de la liste [tried] ; [restaurantIds], ceux où on est allés avec quelqu'un, ne compte que pour les testés. */
+internal fun listed(lists: RestaurantLists, tried: Boolean?, restaurantIds: Set<String>?): List<RestaurantSummary> = when (tried) {
+    null -> lists.toTry + lists.tried
+    false -> lists.toTry
+    true -> if (restaurantIds == null) lists.tried else lists.tried.filter { it.restaurant.id in restaurantIds }
+}
 
 /** Un resto trouvé, et l'extrait qui explique pourquoi. */
 data class SearchResult(val summary: RestaurantSummary, val excerpt: SearchExcerpt?)
@@ -124,6 +126,9 @@ class RestaurantListViewModel @Inject constructor(
 ) : ViewModel() {
     private val withPersonId = MutableStateFlow<String?>(null)
     private val filter = MutableStateFlow(RestaurantFilter())
+
+    /** Gardé quand on ouvre une fiche ou un autre onglet, et si Android ferme l'app. */
+    private val status = saved.getStateFlow<Boolean?>(TRIED, null)
     private val mutableSelection = MutableStateFlow(Selection())
 
     val selection: StateFlow<Selection> = mutableSelection
@@ -144,14 +149,13 @@ class RestaurantListViewModel @Inject constructor(
         combine(repository.observeLists(), filterIds, themeLists.observeMemberships(), ::Triple),
         persons.observeAll(),
         withPersonId,
-        filter,
+        combine(status, filter, ::Pair),
         sortStore.sorts,
-    ) { (lists, ids, themes), people, personId, chosen, sorts ->
+    ) { (lists, ids, themes), people, personId, (tried, chosen), sorts ->
         val withPeople = people.filter { it.visitCount > 0 }
-        val shown = filterTried(lists, ids?.toSet())
         RestaurantListState(
-            toTry = tabView(shown.toTry, chosen, sorts.getValue(false), themes),
-            tried = tabView(shown.tried, chosen, sorts.getValue(true), themes),
+            tried = tried,
+            tab = tabView(listed(lists, tried, ids?.toSet()), chosen, sorts.getValue(tried), themes),
             people = withPeople,
             withPerson = people.firstOrNull { it.id == personId },
             hasRestaurants = lists.toTry.isNotEmpty() || lists.tried.isNotEmpty(),
@@ -163,7 +167,7 @@ class RestaurantListViewModel @Inject constructor(
     val query: StateFlow<String> = saved.getStateFlow(QUERY, "")
 
     /**
-     * Les résultats, dans tout le carnet : testés ou non, sans le filtre « avec qui ». `null` sans recherche en cours.
+     * Les résultats, plats et commentaires compris, sans le filtre « avec qui ». `null` sans recherche en cours.
      * L'index n'est construit que pendant une recherche, et refait seulement quand le carnet change.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -173,15 +177,24 @@ class RestaurantListViewModel @Inject constructor(
             val summaries = lists.toTry + lists.tried
             summaries.associateBy { it.restaurant.id } to searchIndex(summaries.map { it.restaurant }, texts)
         }
-        // Les filtres valent aussi pour la recherche, qui reste faite dans tout le carnet (AJI-68).
-        combine(query, notebook, filter, themeLists.observeMemberships()) { text, (summaries, index), chosen, themes ->
+        // Les filtres valent aussi pour la recherche (AJI-68), « À tester » et « Testés » compris : on les voit cochés.
+        val filters = combine(status, filter, ::Pair)
+        combine(query, notebook, filters, themeLists.observeMemberships()) { text, (summaries, index), (tried, chosen), themes ->
             val found = index.find(text).mapNotNull { hit -> summaries[hit.restaurantId]?.let { SearchResult(it, hit.excerpt) } }
-            SearchResults(text, found.filter { chosen.matches(it.summary, themes) })
+            SearchResults(
+                text,
+                found.filter { (tried == null || (it.summary.visitCount > 0) == tried) && chosen.matches(it.summary, themes) },
+            )
         }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun search(text: String) {
         saved[QUERY] = text.take(NotebookSearch.QUERY_MAX)
+    }
+
+    /** « À tester » (`false`) ou « Testés » (`true`) ; le retoucher l'enlève. */
+    fun toggleTried(tried: Boolean) {
+        saved[TRIED] = if (status.value == tried) null else tried
     }
 
     fun filterWith(personId: String?) {
@@ -196,7 +209,7 @@ class RestaurantListViewModel @Inject constructor(
         filter.value = RestaurantFilter()
     }
 
-    fun sort(tried: Boolean, sort: RestaurantSort) = sortStore.set(tried, sort)
+    fun sort(tried: Boolean?, sort: RestaurantSort) = sortStore.set(tried, sort)
 
     /** Coche ou décoche un resto ; le premier lance la sélection. */
     fun toggle(id: String) = mutableSelection.update { if (it.busy) it else it.copy(ids = if (id in it.ids) it.ids - id else it.ids + id) }
@@ -230,5 +243,6 @@ class RestaurantListViewModel @Inject constructor(
 
     private companion object {
         const val QUERY = "query"
+        const val TRIED = "tried"
     }
 }

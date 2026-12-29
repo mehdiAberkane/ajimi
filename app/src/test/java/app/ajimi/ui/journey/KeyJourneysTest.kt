@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -62,13 +64,13 @@ class KeyJourneysTest {
     val rules: RuleChain = RuleChain.outerRule(workManager).around(compose)
 
     @Test
-    fun createNotebookAddRestaurantAndVisitThenFindItInTried() {
+    fun createNotebookAddRestaurantAndVisitThenFindItInItsList() {
         with(compose) {
             waitUntilShown("Bienvenue dans Ajimi")
             onNodeWithText("Ton prénom").performTextInput("Camille")
             onNodeWithText("Créer le carnet").performClick()
 
-            waitUntilShown("À tester")
+            waitUntilShown("Restaurants")
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
             onNodeWithText("Nom").performTextInput("Le Bistrot Inventé")
@@ -83,11 +85,21 @@ class KeyJourneysTest {
             // De retour sur la fiche, restée défilée jusqu'aux visites : le nom du resto est plus haut, hors de l'écran.
             waitUntilShown("Ajouter une visite")
             activity.onBackPressedDispatcher.onBackPressed()
-            waitUntilShown("Testés")
-            // Avec une visite, le resto a quitté « À tester »…
+            waitUntilShown("Restaurants")
+            // Tout le carnet, puis les deux filtres (AJI-169) : avec une visite, le resto a quitté « À tester » pour « Testés ».
+            waitUntilShown("Le Bistrot Inventé")
+            onNodeWithText("À tester").performClick()
             waitUntilGone("Le Bistrot Inventé")
             onNodeWithText("Testés").performClick()
-            // … pour « Testés ».
+            waitUntilShown("Le Bistrot Inventé")
+            // Le filtre reste quand on revient d'un autre onglet.
+            onNodeWithText("Agenda").performClick()
+            waitUntilShown("Aujourd'hui")
+            onNodeWithText("Restaurants").performClick()
+            waitUntilShown("Testés")
+            onNodeWithText("Testés").assertIsSelected()
+            onNodeWithText("Testés").performClick()
+            waitUntil(TIMEOUT_MS) { runCatching { onNodeWithText("Testés").assertIsNotSelected() }.isSuccess }
             waitUntilShown("Le Bistrot Inventé")
         }
     }
@@ -99,7 +111,7 @@ class KeyJourneysTest {
             waitUntilShown("Bienvenue dans Ajimi")
             onNodeWithText("Ton prénom").performTextInput("Camille")
             onNodeWithText("Créer le carnet").performClick()
-            waitUntilShown("À tester")
+            waitUntilShown("Restaurants")
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
             onNodeWithText("Nom").performTextInput("Le Bistrot Inventé")
@@ -130,7 +142,7 @@ class KeyJourneysTest {
             waitUntilShown("Bienvenue dans Ajimi")
             onNodeWithText("Ton prénom").performTextInput("Camille")
             onNodeWithText("Créer le carnet").performClick()
-            waitUntilShown("À tester")
+            waitUntilShown("Restaurants")
             onNodeWithText("Agenda").performClick()
             val now = YearMonth.now()
             waitUntilShown(title(now))
@@ -156,7 +168,7 @@ class KeyJourneysTest {
             onNodeWithText("Ton prénom").performTextInput("Camille")
             onNodeWithText("Créer le carnet").performClick()
 
-            waitUntilShown("À tester")
+            waitUntilShown("Restaurants")
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
             // En bas de la fiche, « Enregistrer » est toujours là, et ramène au nom, remonté à l'écran (AJI-166).
@@ -179,7 +191,7 @@ class KeyJourneysTest {
             waitUntilShown("Bienvenue dans Ajimi")
             onNodeWithText("Ton prénom").performTextInput("Camille")
             onNodeWithText("Créer le carnet").performClick()
-            waitUntilShown("À tester")
+            waitUntilShown("Restaurants")
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
             onNodeWithText("Nom").performTextInput("Chez Personne")
@@ -190,7 +202,7 @@ class KeyJourneysTest {
             waitUntilShown("Annuler")
             onAllNodesWithText("Supprimer").onLast().performClick()
             waitUntilGone("Ajouter une visite")
-            waitUntilShown("Testés")
+            waitUntilShown("Restaurants")
             waitForIdle()
             onNodeWithContentDescription("Ajouter un resto").assertExists()
             onNodeWithText("Chez Personne").assertDoesNotExist()
@@ -207,7 +219,7 @@ class KeyJourneysTest {
             onNodeWithText("Supprimer").performScrollTo().performClick()
             waitUntilShown("Supprimer ce resto ?")
             onAllNodesWithText("Supprimer").onLast().performClick()
-            waitUntilShown("Testés")
+            waitUntilShown("Restaurants")
             waitUntilShown("Resto supprimé")
             waitForIdle()
             // La croix du message, nommée par Compose (en anglais sous Robolectric).
@@ -234,7 +246,7 @@ class KeyJourneysTest {
             waitUntilShown("Bienvenue dans Ajimi")
             onNodeWithText("Ton prénom").performTextInput("Camille")
             onNodeWithText("Créer le carnet").performClick()
-            waitUntilShown("À tester")
+            waitUntilShown("Restaurants")
             onNodeWithContentDescription("Ajouter un resto").performClick()
             waitUntilShown("Nom")
             onNodeWithText("Nom").performTextInput("Chez Personne")

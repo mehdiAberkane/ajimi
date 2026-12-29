@@ -27,10 +27,11 @@ enum class RestaurantSort(val wire: String) {
     ;
 
     companion object {
-        fun of(wire: String?, tried: Boolean): RestaurantSort = entries.firstOrNull { it.wire == wire } ?: default(tried)
+        /** @param tried « Testés » ou « À tester » ; `null` pour tout le carnet (AJI-169). */
+        fun of(wire: String?, tried: Boolean?): RestaurantSort = entries.firstOrNull { it.wire == wire } ?: default(tried)
 
-        /** Comme avant AJI-68 : les plus récents d'abord à tester, les mieux notés d'abord parmi les testés. */
-        fun default(tried: Boolean): RestaurantSort = if (tried) SCORE else NEWEST
+        /** Les mieux notés d'abord parmi les testés, sinon les plus récents. */
+        fun default(tried: Boolean?): RestaurantSort = if (tried == true) SCORE else NEWEST
     }
 }
 

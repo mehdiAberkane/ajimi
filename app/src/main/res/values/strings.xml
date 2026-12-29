@@ -7,6 +7,7 @@
     <string name="restaurant_price_unknown">Prix inconnu</string>
     <string name="not_rated">Pas encore noté</string>
 
+    <string name="tab_restaurants">Restaurants</string>
     <string name="tab_to_try">À tester</string>
     <string name="tab_tried">Testés</string>
     <string name="tab_tonight">Ce soir ?</string>

@@ -59,15 +59,14 @@ import app.ajimi.ui.navigation.PeopleRoute
 import app.ajimi.ui.navigation.PersonRoute
 import app.ajimi.ui.navigation.RestaurantEditRoute
 import app.ajimi.ui.navigation.RestaurantRoute
+import app.ajimi.ui.navigation.RestaurantsRoute
 import app.ajimi.ui.navigation.SettingsRoute
 import app.ajimi.ui.navigation.StatsRoute
 import app.ajimi.ui.navigation.TakeoutImportRoute
 import app.ajimi.ui.navigation.ThemeListsRoute
-import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TrashRoute
-import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.VisitEditRoute
 import app.ajimi.ui.navigation.VisitPlaceRoute
 import app.ajimi.ui.nearby.NearbyScreen
@@ -181,7 +180,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         },
         snackbarHost = { UndoSnackbar() },
         floatingActionButton = {
-            if (currentTab == TopLevelTab.TO_TRY || currentTab == TopLevelTab.TRIED) {
+            if (currentTab == TopLevelTab.RESTAURANTS) {
                 FloatingActionButton(onClick = { navController.go(backStackEntry, RestaurantEditRoute()) }) {
                     Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.restaurant_add))
                 }
@@ -190,7 +189,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = ToTryRoute,
+            startDestination = RestaurantsRoute,
             // Les marges du cadre sont consommées, pour que le clavier ne les ajoute pas une seconde fois.
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
@@ -198,11 +197,10 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             fun NavBackStackEntry.go(route: Any) = navController.go(this, route)
             fun NavBackStackEntry.leave() = navController.leave(this)
             fun NavBackStackEntry.openRestaurant(id: String) = go(RestaurantRoute(id))
-            composable<ToTryRoute> { entry ->
-                RestaurantListScreen(tried = false, onOpen = entry::openRestaurant, onNearby = { entry.go(NearbyRoute) })
+            composable<RestaurantsRoute> { entry ->
+                RestaurantListScreen(onOpen = entry::openRestaurant, onNearby = { entry.go(NearbyRoute) })
             }
             composable<NearbyRoute> { entry -> NearbyScreen(onOpen = entry::openRestaurant) }
-            composable<TriedRoute> { entry -> RestaurantListScreen(tried = true, onOpen = entry::openRestaurant) }
             composable<TonightRoute> { entry -> TonightScreen(onOpen = entry::openRestaurant) }
             composable<MapRoute> { entry -> MapScreen(onOpen = entry::openRestaurant) }
             composable<CalendarRoute> { entry ->
