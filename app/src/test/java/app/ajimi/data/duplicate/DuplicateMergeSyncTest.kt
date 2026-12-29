@@ -117,7 +117,7 @@ class DuplicateMergeSyncTest {
             assertEquals("1 rue Inventée" to "Calme\n\nBon thé", card.address to card.note)
             assertEquals(setOf(first, second), phone.visitsOf(kept))
             assertEquals(second, phone.notebook.db.entityDao().dish(dish)?.visitId)
-            assertEquals(8.0, phone.restaurants.observeLists().first().tried.single().averageScore)
+            assertEquals(8.0, phone.restaurants.lists().tried.single().averageScore)
             assertEquals(setOf("Ramen", "Mochi"), phone.wishes.observe(kept).first().map { it.name }.toSet())
             assertEquals(listOf("Tokyo"), phone.lists.observeMemberships().first()[kept]?.map { it.name })
             assertEquals(kept, phone.outings.get(outing)?.restaurantId)
@@ -171,7 +171,7 @@ class DuplicateMergeSyncTest {
         }
         val survivor = minOf(a, b)
         for (phone in listOf(mine, theirs)) {
-            assertEquals(listOf(survivor), phone.restaurants.observeLists().first().tried.map { it.restaurant.id })
+            assertEquals(listOf(survivor), phone.restaurants.lists().tried.map { it.restaurant.id })
             assertEquals(visits, phone.visitsOf(survivor))
             assertEquals("1 rue Inventée" to "Calme", phone.restaurants.get(survivor)?.let { it.address to it.note })
         }

@@ -13,7 +13,6 @@ import app.ajimi.domain.takeout.TakeoutImportPlan
 import app.ajimi.domain.visit.VisitDate
 import app.ajimi.domain.visit.VisitFields
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import javax.inject.Inject
@@ -25,7 +24,7 @@ class TakeoutImporter @Inject constructor(
     private val session: NotebookSession,
 ) {
     suspend fun notebook(): NotebookPlaces {
-        val lists = restaurants.observeLists().first()
+        val lists = restaurants.lists()
         val deleted = restaurants.deletedLinks()
         val merges = RestaurantMerges.resolve(deleted.mapNotNull { row -> row.mergedInto?.let { row.id to it } }.toMap()).targets
         val active = (lists.toTry + lists.tried).map { it.restaurant.id }.toSet()

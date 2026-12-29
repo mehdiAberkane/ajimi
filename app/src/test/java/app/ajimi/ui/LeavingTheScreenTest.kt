@@ -101,7 +101,7 @@ class LeavingTheScreenTest {
         val back = takeout()
         assertEquals(230, assertIs<TakeoutImportState.Importing>(back.model.state.value).total)
         assertEquals(230, back.model.state.filterIsInstance<TakeoutImportState.Done>().first().plan.toCreate.size)
-        assertEquals(230, restaurants.observeLists().first().toTry.size)
+        assertEquals(230, restaurants.lists().toTry.size)
 
         // Le résultat a été vu : l'écran repart de zéro.
         back.leave()
