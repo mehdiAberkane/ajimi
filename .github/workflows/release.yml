@@ -201,7 +201,9 @@ jobs:
             > dist/latest.json
           cat dist/latest.json
           # Pour « publish » : un autre job du workflow pourrait remplacer l'artefact.
-          { echo "sums<<FIN"; (cd dist && sha256sum -- *); echo "FIN"; } >> "$GITHUB_OUTPUT"
+          # Une empreinte de la liste, pas la liste : GitHub efface une sortie où il croit lire un secret.
+          sums=$(cd dist && sha256sum -- * | sha256sum | cut -d' ' -f1)
+          echo "sums=$sums" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -271,11 +273,12 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Empreinte attendue absente"; exit 1; }
+          [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ && "$SUMS" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Empreinte attendue absente"; exit 1; }
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::Version invalide"; exit 1; }
           echo "$EXPECTED  dist/ajimi-$VERSION.apk" | sha256sum -c -
           # Les fichiers signés par « sign », tous et rien d'autre.
-          diff <(cd dist && sha256sum -- *) <(printf '%s\n' "$SUMS") || { echo "::error::Fichiers différents de ceux du job « sign »"; exit 1; }
+          sums=$(cd dist && sha256sum -- * | tee /dev/stderr | sha256sum | cut -d' ' -f1)
+          [ "$sums" = "$SUMS" ] || { echo "::error::Fichiers différents de ceux du job « sign »"; exit 1; }
 
       # Attestation publique (Sigstore), liée à ce dépôt, à ce workflow et à ce tag.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
