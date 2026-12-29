@@ -3,9 +3,6 @@ package app.ajimi.domain.geo
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
-/** Une position en degrés. */
-data class LatLng(val latitude: Double, val longitude: Double)
-
 /**
  * La position approximative cachée dans un lien Google Maps (AJI-15), lue hors ligne.
  *

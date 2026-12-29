@@ -42,7 +42,6 @@ object GoogleSavedLists {
 
     private val featureId = Regex("!1s0x[0-9a-fA-F]{1,16}:0x([0-9a-fA-F]{1,16})")
     private val cidParam = Regex("[?&]cid=(\\d{1,20})(?:&|$)")
-    private val googleHost = Regex("^(www\\.|maps\\.)?google\\.[a-z]{2,3}(\\.[a-z]{2})?$")
 
     /**
      * La liste contenue dans [text], nommée d'après [fileName].
@@ -89,7 +88,7 @@ object GoogleSavedLists {
         if (!SharedLink.isSafeUrl(url)) return false
         val uri = runCatching { URI(url) }.getOrNull() ?: return false
         val host = uri.host?.lowercase() ?: return false
-        if (uri.scheme?.lowercase() !in setOf("http", "https") || !googleHost.matches(host)) return false
+        if (uri.scheme?.lowercase() !in setOf("http", "https") || !SharedLink.isGoogleHost(host)) return false
         return host.startsWith("maps.") || uri.rawPath.orEmpty().startsWith("/maps")
     }
 

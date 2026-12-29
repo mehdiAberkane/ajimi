@@ -1,6 +1,7 @@
 package app.ajimi.domain.restaurant
 
 import app.ajimi.domain.dish.DishForm
+import app.ajimi.domain.geo.LatLng
 import java.net.URLEncoder
 
 /**
@@ -65,7 +66,7 @@ data class RestaurantShare(
             val url = sourceUrl.trim()
             if (SharedLink.isSafeUrl(url) && url.startsWith("http", ignoreCase = true)) return url
             val query = when {
-                latitude != null && longitude != null -> "$latitude,$longitude"
+                LatLng.of(latitude, longitude) != null -> "$latitude,$longitude"
                 address.isNotBlank() -> listOf(name.trim(), address.trim()).filter { it.isNotEmpty() }.joinToString(", ")
                 else -> return null
             }

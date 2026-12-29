@@ -1,6 +1,6 @@
 package app.ajimi.ui.visit
 
-import app.ajimi.ui.outing.RestaurantChoice
+import app.ajimi.domain.restaurant.RestaurantChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

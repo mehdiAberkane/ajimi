@@ -26,12 +26,12 @@ import app.ajimi.data.local.OutingRow
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.domain.cuisine.Cuisine
+import app.ajimi.domain.restaurant.FilterField
+import app.ajimi.domain.restaurant.FilterValue
 import app.ajimi.ui.cuisine.CuisineDialog
 import app.ajimi.ui.outing.CalendarState
 import app.ajimi.ui.outing.DayCell
 import app.ajimi.ui.restaurant.FieldFilter
-import app.ajimi.ui.restaurant.FilterField
-import app.ajimi.ui.restaurant.FilterValue
 import app.ajimi.ui.restaurant.RestaurantRow
 import org.junit.Rule
 import org.junit.Test

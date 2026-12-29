@@ -1,5 +1,6 @@
 package app.ajimi.domain.map
 
+import app.ajimi.domain.geo.LatLng
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -27,7 +28,7 @@ class RoadTripTest {
     fun `attributes in any order, quotes and prefixes are read`() {
         val text = """<g:gpx><g:trk><g:trkseg><g:trkpt lon='5.0' lat='45.0'/><g:trkpt
             lon = "5.1" lat = "45.1" /></g:trkseg></g:trk></g:gpx>"""
-        assertEquals(listOf(TrackPoint(45.0, 5.0), TrackPoint(45.1, 5.1)), GpxTrack.parse(text)?.segments?.single())
+        assertEquals(listOf(LatLng(45.0, 5.0), LatLng(45.1, 5.1)), GpxTrack.parse(text)?.segments?.single())
     }
 
     @Test
@@ -46,7 +47,7 @@ class RoadTripTest {
                     pts(45.0 to 5.0, 45.00001 to 5.0, 95.0 to 5.0, Double.NaN to 5.0, 45.1 to 5.0) + "</trkseg></trk>",
             ),
         )
-        assertEquals(listOf(TrackPoint(45.0, 5.0), TrackPoint(45.1, 5.0)), track?.segments?.single())
+        assertEquals(listOf(LatLng(45.0, 5.0), LatLng(45.1, 5.0)), track?.segments?.single())
     }
 
     @Test
@@ -70,7 +71,7 @@ class RoadTripTest {
 
     @Test
     fun `restos near the track come closest first`() {
-        val track = GpxTrack(listOf(listOf(TrackPoint(45.0, 5.0), TrackPoint(46.0, 5.0))))
+        val track = GpxTrack(listOf(listOf(LatLng(45.0, 5.0), LatLng(46.0, 5.0))))
         val found = RoadTrip.nearby(
             track,
             listOf(
@@ -90,14 +91,14 @@ class RoadTripTest {
     @Test
     fun `the gap between two segments is not part of the track`() {
         val track = GpxTrack(
-            listOf(listOf(TrackPoint(45.0, 5.0), TrackPoint(45.1, 5.0)), listOf(TrackPoint(46.0, 5.0), TrackPoint(46.1, 5.0))),
+            listOf(listOf(LatLng(45.0, 5.0), LatLng(45.1, 5.0)), listOf(LatLng(46.0, 5.0), LatLng(46.1, 5.0))),
         )
         assertEquals(emptyList(), RoadTrip.nearby(track, listOf(pin("trou", 45.5, 5.0)), maxKm = 20.0))
     }
 
     @Test
     fun `a track across the 180th meridian stays short`() {
-        val track = GpxTrack(listOf(listOf(TrackPoint(-17.0, 179.9), TrackPoint(-17.0, -179.9))))
+        val track = GpxTrack(listOf(listOf(LatLng(-17.0, 179.9), LatLng(-17.0, -179.9))))
         val found = RoadTrip.nearby(track, listOf(pin("fidji", -17.0, 180.0), pin("ailleurs", -17.0, 0.0)), maxKm = 5.0)
         assertEquals(listOf("fidji"), found.map { it.pin.id })
     }
@@ -107,7 +108,7 @@ class RoadTripTest {
 class RoadTripPruningTest {
     private fun bruteForce(track: GpxTrack, pins: List<Pin>, maxKm: Double): List<NearbyPin> =
         pins.filter { it.available }.mapNotNull { pin ->
-            val place = TrackPoint(pin.latitude, pin.longitude)
+            val place = LatLng(pin.latitude, pin.longitude)
             val scale = Geo.scaleAt(place)
             val distance = track.segments.minOf { segment ->
                 var best = Double.MAX_VALUE
@@ -127,7 +128,7 @@ class RoadTripPruningTest {
                 List(1 + random.nextInt(400)) {
                     lat += random.nextDouble(-0.01, 0.01)
                     lon = ((lon + random.nextDouble(-0.005, 0.02) + 540) % 360) - 180
-                    TrackPoint(lat, lon)
+                    LatLng(lat, lon)
                 }
             }
             val track = GpxTrack(segments)

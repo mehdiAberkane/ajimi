@@ -5,15 +5,8 @@ package app.ajimi.domain.geo
  * @param latitude `null` sans position saisie ou trouvée par l'adresse.
  */
 data class NearbyCandidate(val id: String, val latitude: Double?, val longitude: Double?, val sourceUrl: String) {
-    /** La position retenue, et si elle n'est qu'approximative. */
-    fun position(): Pair<LatLng, Boolean>? {
-        if (latitude != null && longitude != null && latitude in -90.0..90.0 && longitude in -180.0..180.0 &&
-            !(latitude == 0.0 && longitude == 0.0)
-        ) {
-            return LatLng(latitude, longitude) to false
-        }
-        return MapsLinkPosition.of(sourceUrl)?.let { it to true }
-    }
+    /** La position retenue, vraie ou approximative. */
+    fun position(): PlacePosition? = PlacePosition.of(latitude, longitude, sourceUrl)
 }
 
 /** Un resto proche : [approximate] si sa position vient du lien. */
@@ -47,13 +40,15 @@ object Nearby {
     fun label(distanceKm: Double, approximate: Boolean): String {
         val prefix = if (approximate) "≈ " else ""
         val meters = distanceKm * 1000
+        val tenths = Math.round(distanceKm * 10)
         return when {
             meters < 1000 -> {
                 val step = if (approximate) 100 else 50
                 val rounded = maxOf(step, (Math.round(meters / step) * step).toInt())
                 if (rounded >= 1000) "${prefix}1 km" else "$prefix$rounded m"
             }
-            distanceKm < 10 -> prefix + String.format(java.util.Locale.FRANCE, "%.1f km", distanceKm)
+            // Sur la valeur arrondie : 9,96 km se lit « 10 km », pas « 10,0 km ».
+            tenths < 100 -> "$prefix${tenths / 10},${tenths % 10} km"
             else -> "$prefix${Math.round(distanceKm)} km"
         }
     }

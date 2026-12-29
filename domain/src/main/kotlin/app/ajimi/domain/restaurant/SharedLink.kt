@@ -1,5 +1,6 @@
 package app.ajimi.domain.restaurant
 
+import app.ajimi.domain.geo.LatLng
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -30,7 +31,7 @@ object SharedLink {
     private val queryLatLon = Regex("""[?&](?:q|ll|query)=$coordinate(?:,|%2C)\s*$coordinate""", RegexOption.IGNORE_CASE)
     private val osmMarker = Regex("""[?&]mlat=$coordinate&mlon=$coordinate""")
     private val osmMap = Regex("""#map=\d+/$coordinate/$coordinate""")
-    private val googleHost = Regex("""(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|com?\.[a-z]{2})""")
+    private val googleHost = Regex("""(?:www\.|maps\.)?google\.(?:com|cat|[a-z]{2}|com?\.[a-z]{2})""")
     private val geoUri = Regex("""(?i)^geo:$coordinate,$coordinate""")
 
     fun parse(text: String, subject: String? = null): SharedPlace {
@@ -47,13 +48,13 @@ object SharedLink {
             ?: nameFromUrl(url)
             ?: subject?.let(RestaurantForm::line)?.takeIf { it.isNotEmpty() && !it.contains("://") }
             ?: ""
-        val (lat, lon) = coordinates(url) ?: (null to null)
+        val at = coordinates(url)
         return SharedPlace(
             name = name.take(RestaurantForm.NAME_MAX),
             address = lines.getOrNull(1).orEmpty().take(RestaurantForm.ADDRESS_MAX),
             url = url,
-            latitude = lat,
-            longitude = lon,
+            latitude = at?.latitude,
+            longitude = at?.longitude,
         )
     }
 
@@ -84,6 +85,9 @@ object SharedLink {
         }
     }
 
+    /** Un site de Google (`google.com`, `maps.google.fr`, `www.google.co.jp`…), l'hôte étant en minuscules et comparé en entier. */
+    fun isGoogleHost(host: String): Boolean = googleHost.matches(host)
+
     /** Vrai pour un lien Google Maps, long ou court. L'hôte est comparé en entier : `google.exemple.com` n'en est pas un. */
     fun isGoogleMaps(url: String): Boolean {
         if (!isSafeUrl(url)) return false
@@ -94,7 +98,7 @@ object SharedLink {
         return when {
             host == "maps.app.goo.gl" -> true
             host == "goo.gl" -> mapsPath
-            googleHost.matches(host) -> mapsPath || host.startsWith("maps.")
+            isGoogleHost(host) -> mapsPath || host.startsWith("maps.")
             else -> false
         }
     }
@@ -117,16 +121,12 @@ object SharedLink {
         return RestaurantForm.line(decoded.replace('+', ' ')).takeIf { it.isNotEmpty() }
     }
 
-    private fun coordinates(url: String): Pair<Double, Double>? {
+    private fun coordinates(url: String): LatLng? {
         if (url.isEmpty()) return null
         // Une position invalide (« geo:0.0,0.0?q=… ») laisse sa chance au motif suivant.
         return listOf(geoUri, googlePlace, osmMarker, queryLatLon, osmMap, googleAt).firstNotNullOfOrNull { it.find(url)?.let(::position) }
     }
 
-    private fun position(match: MatchResult): Pair<Double, Double>? {
-        val lat = match.groupValues[1].toDoubleOrNull() ?: return null
-        val lon = match.groupValues[2].toDoubleOrNull() ?: return null
-        val valid = lat in -90.0..90.0 && lon in -180.0..180.0 && !(lat == 0.0 && lon == 0.0)
-        return if (valid) lat to lon else null
-    }
+    private fun position(match: MatchResult): LatLng? =
+        LatLng.of(match.groupValues[1].toDoubleOrNull(), match.groupValues[2].toDoubleOrNull())
 }

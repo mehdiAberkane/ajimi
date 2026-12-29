@@ -83,6 +83,15 @@ class MapPinsTest {
     }
 
     @Test
+    fun `places on both sides of the 180th meridian are framed together, not around the globe`() {
+        val fiji = arrayOf(place("suva", -18.1, 178.4), place("taveuni", -16.8, -179.9), place("lau", -17.6, -178.8))
+        val bounds = Bounds.of(MapPins.of(fiji.toList()).pins)!!
+        assertEquals(178.4, bounds.west)
+        assertEquals(181.2, bounds.east, 1e-9)
+        assertEquals(listOf(-18.1, -16.8), listOf(bounds.south, bounds.north))
+    }
+
+    @Test
     fun `a far away place does not move the opening zone`() {
         val france = arrayOf(place("paris", 48.85, 2.35), place("lyon", 45.76, 4.84), place("nantes", 47.22, -1.55))
         val expected = Bounds(south = 45.76, west = -1.55, north = 48.85, east = 4.84)

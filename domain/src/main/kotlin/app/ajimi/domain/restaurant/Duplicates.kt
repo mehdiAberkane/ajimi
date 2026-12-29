@@ -69,8 +69,8 @@ object Duplicates {
         val cid = GoogleSavedLists.cid(candidate.sourceUrl)
         val placeId = candidate.placeId.ifEmpty { null }
         private val located = with(candidate) { NearbyCandidate(id, latitude, longitude, sourceUrl).position() }
-        val position = located?.first
-        val approximate = located?.second == true
+        val position = located?.at
+        val approximate = located?.approximate == true
     }
 
     /** Les paires, les plus sûres d'abord. [dismissed] : les [DuplicatePair.key] déjà écartées par l'utilisateur. */

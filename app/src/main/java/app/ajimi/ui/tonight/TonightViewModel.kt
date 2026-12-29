@@ -11,10 +11,11 @@ import app.ajimi.data.VisitRepository
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantPerson
-import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.data.toCandidate
 import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.domain.restaurant.Memberships
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.Tonight
@@ -23,7 +24,6 @@ import app.ajimi.domain.tonight.TonightVotes
 import app.ajimi.domain.tonight.Vote
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.Today
-import app.ajimi.ui.restaurant.Memberships
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -61,13 +61,10 @@ internal fun candidates(
 ): List<Candidate> {
     val people = links.groupBy({ it.restaurantId }, { it.personId })
     return (lists.toTry + lists.tried).map { s ->
-        val r = s.restaurant
-        Candidate(
-            r.id, r.name, r.district, r.cuisine, r.priceLevel, s.visitCount, s.averageScore, people[r.id].orEmpty().toSet(),
-            hours = OpeningHours.parse(r.openingHours),
-            criteria = criteria[r.id].orEmpty(),
-            available = r.status.isAvailable,
-            listIds = themes[r.id].orEmpty().map { it.listId }.toSet(),
+        s.toCandidate(
+            personIds = people[s.id].orEmpty().toSet(),
+            criteria = criteria[s.id].orEmpty(),
+            listIds = themes[s.id].orEmpty().map { it.listId }.toSet(),
         )
     }
 }

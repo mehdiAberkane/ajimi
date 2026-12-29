@@ -1,10 +1,22 @@
-package app.ajimi.ui.restaurant
+package app.ajimi.domain.restaurant
 
-import app.ajimi.data.local.RestaurantEntity
-import app.ajimi.data.local.RestaurantSummary
-import app.ajimi.data.local.ThemeListMembership
-import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.domain.lists.ThemeListMembership
 import app.ajimi.domain.text.TextKey
+
+/** Ce qu'il faut savoir d'un resto pour le trier et le filtrer, d'où qu'il vienne. */
+interface ListedRestaurant {
+    val id: String
+    val name: String
+    val cuisine: String
+    val district: String
+    val priceLevel: Int?
+    val tags: List<String>
+    val recommendedBy: String
+    val createdAt: Long
+
+    /** Moyenne sur 10, `null` sans note. */
+    val averageScore: Double?
+}
 
 /** L'ordre d'une liste de restos (AJI-68). */
 enum class RestaurantSort(val wire: String) {
@@ -50,7 +62,7 @@ data class RestaurantFilter(val selected: Map<FilterField, Set<String>> = emptyM
 
     fun clear(field: FilterField): RestaurantFilter = RestaurantFilter(selected - field)
 
-    fun matches(restaurant: RestaurantEntity, lists: Memberships = emptyMap()): Boolean =
+    fun matches(restaurant: ListedRestaurant, lists: Memberships = emptyMap()): Boolean =
         selected.all { (field, keys) -> keys.isEmpty() || keysOf(restaurant, field, lists).any { it in keys } }
 
     companion object {
@@ -58,14 +70,14 @@ data class RestaurantFilter(val selected: Map<FilterField, Set<String>> = emptyM
          * Les valeurs d'une fiche pour [field], en clés ; une clé vide si le champ n'est pas rempli.
          * Pour une liste, la clé est son id : un renommage ne défait pas le filtre.
          */
-        fun keysOf(restaurant: RestaurantEntity, field: FilterField, lists: Memberships = emptyMap()): List<String> =
+        fun keysOf(restaurant: ListedRestaurant, field: FilterField, lists: Memberships = emptyMap()): List<String> =
             if (field == FilterField.LIST) {
                 lists[restaurant.id].orEmpty().map { it.listId }.ifEmpty { listOf("") }
             } else {
                 labelsOf(restaurant, field).map(TextKey::of)
             }
 
-        private fun labelsOf(restaurant: RestaurantEntity, field: FilterField): List<String> = when (field) {
+        private fun labelsOf(restaurant: ListedRestaurant, field: FilterField): List<String> = when (field) {
             FilterField.LIST -> emptyList()
             FilterField.CUISINE -> listOf(restaurant.cuisine)
             FilterField.DISTRICT -> listOf(restaurant.district)
@@ -78,9 +90,9 @@ data class RestaurantFilter(val selected: Map<FilterField, Set<String>> = emptyM
          * Les valeurs présentes dans [items] pour [field], avec leur nombre de fiches : « non renseigné » d'abord,
          * puis par ordre alphabétique (par prix croissant pour le prix). Vide si aucune fiche ne remplit ce champ.
          */
-        fun options(items: List<RestaurantSummary>, field: FilterField, lists: Memberships = emptyMap()): List<FilterValue> {
+        fun options(items: List<ListedRestaurant>, field: FilterField, lists: Memberships = emptyMap()): List<FilterValue> {
             if (field == FilterField.LIST) return listOptions(items, lists)
-            val labels = items.flatMap { summary -> labelsOf(summary.restaurant, field).map { TextKey.of(it) to it.trim() }.distinct() }
+            val labels = items.flatMap { summary -> labelsOf(summary, field).map { TextKey.of(it) to it.trim() }.distinct() }
             if (labels.all { it.first.isEmpty() }) return emptyList()
             return labels.groupBy({ it.first }, { it.second }).map { (key, written) ->
                 val usual = written.groupingBy { it }.eachCount().entries
@@ -102,22 +114,24 @@ data class RestaurantFilter(val selected: Map<FilterField, Set<String>> = emptyM
 }
 
 /** Les listes des restos de [items], par nom, et « dans aucune liste » d'abord ; vide si aucun n'est rangé. */
-private fun listOptions(items: List<RestaurantSummary>, lists: Memberships): List<FilterValue> {
-    val rows = items.flatMap { summary -> lists[summary.restaurant.id].orEmpty() }
+private fun listOptions(items: List<ListedRestaurant>, lists: Memberships): List<FilterValue> {
+    val rows = items.flatMap { summary -> lists[summary.id].orEmpty() }
     if (rows.isEmpty()) return emptyList()
-    val unlisted = items.count { lists[it.restaurant.id].isNullOrEmpty() }
+    val unlisted = items.count { lists[it.id].isNullOrEmpty() }
     val named = rows.groupBy { it.listId }.map { (id, group) -> FilterValue(id, group.first().name, group.size) }
         .sortedWith(compareBy<FilterValue> { TextKey.of(it.label) }.thenBy { it.key })
     return listOfNotNull(FilterValue("", "", unlisted).takeIf { unlisted > 0 }) + named
 }
 
 /** Trie [items] selon [sort] ; à égalité, par nom, pour un ordre stable. */
-fun sortRestaurants(items: List<RestaurantSummary>, sort: RestaurantSort): List<RestaurantSummary> {
-    val byName = compareBy<RestaurantSummary> { TextKey.of(it.restaurant.name) }.thenBy { it.restaurant.id }
-    return when (sort) {
-        RestaurantSort.NEWEST -> items.sortedWith(compareByDescending<RestaurantSummary> { it.restaurant.createdAt }.then(byName))
-        RestaurantSort.OLDEST -> items.sortedWith(compareBy<RestaurantSummary> { it.restaurant.createdAt }.then(byName))
-        RestaurantSort.NAME -> items.sortedWith(byName)
-        RestaurantSort.SCORE -> Ranking.byAverage(items, { it.averageScore }, { it.restaurant.name })
+fun <T : ListedRestaurant> sortRestaurants(items: List<T>, sort: RestaurantSort): List<T> {
+    if (sort == RestaurantSort.SCORE) return Ranking.byAverage(items, { it.averageScore }, { it.name })
+    val named = items.map { it to TextKey.of(it.name) }
+    val byName = compareBy<Pair<T, String>> { it.second }.thenBy { it.first.id }
+    val order = when (sort) {
+        RestaurantSort.NEWEST -> compareByDescending<Pair<T, String>> { it.first.createdAt }.then(byName)
+        RestaurantSort.OLDEST -> compareBy<Pair<T, String>> { it.first.createdAt }.then(byName)
+        else -> byName
     }
+    return named.sortedWith(order).map { it.first }
 }

@@ -2,7 +2,7 @@ package app.ajimi.data
 
 import android.content.Context
 import androidx.core.content.edit
-import app.ajimi.ui.restaurant.RestaurantSort
+import app.ajimi.domain.restaurant.RestaurantSort
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

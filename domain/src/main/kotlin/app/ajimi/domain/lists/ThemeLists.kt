@@ -6,6 +6,9 @@ import app.ajimi.domain.text.TextKey
 /** Une liste du carnet (AJI-100) : « Anniversaires », « Tokyo 2027 »… */
 data class ThemeList(val id: String, val name: String, val count: Int = 0)
 
+/** Un resto rangé dans une liste active. */
+data class ThemeListMembership(val restaurantId: String, val listId: String, val name: String)
+
 /**
  * Les listes thématiques (AJI-100) : nommées, partagées dans le carnet, un resto peut être dans plusieurs.
  * Elles servent de filtre dans les listes de restos, sur la carte et dans « Ce soir ? ».

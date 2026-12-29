@@ -33,11 +33,11 @@ class NearbyTest {
     fun `a link position stands in when there is no real one, and a real one wins`() {
         val link = "https://www.google.com/maps/place/X/data=!4m2!3m1!1s0x47e66e2964e34e2d:0x8ddca9ee380ef7e0"
         val fromLink = NearbyCandidate("lien", null, null, link).position()!!
-        assertTrue(fromLink.second)
+        assertTrue(fromLink.approximate)
         val real = NearbyCandidate("vrai", 45.0, 5.0, link).position()!!
-        assertEquals(LatLng(45.0, 5.0) to false, real)
+        assertEquals(PlacePosition(LatLng(45.0, 5.0), approximate = false), real)
 
-        val list = Nearby.around(fromLink.first, listOf(NearbyCandidate("lien", null, null, link)), radiusKm = 1)
+        val list = Nearby.around(fromLink.at, listOf(NearbyCandidate("lien", null, null, link)), radiusKm = 1)
         assertEquals(listOf(NearbyResult("lien", 0.0, true)), list.results)
     }
 
@@ -48,6 +48,9 @@ class NearbyTest {
         assertEquals("≈ 800 m", Nearby.label(0.849, approximate = true))
         assertEquals("1 km", Nearby.label(0.99, approximate = false))
         assertEquals("1,2 km", Nearby.label(1.24, approximate = false))
+        assertEquals("9,9 km", Nearby.label(9.94, approximate = false))
+        assertEquals("10 km", Nearby.label(9.96, approximate = false))
+        assertEquals("10 km", Nearby.label(10.0, approximate = false))
         assertEquals("≈ 12 km", Nearby.label(12.4, approximate = true))
         assertEquals(listOf(1, 2, 5, 10, 20), Nearby.RADII_KM)
         assertTrue(Nearby.DEFAULT_RADIUS_KM in Nearby.RADII_KM)

@@ -3,9 +3,11 @@ package app.ajimi.ui.map
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
-import app.ajimi.data.local.ThemeListMembership
-import app.ajimi.ui.restaurant.FilterField
-import app.ajimi.ui.restaurant.RestaurantFilter
+import app.ajimi.domain.lists.ThemeListMembership
+import app.ajimi.domain.map.Bounds
+import app.ajimi.domain.restaurant.FilterField
+import app.ajimi.domain.restaurant.RestaurantFilter
+import org.maplibre.android.geometry.LatLngBounds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -84,5 +86,12 @@ class MapContentTest {
         val tokyo = mapContent(lists, MapFilter(fields = RestaurantFilter().toggle(FilterField.LIST, "list:tokyo")), null, themes)
         assertEquals(setOf("Lu", "Ki"), tokyo.ids())
         assertEquals(listOf("", "list:tokyo"), tokyo.options.getValue(FilterField.LIST).map { it.key })
+    }
+
+    @Test
+    fun `the map library accepts a frame that crosses the 180th meridian`() {
+        val bounds = Bounds.of(mapPins(listOf(resto("Suva", at = -18.1 to 178.4), resto("Lau", at = -17.6 to -178.8))).pins)!!
+        val frame = LatLngBounds.from(bounds.north, bounds.east, bounds.south, bounds.west)
+        assertEquals(2.8, frame.longitudeSpan, 1e-6)
     }
 }

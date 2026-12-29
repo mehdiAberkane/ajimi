@@ -1,6 +1,8 @@
 package app.ajimi.domain.restaurant
 
+import app.ajimi.domain.geo.LatLng
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.text.TextKey
 import kotlinx.serialization.Serializable
 
 /** Ce que l'utilisateur a saisi dans la fiche d'un resto, tel quel. */
@@ -112,18 +114,12 @@ object RestaurantForm {
             if (RestaurantError.INVALID_LINK in errors) inputs += RestaurantInput.LINK
             return Result.Invalid(errors, inputs.sorted())
         }
-        // Des coordonnées incomplètes ou hors limites ne valent rien : on les oublie.
-        val position = if (draft.latitude != null && draft.longitude != null &&
-            draft.latitude in -90.0..90.0 && draft.longitude in -180.0..180.0
-        ) {
-            draft.latitude to draft.longitude
-        } else {
-            null
-        }
+        // Des coordonnées incomplètes ou inutilisables ne valent rien : on les oublie.
+        val position = LatLng.of(draft.latitude, draft.longitude)
         return Result.Valid(
             RestaurantFields(
                 name, address, district, cuisine, draft.priceLevel, Tags.parse(draft.tags), recommendedBy, note,
-                sourceUrl = url, latitude = position?.first, longitude = position?.second,
+                sourceUrl = url, latitude = position?.latitude, longitude = position?.longitude,
                 openingHours = openingHours, status = draft.status, phone = phone, bookingUrl = bookingUrl,
             ),
         )
@@ -140,22 +136,22 @@ object Tags {
     const val MAX_COUNT = 20
     const val MAX_LENGTH = 30
 
-    /** « Ramen, terrasse , ramen » → [Ramen, terrasse] : sans doublons (casse ignorée), bornés. */
+    /** « Ramen, terrasse , ramen » → [Ramen, terrasse] : sans doublons (accents et casse ignorés), bornés. */
     fun parse(text: String): List<String> = text.split(',', ';', '\n')
         .map(RestaurantForm::line)
         .filter { it.isNotEmpty() }
         .map { it.take(MAX_LENGTH).trim() }
-        .distinctBy { it.lowercase() }
+        .distinctBy(TextKey::of)
         .take(MAX_COUNT)
 
     fun format(tags: List<String>): String = tags.joinToString(", ")
 
-    /** Le texte saisi contient-il ce tag, casse ignorée ? */
-    fun contains(text: String, tag: String): Boolean = parse(text).any { it.equals(tag, ignoreCase = true) }
+    /** Le texte saisi contient-il ce tag, accents et casse ignorés ? */
+    fun contains(text: String, tag: String): Boolean = parse(text).any { TextKey.of(it) == TextKey.of(tag) }
 
     /** Ajoute le tag au texte saisi, ou le retire s'il y est déjà. */
     fun toggle(text: String, tag: String): String {
         val tags = parse(text)
-        return format(if (contains(text, tag)) tags.filterNot { it.equals(tag, ignoreCase = true) } else tags + tag)
+        return format(if (contains(text, tag)) tags.filterNot { TextKey.of(it) == TextKey.of(tag) } else tags + tag)
     }
 }

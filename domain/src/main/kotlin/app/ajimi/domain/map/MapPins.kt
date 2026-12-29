@@ -1,6 +1,8 @@
 package app.ajimi.domain.map
 
-import app.ajimi.domain.geo.MapsLinkPosition
+import app.ajimi.domain.geo.Distance
+import app.ajimi.domain.geo.LatLng
+import app.ajimi.domain.geo.PlacePosition
 import kotlin.math.floor
 
 /** Ce que la carte sait d'un resto. */
@@ -42,21 +44,30 @@ data class Pin(
     val approximate: Boolean = false,
 )
 
-/** Un rectangle de la carte. */
+/** Un rectangle de la carte. [east] dépasse 180 quand il passe le méridien 180 (AJI-145) : jamais plus petit que [west]. */
 data class Bounds(val south: Double, val west: Double, val north: Double, val east: Double) {
     val isPoint: Boolean get() = south == north && west == east
 
     companion object {
         /** Le rectangle qui contient toutes ces épingles ; `null` s'il n'y en a pas. */
-        fun of(pins: List<Pin>): Bounds? = if (pins.isEmpty()) {
-            null
-        } else {
-            Bounds(
-                south = pins.minOf { it.latitude },
-                west = pins.minOf { it.longitude },
-                north = pins.maxOf { it.latitude },
-                east = pins.maxOf { it.longitude },
-            )
+        fun of(pins: List<Pin>): Bounds? = around(pins.map { LatLng(it.latitude, it.longitude) })
+
+        /** Le plus étroit qui contient tous ces points : on laisse dehors le plus grand vide, en faisant le tour du globe. */
+        fun around(points: List<LatLng>): Bounds? {
+            if (points.isEmpty()) return null
+            val longitudes = points.map { it.longitude }.distinct().sorted()
+            // Le vide entre le dernier et le premier : celui qu'on garde dehors tant qu'aucun autre n'est plus grand.
+            var gap = longitudes.first() + 360 - longitudes.last()
+            var west = longitudes.first()
+            var east = longitudes.last()
+            longitudes.zipWithNext { a, b ->
+                if (b - a > gap) {
+                    gap = b - a
+                    west = b
+                    east = a + 360
+                }
+            }
+            return Bounds(points.minOf { it.latitude }, west, points.maxOf { it.latitude }, east)
         }
     }
 }
@@ -80,21 +91,13 @@ data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
             if (pins.isEmpty()) return null
             // Les restos voisins sont comptés ensemble : comparer chaque paire serait long sur un gros carnet.
             val cells = pins.groupBy { floor(it.latitude * CELLS_PER_DEGREE) to floor(it.longitude * CELLS_PER_DEGREE) }
-                .values.map { TrackPoint(it.first().latitude, it.first().longitude) to it }
+                .values.map { LatLng(it.first().latitude, it.first().longitude) to it }
             var zone = emptyList<Pin>()
             for (km in ZONES_KM) {
                 val center = cells.maxBy { (from, _) ->
-                    cells.sumOf { (to, near) ->
-                        if (Geo.distanceKm(from, to) <=
-                            km
-                        ) {
-                            near.size
-                        } else {
-                            0
-                        }
-                    }
+                    cells.sumOf { (to, near) -> if (Distance.km(from, to) <= km) near.size else 0 }
                 }.first
-                zone = cells.filter { (to, _) -> Geo.distanceKm(center, to) <= km }.flatMap { it.second }
+                zone = cells.filter { (to, _) -> Distance.km(center, to) <= km }.flatMap { it.second }
                 if (zone.size * 2 >= pins.size) break
             }
             return Bounds.of(zone)
@@ -107,30 +110,22 @@ data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
         fun of(places: List<MapPlace>): MapPins {
             var missing = 0
             val pins = places.mapNotNull { place ->
-                val (position, approximate) = position(place.latitude, place.longitude, place.sourceUrl) ?: run {
+                val position = PlacePosition.of(place.latitude, place.longitude, place.sourceUrl) ?: run {
                     missing++
                     return@mapNotNull null
                 }
                 Pin(
                     place.id,
                     place.name,
-                    position.first,
-                    position.second,
+                    position.at.latitude,
+                    position.at.longitude,
                     kind(place.visitCount, place.average),
                     place.tags,
                     place.available,
-                    approximate,
+                    position.approximate,
                 )
             }
             return MapPins(pins, missing)
-        }
-
-        /** La position retenue (latitude, longitude), et si elle n'est qu'approximative ; `null` si on ne sait pas placer le resto. */
-        fun position(latitude: Double?, longitude: Double?, sourceUrl: String): Pair<Pair<Double, Double>, Boolean>? {
-            if (hasPosition(latitude, longitude)) return (latitude!! to longitude!!) to false
-            if (sourceUrl.isEmpty()) return null
-            val link = MapsLinkPosition.of(sourceUrl) ?: return null
-            return (link.latitude to link.longitude).takeIf { hasPosition(it.first, it.second) }?.let { it to true }
         }
 
         fun kind(visitCount: Int, average: Double?): PinKind = when {
@@ -138,11 +133,5 @@ data class MapPins(val pins: List<Pin>, val withoutPosition: Int) {
             average != null && average >= LOVED_AVERAGE -> PinKind.LOVED
             else -> PinKind.TRIED
         }
-
-        /** Une position utilisable ; (0, 0), au large de l'Afrique, est une valeur par défaut, pas un resto. */
-        fun hasPosition(latitude: Double?, longitude: Double?): Boolean = latitude != null && longitude != null &&
-            latitude.isFinite() && longitude.isFinite() &&
-            latitude in -90.0..90.0 && longitude in -180.0..180.0 &&
-            !(latitude == 0.0 && longitude == 0.0)
     }
 }

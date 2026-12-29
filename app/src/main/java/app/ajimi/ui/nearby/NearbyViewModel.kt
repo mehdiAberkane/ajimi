@@ -72,7 +72,7 @@ class NearbyViewModel @Inject constructor(repository: RestaurantRepository, priv
         if (locating.value == Locating.IN_PROGRESS) return
         locating.value = Locating.IN_PROGRESS
         viewModelScope.launch {
-            val found = location.get()?.let { (lat, lon) -> LatLng(lat, lon) }
+            val found = location.get()?.let { (lat, lon) -> LatLng.of(lat, lon) }
             if (found != null) here.value = found
             locating.value = if (found != null) Locating.FOUND else Locating.UNAVAILABLE
         }

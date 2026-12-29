@@ -36,6 +36,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.ajimi.R
+import app.ajimi.domain.restaurant.FilterField
+import app.ajimi.domain.restaurant.FilterValue
 import app.ajimi.ui.components.SpokenText
 import app.ajimi.ui.components.announcedAsCheckbox
 import app.ajimi.ui.components.spokenPrice
