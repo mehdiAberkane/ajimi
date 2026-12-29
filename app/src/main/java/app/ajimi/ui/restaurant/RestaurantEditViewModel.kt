@@ -75,6 +75,7 @@ internal fun RestaurantEntity.toDraft() = RestaurantDraft(
     status = status,
     phone = phone,
     bookingUrl = bookingUrl,
+    closures = closures,
 )
 
 internal fun SharedPlace.toDraft() =

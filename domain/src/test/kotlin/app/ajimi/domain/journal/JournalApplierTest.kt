@@ -391,6 +391,9 @@ class JournalApplierTest {
             EntityType.RESTAURANT to buildJsonObject { put("createdAt", huge) },
             EntityType.RESTAURANT to buildJsonObject { put("deletedAt", -1) },
             EntityType.RESTAURANT to buildJsonObject { put("tags", JsonArray(listOf(JsonPrimitive("x".repeat(31))))) },
+            EntityType.RESTAURANT to buildJsonObject { put("closures", "2027-08-01/2027-08-15") },
+            EntityType.RESTAURANT to buildJsonObject { put("closures", JsonArray(listOf(JsonPrimitive("tout le mois d'août")))) },
+            EntityType.RESTAURANT to buildJsonObject { put("closures", JsonArray(List(21) { JsonPrimitive("2027-08-01/2027-08-15") })) },
             EntityType.VISIT to buildJsonObject { put("dateEpochDay", huge) },
             EntityType.VISIT to buildJsonObject { put("dateEpochDay", FieldBounds.FIRST_DAY - 1) },
             EntityType.VISIT to buildJsonObject { put("pricePaidCents", -5) },
@@ -526,6 +529,7 @@ class JournalApplierTest {
                 put("latitude", -90.0)
                 put("longitude", 180.0)
                 put("priceLevel", 4)
+                put("closures", JsonArray(List(20) { JsonPrimitive("2027-08-01/2027-08-15") }))
             },
             EntityType.PHOTO to buildJsonObject {
                 put("sha256", "a".repeat(64))

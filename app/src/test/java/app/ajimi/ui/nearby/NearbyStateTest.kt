@@ -4,6 +4,7 @@ import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.domain.geo.LatLng
 import app.ajimi.domain.restaurant.PlaceStatus
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -41,11 +42,15 @@ class NearbyStateTest {
                 resto("loin", here.latitude + 0.015),
                 resto("près", here.latitude + 0.002),
                 resto("fermé", here.latitude + 0.001, PlaceStatus.CLOSED),
+                resto("congés", here.latitude + 0.001).let { r ->
+                    r.copy(restaurant = r.restaurant.copy(closures = listOf("2027-08-01/2027-08-15")))
+                },
                 resto("sans", null),
             ),
             here,
             Locating.FOUND,
             radiusKm = 2,
+            today = LocalDate.of(2027, 8, 15),
         )
         assertEquals(listOf("près", "loin"), state.rows.map { it.summary.restaurant.id })
         assertEquals(1, state.withoutPosition)

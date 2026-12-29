@@ -1,6 +1,9 @@
 package app.ajimi.domain.tonight
 
+import app.ajimi.domain.hours.Closure
 import app.ajimi.domain.visit.Criterion
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,6 +48,20 @@ class TonightTest {
         val closed = lu.copy(available = false)
         assertEquals(listOf("ki"), Tonight.filter(listOf(closed, ki), TonightFilter()).map { it.id })
         assertEquals(emptyList(), Tonight.filter(listOf(closed), TonightFilter(status = Status.SAFE_BET)))
+    }
+
+    /** AJI-97 */
+    @Test
+    fun `a place on holiday is not proposed until it opens again`() {
+        val closure = Closure(LocalDate.of(2027, 8, 1), LocalDate.of(2027, 8, 15))
+        val away = lu.copy(closures = listOf(closure))
+        fun ids(month: Int, day: Int, hour: Int) =
+            Tonight.filter(listOf(away, ki), TonightFilter(), LocalDateTime.of(2027, month, day, hour, 0)).map { it.id }
+        assertEquals(listOf("lu", "ki"), ids(7, 31, 20))
+        assertEquals(listOf("lu", "ki"), ids(8, 1, 1), "encore la soirée du 31")
+        assertEquals(listOf("ki"), ids(8, 1, 12))
+        assertEquals(listOf("ki"), ids(8, 15, 20))
+        assertEquals(listOf("lu", "ki"), ids(8, 16, 12))
     }
 
     @Test

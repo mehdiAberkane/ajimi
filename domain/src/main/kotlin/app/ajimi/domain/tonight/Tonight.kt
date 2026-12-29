@@ -1,8 +1,10 @@
 package app.ajimi.domain.tonight
 
+import app.ajimi.domain.hours.Closure
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.text.TextKey
 import app.ajimi.domain.visit.Criterion
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.random.Random
 
@@ -25,6 +27,8 @@ data class Candidate(
     val available: Boolean = true,
     /** Les listes thématiques où il est rangé (AJI-100). */
     val listIds: Set<String> = emptySet(),
+    /** Ses jours de fermeture, en cours ou à venir (AJI-97). */
+    val closures: List<Closure> = emptyList(),
 )
 
 enum class Status {
@@ -67,6 +71,9 @@ object Tonight {
     /** [districts] et [cuisines] : ceux du filtre, normalisés une fois pour tous les candidats. */
     private fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime, districts: Set<String>, cuisines: Set<String>): Boolean {
         if (!c.available) return false
+        // Après minuit, c'est encore la soirée de la veille.
+        val evening = TonightVotes.evening(now)
+        if (c.closures.any { LocalDate.ofEpochDay(evening) in it }) return false
         if (f.openNow && c.hours != null && !c.hours.isOpen(now)) return false
         if (districts.isNotEmpty() && TextKey.of(c.district) !in districts) return false
         if (cuisines.isNotEmpty() && TextKey.of(c.cuisine) !in cuisines) return false

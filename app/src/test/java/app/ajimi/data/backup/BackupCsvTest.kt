@@ -25,6 +25,7 @@ class BackupCsvTest {
                 tags = listOf("terrasse", "calme"),
                 placeStatus = "closed",
                 phone = "01 99 00 00 00",
+                closures = listOf("2027-08-01/2027-08-15"),
             ),
         ),
         visits = listOf(
@@ -55,7 +56,10 @@ class BackupCsvTest {
 
     @Test
     fun `restaurants are one row each`() {
-        assertEquals("Chez Lu;;;Thaï;€€;\"terrasse, calme\";;;;;;;Fermé définitivement;01 99 00 00 00;;r1", lines(csv.restaurants())[1])
+        assertEquals(
+            "Chez Lu;;;Thaï;€€;\"terrasse, calme\";;;;2027-08-01/2027-08-15;;;;Fermé définitivement;01 99 00 00 00;;r1",
+            lines(csv.restaurants())[1],
+        )
     }
 
     @Test
@@ -95,7 +99,7 @@ class BackupCsvTest {
         )
         assertEquals("Big Fernand;;;;;;;;;;;;Nantes;r1", rows[1])
         assertEquals("Big Fernand;;;;;;7;;;;;;Lille;r2", rows[2])
-        assertEquals("47.2184;-1.5536", lines(csv.restaurants())[1].split(';').slice(10..11).joinToString(";"))
+        assertEquals("47.2184;-1.5536", lines(csv.restaurants())[1].split(';').slice(11..12).joinToString(";"))
     }
 
     @Test

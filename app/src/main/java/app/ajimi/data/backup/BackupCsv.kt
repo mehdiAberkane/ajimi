@@ -45,13 +45,13 @@ internal class BackupCsv(
     fun restaurants(): String = CsvWriter.table(
         listOf(
             "Nom", "Adresse", "Quartier", "Cuisine", "Prix",
-            "Tags", "Recommandé par", "Note", "Horaires", "Lien",
+            "Tags", "Recommandé par", "Note", "Horaires", "Fermetures", "Lien",
             "Latitude", "Longitude", "État", "Téléphone", "Réservation", "Identifiant",
         ),
         restaurants.map {
             listOf(
                 it.name, it.address, it.district, it.cuisine, it.priceLevel?.let { level -> "€".repeat(level) }.orEmpty(),
-                it.tags.joinToString(", "), it.recommendedBy, it.note, it.openingHours, it.sourceUrl,
+                it.tags.joinToString(", "), it.recommendedBy, it.note, it.openingHours, it.closures.joinToString(", "), it.sourceUrl,
                 it.latitude?.toString().orEmpty(), it.longitude?.toString().orEmpty(),
                 statusName(it.status), it.phone, it.bookingUrl, it.id,
             )

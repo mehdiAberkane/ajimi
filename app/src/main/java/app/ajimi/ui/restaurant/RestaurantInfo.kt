@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import app.ajimi.R
 import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.domain.hours.Closures
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
@@ -33,6 +34,7 @@ import app.ajimi.ui.components.AppLanguage
 import app.ajimi.ui.components.CriteriaAverages
 import app.ajimi.ui.components.Shown
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.TextStyle
 
@@ -49,8 +51,9 @@ internal fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?, crit
                 )
             }
         }
-        placeStatusLabel(restaurant.status)?.let {
-            Text(stringResource(it), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+        val closed = closedToday(restaurant.closures)
+        (placeStatusLabel(restaurant.status)?.let { stringResource(it) } ?: closed)?.let {
+            Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
         }
         CriteriaAverages(criteria)
         // En travaux, on peut encore appeler pour connaître la réouverture.
@@ -59,7 +62,9 @@ internal fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?, crit
         Field(R.string.restaurant_district, restaurant.district)
         Field(R.string.restaurant_cuisine, restaurant.cuisine)
         Field(R.string.restaurant_price, restaurant.priceLevel?.let(::priceLabel).orEmpty())
-        HoursField(restaurant.openingHours)
+        HoursField(restaurant.openingHours, onHoliday = closed != null)
+        val closures = Closures.upcoming(restaurant.closures, LocalDate.now()).map { closureLabel(it) }
+        Field(R.string.closures_title, closures.joinToString("\n"))
         Field(R.string.restaurant_phone, restaurant.phone)
         Field(R.string.restaurant_tags, Tags.format(restaurant.tags))
         Field(R.string.restaurant_recommended_by, restaurant.recommendedBy)
@@ -106,14 +111,14 @@ private fun ContactButtons(restaurant: RestaurantEntity) {
 
 /** Les horaires jour par jour et « ouvert / fermé maintenant » ; un texte non reconnu est montré tel quel. */
 @Composable
-private fun HoursField(raw: String) {
+private fun HoursField(raw: String, onHoliday: Boolean) {
     if (raw.isBlank()) return
     val hours = remember(raw) { OpeningHours.parse(raw) }
     if (hours == null) {
         Field(R.string.restaurant_hours, raw)
         return
     }
-    val open = hours.isOpen(LocalDateTime.now())
+    val open = !onHoliday && hours.isOpen(LocalDateTime.now())
     Column {
         Text(stringResource(R.string.restaurant_hours), style = MaterialTheme.typography.labelLarge)
         Text(

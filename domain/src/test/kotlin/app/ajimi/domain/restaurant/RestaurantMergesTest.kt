@@ -11,6 +11,7 @@ class RestaurantMergesTest {
     private val full = RestaurantFields(
         "Plein", "1 rue Inventée", "Paris 11e", "Japonais", 2, listOf("Ramen"), "Camille", "Très bon", maps,
         48.86, 2.35, "Mo-Fr 12:00-14:00", PlaceStatus.OPEN, "01 02 03 04 05", "https://exemple.test/table",
+        listOf("2027-08-01/2027-08-15"),
     )
 
     @Test
@@ -18,9 +19,10 @@ class RestaurantMergesTest {
         val filled = RestaurantMerges.merge(blank, "", full, "P1")
         assertEquals(full.copy(name = "Vide"), filled.fields)
         assertEquals("P1", filled.placeId)
-        val other = full.copy(name = "Autre", address = "Ailleurs", priceLevel = 4, tags = listOf("ramen", "Terrasse"), note = "Très bon")
+        val other = full.copy(name = "Autre", address = "Ailleurs", priceLevel = 4, tags = listOf("ramen", "Terrasse"))
+            .copy(closures = listOf("2027-12-24/2027-12-26"))
         val merged = RestaurantMerges.merge(full, "P1", other, "P2")
-        assertEquals(full.copy(tags = listOf("Ramen", "Terrasse")), merged.fields)
+        assertEquals(full.copy(tags = listOf("Ramen", "Terrasse"), closures = full.closures + other.closures), merged.fields)
         assertEquals("P1", merged.placeId)
         assertFalse(merged.noteCut)
         assertEquals(PlaceStatus.CLOSED, RestaurantMerges.merge(full, "", blank.copy(status = PlaceStatus.CLOSED), "").fields.status)
