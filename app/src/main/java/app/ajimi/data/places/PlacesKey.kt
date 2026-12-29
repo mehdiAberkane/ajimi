@@ -130,8 +130,10 @@ class PlacesAccess @Inject constructor(@ApplicationContext context: Context, dao
         fun androidApp(context: Context): AndroidApp? = runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
             val cert = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return null
-            // Pas un usage cryptographique : l'empreinte que Google impose. Déjà classée dans CodeQL (alerte 3).
-            val sha1 = MessageDigest.getInstance("SHA-1").digest(cert.toByteArray()) // mobsf-ignore: android_kotlin_sha1
+            // Pas un usage cryptographique : l'empreinte que Google impose. Ne rien ajouter sur la ligne elle-même : CodeQL, où
+            // elle est déjà classée (alerte 3), la prendrait pour une nouvelle alerte.
+            // nosemgrep: android_kotlin_sha1
+            val sha1 = MessageDigest.getInstance("SHA-1").digest(cert.toByteArray())
             AndroidApp(context.packageName, sha1.joinToString("") { "%02X".format(it) })
         }.getOrNull()
     }

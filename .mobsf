@@ -1,5 +1,5 @@
 # Réglages de mobsfscan (AJI-76), lancé par la CI. Chaque exception est justifiée ici ou sur sa ligne
-# (commentaire « mobsf-ignore: »).
+# (commentaire « mobsf-ignore: », ou « nosemgrep: » sur la ligne au-dessus).
 # Les résultats INFO (épinglage TLS, détection du root, SafetyNet, captures d'écran…) sont des conseils
 # généraux, pas des défauts : seuls ERROR et WARNING comptent, et les deux font échouer la CI.
 - severity-filter:
