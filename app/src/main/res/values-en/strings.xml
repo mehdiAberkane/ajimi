@@ -107,6 +107,7 @@
     <string name="map_hit_approximate">%1$s · approximate position</string>
     <string name="map_focus_approximate">Approximate position, read from its Google Maps link</string>
     <string name="map_approximate">Approximate position (Google Maps link)</string>
+    <string name="map_group">Several restaurants: tap to zoom in</string>
     <string name="map_open">Open the entry</string>
     <string name="map_tried">Tried</string>
     <string name="map_here">You, roughly</string>
@@ -269,6 +270,10 @@
     <string name="firebase_space">Space used online: %1$s of 1 GB free.</string>
     <string name="firebase_almost_full">Space used online: %1$s of 1 GB free. It’s almost full: once the limit is reached, nothing more will be sent. Remove photos (the space is freed after 30 days), or move the Firebase project to the paid plan.</string>
     <string name="firebase_error_config">The project ID or the API key doesn’t have the right format.</string>
+    <plurals name="map_stack">
+        <item quantity="one">%1$d restaurant here</item>
+        <item quantity="other">%1$d restaurants here</item>
+    </plurals>
     <plurals name="map_without_position">
         <item quantity="one">%d restaurant without a position, not on the map</item>
         <item quantity="other">%d restaurants without a position, not on the map</item>

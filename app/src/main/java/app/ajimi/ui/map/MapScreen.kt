@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.RectF
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,12 +104,17 @@ private const val LIGHT_STYLE = "https://tiles.openfreemap.org/styles/liberty"
 private const val DARK_STYLE = "https://tiles.openfreemap.org/styles/dark"
 private const val SOURCE = "ajimi-pins"
 private const val LAYER = "ajimi-pins-layer"
+
+/** Le long d'une trace, chaque resto garde son épingle : une autre source, sans groupes. */
+private const val TRIP_SOURCE = "ajimi-trip-pins"
+private const val TRIP_LAYER = "ajimi-trip-pins-layer"
 private const val TRACK_SOURCE = "ajimi-track"
 private const val TRACK_LAYER = "ajimi-track-layer"
 private const val HERE_SOURCE = "ajimi-here"
 private const val HERE_LAYER = "ajimi-here-layer"
 private const val FOCUS_SOURCE = "ajimi-focus"
 private const val FOCUS_LAYER = "ajimi-focus-layer"
+private const val FOCUS_PIN_LAYER = "ajimi-focus-pin-layer"
 private const val IMAGE = "image"
 private const val ID = "id"
 
@@ -123,6 +129,9 @@ private const val FOCUS_ZOOM = 15.0
 
 /** Autour du doigt : une épingle n'a pas besoin d'être visée au pixel près. */
 private const val TOUCH_REACH_DP = 24
+
+/** Deux épingles aussi proches se cachent l'une l'autre. */
+private const val STACK_REACH_DP = 8
 
 /** À l'échelle d'une ville : la position n'est qu'approximative. */
 private const val HERE_ZOOM = 11.0
@@ -180,6 +189,8 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
             // Un resto filtré, hors de la virée ou supprimé n'est plus mis en avant.
             val chosen = focus?.let { hit -> displayed.firstOrNull { it.id == hit.id } }
             var showAll by remember { mutableIntStateOf(0) }
+            // Des restos à la même adresse, à départager.
+            var stack by remember(displayed) { mutableStateOf<List<Pin>>(emptyList()) }
             PinMap(
                 current,
                 displayed,
@@ -189,11 +200,14 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
                 frameKey,
                 showAll,
                 viewModel.memory,
-                viewModel::select,
+                { touched ->
+                    stack = touched.takeIf { it.size > 1 }.orEmpty()
+                    if (stack.isEmpty()) touched.firstOrNull()?.let(viewModel::select) else viewModel.focus(null)
+                },
                 Modifier.fillMaxSize(),
             )
             // En haut : le bas de la carte garde le logo et l'attribution d'OpenStreetMap, qui doivent rester visibles.
-            Legend(current, here != null, Modifier.align(Alignment.TopStart).padding(12.dp))
+            Legend(current, here != null, grouped = trip == null, Modifier.align(Alignment.TopStart).padding(12.dp))
             val found = hits
             if (found != null && showHits) {
                 HitList(found, Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp)) { hit ->
@@ -206,7 +220,17 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
                     }
                 }
             }
-            if (chosen != null) {
+            if (stack.isNotEmpty()) {
+                StackCard(
+                    stack,
+                    {
+                        stack = emptyList()
+                        viewModel.select(it)
+                    },
+                    { stack = emptyList() },
+                    Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 40.dp),
+                )
+            } else if (chosen != null) {
                 // Au-dessus du logo et de l'attribution d'OpenStreetMap, qui doivent rester visibles.
                 FocusCard(
                     chosen,
@@ -319,6 +343,32 @@ private fun FocusCard(pin: Pin, onOpen: () -> Unit, onClose: () -> Unit, modifie
     }
 }
 
+/** Les restos d'une même adresse : un appui en choisit un. */
+@Composable
+private fun StackCard(pins: List<Pin>, onPick: (Pin) -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    Card(modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                pluralStringResource(R.plurals.map_stack, pins.size, pins.size),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trip_close)) }
+        }
+        LazyColumn(Modifier.heightIn(max = 240.dp)) {
+            items(pins, key = { it.id }) { pin ->
+                ListItem(
+                    headlineContent = { Text(pin.name) },
+                    supportingContent = {
+                        Text(stringResource(if (pin.kind == PinKind.TO_TRY) R.string.map_to_try_one else R.string.map_tried_one))
+                    },
+                    modifier = Modifier.clickable { onPick(pin) },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun LocateButton(status: LocateStatus, onClick: () -> Unit) {
     if (status == LocateStatus.UNAVAILABLE) MapError(R.string.location_unavailable)
@@ -399,7 +449,8 @@ private fun PinMap(
     /** Augmente à chaque appui sur « Tout voir ». */
     showAll: Int,
     memory: MapMemory,
-    onSelect: (Pin) -> Unit,
+    /** Les épingles touchées : plusieurs quand elles se cachent l'une l'autre ; aucune ailleurs sur la carte. */
+    onSelect: (List<Pin>) -> Unit,
     modifier: Modifier,
 ) {
     val context = LocalContext.current
@@ -457,14 +508,26 @@ private fun PinMap(
             }
             loaded.addOnMapClickListener { point ->
                 val screen = loaded.projection.toScreenLocation(point)
-                val onScreen = touchable.map { pin ->
+                val density = view.resources.displayMetrics.density
+                val reach = TOUCH_REACH_DP * density
+                val around = RectF(screen.x - reach, screen.y - reach, screen.x + reach, screen.y + reach)
+                // Seulement les épingles dessinées : celles d'un groupe n'ont pas à répondre à sa place.
+                val drawn = loaded.queryRenderedFeatures(around, LAYER, TRIP_LAYER).mapNotNullTo(HashSet()) { it.getStringProperty(ID) }
+                val onScreen = touchable.filter { it.id in drawn }.map { pin ->
                     val at = loaded.projection.toScreenLocation(LatLng(pin.latitude, pin.longitude))
                     PinOnScreen(pin.id, at.x, at.y)
                 }
-                val id = nearestPin(onScreen, screen.x, screen.y, TOUCH_REACH_DP * view.resources.displayMetrics.density)
-                val touched = touchable.firstOrNull { it.id == id }
-                touched?.let(select)
-                touched != null
+                val id = nearestPin(onScreen, screen.x, screen.y, reach)
+                val group = if (id == null) loaded.clusterAt(screen, reach) else loaded.clusterAt(screen, 0f)
+                val source = loaded.style?.getSourceAs<GeoJsonSource>(SOURCE)
+                if (group != null && source != null) {
+                    memory.moved = true
+                    loaded.open(group, source)
+                    return@addOnMapClickListener true
+                }
+                val stacked = id?.let { stackedPins(onScreen, it, STACK_REACH_DP * density) }.orEmpty().toSet()
+                select(touchable.filter { it.id in stacked })
+                id != null
             }
         }
         onDispose {
@@ -492,21 +555,27 @@ private fun PinMap(
             // Le tracé d'abord : les épingles se dessinent par-dessus.
             ready.addSource(GeoJsonSource(TRACK_SOURCE))
             ready.addLayer(trackLayer(dark))
-            ready.addSource(GeoJsonSource(SOURCE))
-            ready.addLayer(pinLayer())
+            ready.addSource(GeoJsonSource(SOURCE, clusterOptions()))
+            ready.addLayer(pinLayer(LAYER, SOURCE).withFilter(notClustered()))
+            ready.addClusterLayers(SOURCE, dark)
+            ready.addSource(GeoJsonSource(TRIP_SOURCE))
+            ready.addLayer(pinLayer(TRIP_LAYER, TRIP_SOURCE))
             ready.addSource(GeoJsonSource(HERE_SOURCE))
             ready.addLayer(hereLayer())
             ready.addSource(GeoJsonSource(FOCUS_SOURCE))
             ready.addLayer(focusLayer(dark))
+            // Le resto choisi se voit même quand sa position est dans un groupe.
+            ready.addLayer(pinLayer(FOCUS_PIN_LAYER, FOCUS_SOURCE))
             style = ready
         }
     }
     LaunchedEffect(style, trip?.track) {
-        style?.getSourceAs<GeoJsonSource>(TRACK_SOURCE)?.setGeoJson(trackFeatures(trip?.track))
+        style.usable()?.getSourceAs<GeoJsonSource>(TRACK_SOURCE)?.setGeoJson(trackFeatures(trip?.track))
     }
     LaunchedEffect(style, displayed, trip) {
-        val ready = style ?: return@LaunchedEffect
-        ready.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(features(displayed))
+        val ready = style.usable() ?: return@LaunchedEffect
+        ready.getSourceAs<GeoJsonSource>(SOURCE)?.setGeoJson(features(if (trip == null) displayed else emptyList()))
+        ready.getSourceAs<GeoJsonSource>(TRIP_SOURCE)?.setGeoJson(features(if (trip == null) emptyList() else displayed))
         if (memory.framed != frameKey) {
             val first = memory.framed == null
             // La carte vient de changer de hauteur : on cadre une fois la nouvelle taille connue.
@@ -528,7 +597,7 @@ private fun PinMap(
         map?.let { frame(it, Bounds.of(displayed), view.resources.displayMetrics.density) }
     }
     LaunchedEffect(style, focus, displayed) {
-        val ready = style ?: return@LaunchedEffect
+        val ready = style.usable() ?: return@LaunchedEffect
         val pin = focus?.let { chosen -> displayed.firstOrNull { it.id == chosen.id } }
         ready.getSourceAs<GeoJsonSource>(FOCUS_SOURCE)?.setGeoJson(FeatureCollection.fromFeatures(listOfNotNull(pin?.let(::feature))))
         // Déjà centrée dessus, ou touchée sur la carte : on ne bouge pas.
@@ -541,7 +610,7 @@ private fun PinMap(
     }
     // La position arrive parfois longtemps après la carte : on ne l'impose pas à qui a déjà bougé la carte.
     LaunchedEffect(style, here) {
-        val ready = style ?: return@LaunchedEffect
+        val ready = style.usable() ?: return@LaunchedEffect
         val place = here ?: return@LaunchedEffect
         ready.getSourceAs<GeoJsonSource>(HERE_SOURCE)?.setGeoJson(Point.fromLngLat(place.longitude, place.latitude))
         if (memory.centered === place) return@LaunchedEffect
@@ -551,6 +620,12 @@ private fun PinMap(
 
     AndroidView(factory = { view }, modifier = modifier)
 }
+
+/**
+ * Un style remplacé (le thème vient de changer) lève une erreur dès qu'on le touche : on attend le suivant, qui relance
+ * tous les effets.
+ */
+private fun Style?.usable(): Style? = this?.takeIf { it.isFullyLoaded }
 
 /** La carte, déjà placée là où on l'a laissée : aucune autre zone n'est demandée au serveur de tuiles. */
 private fun mapView(context: Context, camera: MapCamera?): MapView {
@@ -565,7 +640,7 @@ private fun mapView(context: Context, camera: MapCamera?): MapView {
 }
 
 /** Toutes visibles, même serrées : MapLibre cacherait sinon celles qui se touchent. */
-private fun pinLayer() = SymbolLayer(LAYER, SOURCE).withProperties(
+private fun pinLayer(layer: String, source: String) = SymbolLayer(layer, source).withProperties(
     PropertyFactory.iconImage(Expression.get(IMAGE)),
     PropertyFactory.iconAllowOverlap(true),
     PropertyFactory.iconIgnorePlacement(true),
@@ -627,12 +702,14 @@ private fun frame(map: MapLibreMap, bounds: Bounds?, density: Float) {
 }
 
 @Composable
-private fun Legend(pins: MapPins, located: Boolean, modifier: Modifier) {
+private fun Legend(pins: MapPins, located: Boolean, grouped: Boolean, modifier: Modifier) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Card(modifier) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             PinLegendRow(PinKind.TO_TRY, stringResource(R.string.map_to_try))
             PinLegendRow(PinKind.TRIED, stringResource(R.string.map_tried))
             PinLegendRow(PinKind.LOVED, stringResource(R.string.map_loved))
+            if (grouped) LegendRow(clusterColor(dark), stringResource(R.string.map_group))
             if (located) LegendRow(HERE_COLOR, stringResource(R.string.map_here))
             if (pins.pins.any { it.approximate }) {
                 LegendRow(MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.map_approximate), ring = true)

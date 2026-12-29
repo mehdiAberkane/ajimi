@@ -20,4 +20,12 @@ class MapMemoryTest {
         assertNull(nearestPin(pins, 100f, 160f, reach = 48f))
         assertNull(nearestPin(emptyList(), 100f, 100f, reach = 48f))
     }
+
+    @Test
+    fun `pins of the same address come together, the others stay out`() {
+        val door = listOf(PinOnScreen("a", 100f, 100f), PinOnScreen("b", 104f, 103f), PinOnScreen("c", 130f, 100f))
+        assertEquals(listOf("a", "b"), stackedPins(door, "b", reach = 16f))
+        assertEquals(listOf("c"), stackedPins(door, "c", reach = 16f))
+        assertEquals(emptyList(), stackedPins(door, "partie", reach = 16f))
+    }
 }
