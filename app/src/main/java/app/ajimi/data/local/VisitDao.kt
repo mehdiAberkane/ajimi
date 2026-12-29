@@ -106,6 +106,12 @@ interface VisitDao {
     @Query("SELECT MAX(NULLIF(dateEpochDay, 0)) FROM visit WHERE restaurantId = :restaurantId AND deletedAt IS NULL")
     suspend fun lastVisitDay(restaurantId: String): Long?
 
+    /** Le taux de la dernière visite payée dans cette devise. */
+    @Query(
+        "SELECT perEuro FROM visit WHERE currency = :currency AND perEuro IS NOT NULL AND deletedAt IS NULL ORDER BY createdAt DESC LIMIT 1",
+    )
+    suspend fun lastRate(currency: String): Double?
+
     @Query("SELECT * FROM visit WHERE id = :id AND deletedAt IS NULL")
     suspend fun get(id: String): VisitEntity?
 

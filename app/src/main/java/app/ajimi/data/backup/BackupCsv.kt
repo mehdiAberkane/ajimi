@@ -62,7 +62,7 @@ internal class BackupCsv(
     fun visits(): String = CsvWriter.table(
         listOf("Restaurant", "Date", "Prix payé (€)", "Personnes", "Invité par") + raterNames.map { "Note $it" } +
             raterNames.map { "Critères $it" } +
-            raterNames.map { "Avis $it" } + "Commentaire" + PLACE,
+            raterNames.map { "Avis $it" } + "Commentaire" + PLACE + listOf("Prix sur place", "Devise"),
         visits.filter { it.restaurantId in restaurantsById }.map {
             val restaurant = restaurantsById.getValue(it.restaurantId)
             listOf(
@@ -73,7 +73,8 @@ internal class BackupCsv(
                 inviters[it.invitedBy].orEmpty(),
             ) +
                 notes(RatingEntity.TARGET_VISIT, it.id) + criteria(it.id) +
-                raters.map { member -> opinionTexts[it.id to member.id].orEmpty() } + it.comment + place(restaurant)
+                raters.map { member -> opinionTexts[it.id to member.id].orEmpty() } + it.comment + place(restaurant) +
+                listOf(euros(it.foreign?.localCents), it.foreign?.currency.orEmpty())
         },
     )
 

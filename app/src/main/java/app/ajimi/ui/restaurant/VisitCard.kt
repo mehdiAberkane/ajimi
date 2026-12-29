@@ -63,7 +63,10 @@ internal fun VisitCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val price = visit.visit.pricePaidCents?.let { " · ${Shown.money(it)}" }.orEmpty()
+                val price = visit.visit.pricePaidCents?.let { cents ->
+                    val euros = Shown.money(cents)
+                    " · " + (visit.visit.foreign?.let { stringResource(R.string.visit_price_abroad, Shown.local(it), euros) } ?: euros)
+                }.orEmpty()
                 Text(
                     visitDay(visit.visit.dateEpochDay) + price,
                     style = MaterialTheme.typography.titleSmall,

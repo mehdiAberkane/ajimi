@@ -404,6 +404,9 @@ class JournalApplierTest {
             EntityType.VISIT to buildJsonObject { put("comment", "x".repeat(2001)) },
             EntityType.VISIT to buildJsonObject { put("inProgress", "oui") },
             EntityType.VISIT to buildJsonObject { put("inProgress", 1) },
+            EntityType.VISIT to buildJsonObject { put("currency", "yen") },
+            EntityType.VISIT to buildJsonObject { put("localPriceCents", -1) },
+            EntityType.VISIT to buildJsonObject { put("perEuro", 0.0) },
             EntityType.VISIT to buildJsonObject { put("partySize", 0) },
             EntityType.VISIT to buildJsonObject { put("partySize", 51) },
             EntityType.VISIT to buildJsonObject { put("invitedBy", "x".repeat(201)) },
@@ -514,12 +517,18 @@ class JournalApplierTest {
                 put("dateEpochDay", 0)
                 put("pricePaidCents", null as Long?)
                 put("partySize", null as Int?)
+                put("currency", "")
+                put("localPriceCents", null as Long?)
+                put("perEuro", null as Double?)
                 put("invitedBy", "")
             },
             EntityType.VISIT to buildJsonObject {
                 put("dateEpochDay", FieldBounds.LAST_DAY)
                 put("pricePaidCents", 100_000_00L)
                 put("partySize", 50)
+                put("currency", "JPY")
+                put("localPriceCents", 12_000_00L)
+                put("perEuro", 160.5)
                 put("invitedBy", "person:zoe")
             },
             EntityType.OUTING to buildJsonObject {

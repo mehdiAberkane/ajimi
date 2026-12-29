@@ -20,6 +20,7 @@ import app.ajimi.domain.restaurant.Tags
 import app.ajimi.domain.stats.MonthlyCap
 import app.ajimi.domain.tonight.TonightVotes
 import app.ajimi.domain.visit.Bill
+import app.ajimi.domain.visit.Foreign
 import app.ajimi.domain.visit.Money
 import app.ajimi.domain.visit.Score
 import app.ajimi.domain.visit.VisitDate
@@ -138,6 +139,9 @@ object FieldBounds {
             // 0 : date inconnue (visite importée d'une liste « déjà visités »).
             "dateEpochDay" to Whole(FIRST_DAY..LAST_DAY, also = setOf(VisitDate.UNKNOWN)),
             "pricePaidCents" to Whole(0..Money.MAX_CENTS, nullable = true),
+            "currency" to Text(3, Foreign.codePattern),
+            "localPriceCents" to Whole(0..Foreign.MAX_LOCAL_CENTS, nullable = true),
+            "perEuro" to Decimal(Foreign.rates),
             "partySize" to Whole(1L..Bill.MAX_PARTY, nullable = true),
             "invitedBy" to id,
             "comment" to Text(VisitForm.COMMENT_MAX),
