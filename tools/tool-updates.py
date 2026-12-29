@@ -4,7 +4,7 @@
     tools/tool-updates.py
 
 Une version ne compte qu'après deux semaines : le temps qu'une version piégée soit retirée.
-Code 0 : tout est à jour ; 1 : un outil est en retard ; 2 : une version n'a pas pu être lue.
+Code 0 : tout est à jour, ou écarté exprès (HELD) ; 1 : un outil est en retard ; 2 : une version n'a pas pu être lue.
 N'installe et ne change rien. Lancé chaque mois par .github/workflows/tools.yml.
 """
 
@@ -74,6 +74,12 @@ TOOLS = [
 ]
 
 
+# Versions écartées exprès, avec la raison : affichées sans échec. La version suivante, elle, sera signalée.
+HELD = {
+    "émulateur Firestore": ("1.23.0", "demande Java 25, le projet est en Java 21"),
+}
+
+
 def newest(versions, now):
     """La plus haute version stable publiée depuis au moins deux semaines, ou None."""
     ready = [version for version, published in versions if stable(version) and now - published >= MIN_AGE]
@@ -91,7 +97,10 @@ def main():
             print(f"?  {name} : version illisible ({type(error).__name__}: {error})")
             unread = True
             continue
-        if latest and number(latest) > number(pinned):
+        held, reason = HELD.get(name, (None, None))
+        if latest and latest == held and number(latest) > number(pinned):
+            print(f"ok {name} : {pinned}, {latest} écartée ({reason})")
+        elif latest and number(latest) > number(pinned):
             print(f"-> {name} : {pinned} figée, {latest} disponible ({path})")
             late = True
         else:
