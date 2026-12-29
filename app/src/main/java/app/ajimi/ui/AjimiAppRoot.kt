@@ -268,6 +268,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             composable<RestaurantEditRoute> { entry ->
                 val editing = entry.toRoute<RestaurantEditRoute>().id != null
                 RestaurantEditScreen(
+                    onOpen = entry::openRestaurant,
                     onLeave = entry::leave,
                     onSaved = { id ->
                         // Après une création, on arrive sur la fiche ; après une modification, on y revient.

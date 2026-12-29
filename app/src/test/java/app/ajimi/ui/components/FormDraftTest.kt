@@ -17,6 +17,8 @@ import app.ajimi.data.UndoInbox
 import app.ajimi.data.VisitRepository
 import app.ajimi.data.geo.AddressSearch
 import app.ajimi.data.geo.CurrentLocation
+import app.ajimi.data.places.GooglePlaceLoader
+import app.ajimi.data.places.GooglePlaces
 import app.ajimi.data.receipt.ReceiptReader
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.restaurant.RestaurantFields
@@ -83,6 +85,7 @@ class FormDraftTest {
         inbox,
         AddressSearch(),
         CurrentLocation(context),
+        GooglePlaceLoader(GooglePlaces({ _, _, _ -> error("sans clé, rien ne part") }, null)) { null },
     )
 
     private val persons = PersonRepository(phone.db.personDao(), phone.session)

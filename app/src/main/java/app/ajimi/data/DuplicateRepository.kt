@@ -166,6 +166,6 @@ class DuplicateRepository @Inject constructor(
 
     private fun merged(kept: RestaurantEntity, other: RestaurantEntity) =
         RestaurantMerges.merge(kept.fields(), kept.placeId, other.fields(), other.placeId)
-
-    private fun RestaurantEntity.toCandidate() = DuplicateCandidate(id, name, sourceUrl, placeId, latitude, longitude)
 }
+
+internal fun RestaurantEntity.toCandidate() = DuplicateCandidate(id, name, sourceUrl, placeId, latitude, longitude)

@@ -28,6 +28,8 @@ data class RestaurantDraft(
     val bookingUrl: String = "",
     /** Voir [Closures]. */
     val closures: List<String> = emptyList(),
+    /** Pour une nouvelle fiche seulement : l'identifiant Google du lieu, voir [GooglePlace]. */
+    val placeId: String = "",
 )
 
 /** Une fiche nettoyée et bornée, prête à être écrite dans le journal. */
