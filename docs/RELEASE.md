@@ -23,6 +23,9 @@ Perdre cette clé oblige à désinstaller l'app (et donc à perdre les données 
 
 4. Protéger les tags `v*` (Settings → Rules → Rulesets, cible *Tag*) pour que personne d'autre ne puisse déclencher une release.
 
+5. Activer les **releases immuables** (Settings → General → Releases) : une release publiée ne change plus, ni ses fichiers ni son
+   tag. Une release ratée se corrige donc avec un nouveau numéro.
+
 ## À chaque version
 
 ```bash
@@ -31,8 +34,13 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-Le workflow `Release` relance la CI, construit l'APK **sans** les secrets, le signe dans l'environnement `release`,
-**l'ouvre sur un émulateur**, atteste sa provenance (sans la clé) puis publie la release avec :
+Le workflow `Release` contrôle d'abord le tag (`tools/release-check.sh`) : son commit doit être sur `main`, et sa version plus
+haute que toutes les autres. Sinon il s'arrête là, sans rien construire ni signer. Un tag refusé se supprime :
+`git push origin :refs/tags/vX.Y.Z`. Ce contrôle évite une erreur ; ce qui empêche quelqu'un d'autre de poser un tag, c'est la
+règle de l'étape 4.
+
+Il relance ensuite la CI, construit l'APK **sans** les secrets, le signe dans l'environnement `release`, **l'ouvre sur un
+émulateur**, atteste la provenance des fichiers (sans la clé) puis publie la release avec :
 
 - `ajimi-X.Y.Z.apk` ;
 - `ajimi-X.Y.Z.apk.sha256` ;
@@ -61,15 +69,16 @@ tools/smoke/smoke.py ajimi-X.Y.Z.apk /tmp/captures
 ## Vérifier qu'un APK sort bien de ce dépôt
 
 Chaque APK publié a une **attestation de provenance** GitHub (AJI-78) : une preuve publique, signée avec Sigstore,
-qu'il a été construit par le workflow `release.yml` de ce dépôt, à partir d'un tag donné. Avec la CLI GitHub :
+qu'il a été construit par le workflow `release.yml` de ce dépôt, à partir d'un tag donné. Depuis la v0.12.0, son inventaire
+(`.cdx.json`) et `latest.json` en ont une aussi (AJI-146). Avec la CLI GitHub :
 
 ```bash
 gh attestation verify ajimi-X.Y.Z.apk --repo mehdiAberkane/ajimi
 ```
 
 La commande affiche le dépôt, le workflow et le commit d'origine. Elle échoue si l'APK a été modifié, même d'un
-octet, ou s'il ne vient pas de ce dépôt. Le workflow la lance lui-même avant de publier, sur l'APK et sur une copie
-modifiée qui doit être refusée.
+octet, ou s'il ne vient pas de ce dépôt. Le workflow la lance lui-même avant de publier, sur chaque fichier attesté et sur
+une copie modifiée de l'APK, qui doit être refusée.
 
 L'attestation complète l'empreinte `.sha256` et la vérification de signature faite par l'app : l'empreinte prouve que
 le fichier n'a pas changé depuis la release, l'attestation dit d'où il vient.

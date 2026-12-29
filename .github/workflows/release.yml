@@ -1,6 +1,8 @@
 # Publie une release quand on pousse un tag vX.Y.Z : APK signé, latest.json (lu par le bouton
 # « Vérifier les mises à jour » de l'app), son SHA-256 et l'inventaire des bibliothèques livrées (SBOM).
 #
+# « guard » refuse d'abord un tag posé hors de main, ou dont la version ne monte pas (AJI-146).
+#
 # Sécurité de la clé de signature (AJI-41) :
 # - Actions épinglées par SHA de commit ; pas de cache Gradle restauré.
 # - Deux jobs, deux machines : « build » exécute Gradle et tout le code tiers, SANS environnement ni
@@ -8,7 +10,7 @@
 #   ses dépendances (ni checkout, ni Gradle) : il vérifie l'empreinte, aligne, signe et publie.
 #   Une dépendance compromise ne tourne donc jamais sur la machine qui reçoit la clé.
 # - « smoke », sans la clé ni droit d'écriture, ouvre l'APK signé sur un émulateur : s'il plante, rien n'est publié (AJI-147).
-# - « publish », sans la clé, atteste la provenance de l'APK signé (AJI-78) puis publie la release :
+# - « publish », sans la clé, atteste la provenance de tous les fichiers (AJI-78, AJI-146) puis publie la release :
 #   `gh attestation verify ajimi-X.Y.Z.apk --repo <dépôt>` prouve qu'il sort de ce workflow (docs/RELEASE.md).
 # - Le keystore vit uniquement dans l'environnement GitHub « release » (à restreindre aux tags v*.*.*).
 name: Release
@@ -21,7 +23,26 @@ on:
 permissions: {}
 
 jobs:
+  guard:
+    name: Contrôler le tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Toutes les branches et tous les tags, pour comparer.
+          fetch-depth: 0
+
+      - name: Le commit est sur main et la version monte
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: tools/release-check.sh "$TAG_NAME"
+
   checks:
+    needs: guard
     # La syntaxe « $/ » conseillée par zizmor ne se vérifie qu'en publiant : on garde « ./ », éprouvé.
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
     permissions:
@@ -113,6 +134,7 @@ jobs:
     permissions: {}
     outputs:
       sha256: ${{ steps.latest.outputs.sha256 }}
+      sums: ${{ steps.latest.outputs.sums }}
     steps:
       # Pas de checkout : rien du dépôt ni de ses dépendances ne s'exécute ici.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -178,6 +200,8 @@ jobs:
             '{version: $version, versionCode: $versionCode, sha256: $sha256, apkUrl: $apkUrl, notes: $notes}' \
             > dist/latest.json
           cat dist/latest.json
+          # Pour « publish » : un autre job du workflow pourrait remplacer l'artefact.
+          { echo "sums<<FIN"; (cd dist && sha256sum -- *); echo "FIN"; } >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -240,22 +264,28 @@ jobs:
           name: dist
           path: dist
 
-      - name: Vérifier l'empreinte de l'APK signé reçu
+      - name: Vérifier l'empreinte des fichiers reçus
         env:
           EXPECTED: ${{ needs.sign.outputs.sha256 }}
+          SUMS: ${{ needs.sign.outputs.sums }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Empreinte attendue absente"; exit 1; }
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "::error::Version invalide"; exit 1; }
           echo "$EXPECTED  dist/ajimi-$VERSION.apk" | sha256sum -c -
+          # Les fichiers signés par « sign », tous et rien d'autre.
+          diff <(cd dist && sha256sum -- *) <(printf '%s\n' "$SUMS") || { echo "::error::Fichiers différents de ceux du job « sign »"; exit 1; }
 
       # Attestation publique (Sigstore), liée à ce dépôt, à ce workflow et à ce tag.
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/ajimi-${{ needs.build.outputs.version }}.apk
+          subject-path: |
+            dist/ajimi-${{ needs.build.outputs.version }}.apk
+            dist/ajimi-${{ needs.build.outputs.version }}.cdx.json
+            dist/latest.json
 
-      # La preuve doit tenir avant de publier : l'APK passe, une copie modifiée d'un octet échoue.
+      # La preuve doit tenir avant de publier : chaque fichier passe, une copie modifiée d'un octet échoue.
       - name: Vérifier l'attestation
         env:
           GH_TOKEN: ${{ github.token }}
@@ -264,7 +294,9 @@ jobs:
         run: |
           set -euo pipefail
           apk="dist/ajimi-$VERSION.apk"
-          gh attestation verify "$apk" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/release.yml"
+          for file in "$apk" "dist/ajimi-$VERSION.cdx.json" dist/latest.json; do
+            gh attestation verify "$file" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/release.yml"
+          done
           cp "$apk" "$RUNNER_TEMP/tampered.apk"
           printf 'x' >> "$RUNNER_TEMP/tampered.apk"
           if gh attestation verify "$RUNNER_TEMP/tampered.apk" --repo "$REPO" > /dev/null 2>&1; then
