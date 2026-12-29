@@ -4,10 +4,13 @@ import android.content.Context
 import android.text.format.DateFormat
 import app.ajimi.domain.geo.Nearby
 import app.ajimi.domain.restaurant.Ranking
+import app.ajimi.domain.visit.Foreign
 import app.ajimi.domain.visit.Money
+import java.text.NumberFormat
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Currency
 import java.util.Locale
 
 /**
@@ -37,8 +40,20 @@ object Shown {
     /** « 38,50 € », ou « 38.50 € » en anglais. */
     fun money(cents: Long): String = AppLanguage.decimal(Money.format(cents))
 
+    /** « 12 000 JPY » ou « ¥12,000 » : le montant payé sur place (AJI-161), sans centimes s'il n'y en a pas. */
+    fun local(foreign: Foreign): String {
+        val decimals = if (foreign.localCents % 100 == 0L) 0 else 2
+        return NumberFormat.getCurrencyInstance(AppLanguage.locale).apply {
+            runCatching { currency = Currency.getInstance(foreign.currency) }
+            minimumFractionDigits = decimals
+            maximumFractionDigits = decimals
+        }.format(foreign.localCents / 100.0)
+    }
+
     /** Pour pré-remplir le champ : les deux écritures y sont comprises. */
     fun moneyInput(cents: Long?): String = AppLanguage.decimal(Money.input(cents))
+
+    fun rateInput(perEuro: Double): String = AppLanguage.decimal(Foreign.rateInput(perEuro))
 
     fun distance(km: Double, approximate: Boolean): String = AppLanguage.decimal(Nearby.label(km, approximate))
 

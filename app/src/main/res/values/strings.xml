@@ -373,6 +373,13 @@
     <string name="visit_price">Prix payé (€)</string>
     <string name="visit_price_help">Facultatif : le total de l\'addition.</string>
     <string name="visit_price_error">Montant invalide. Écris-le comme 42 ou 38,50.</string>
+    <string name="visit_price_in">Prix payé (%1$s)</string>
+    <string name="visit_price_abroad">%1$s (%2$s)</string>
+    <string name="currency_other">En euros · changer de devise</string>
+    <string name="currency_rate">1 € = … %1$s</string>
+    <string name="currency_rate_help">Le taux du jour, à la main. Budget et statistiques comptent en euros.</string>
+    <string name="currency_rate_error">Taux nécessaire : combien pour 1 € ? Par exemple 160 ou 0,94.</string>
+    <string name="currency_euros">Soit %1$s</string>
     <string name="receipt_camera">Photographier le ticket</string>
     <string name="receipt_gallery">Ticket depuis la galerie</string>
     <string name="receipt_reading">Lecture du ticket…</string>

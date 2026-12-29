@@ -53,9 +53,17 @@ object VisitDate {
 }
 
 /** [comment] est commun à tous les membres ; [opinion] est l'avis de celui qui écrit (AJI-164). */
-data class VisitDraft(val dateEpochDay: Long, val price: String = "", val comment: String = "", val opinion: String = "")
+data class VisitDraft(
+    val dateEpochDay: Long,
+    val price: String = "",
+    val comment: String = "",
+    val opinion: String = "",
+    /** La devise de [price] (AJI-161), vide pour l'euro, et combien d'unités font 1 €. */
+    val currency: String = "",
+    val rate: String = "",
+)
 
-/** [partySize] : combien à table, [invitedBy] : l'id du membre ou de la personne qui a invité, vide si personne (AJI-102). */
+/** [pricePaidCents] : toujours en euros. [foreign] : ce qu'on a payé sur place (AJI-161). [partySize] : combien à table, [invitedBy] : l'id du membre ou de la personne qui a invité, vide si personne (AJI-102). */
 data class VisitFields(
     val dateEpochDay: Long,
     val pricePaidCents: Long?,
@@ -63,10 +71,11 @@ data class VisitFields(
     val opinion: String = "",
     val partySize: Int? = null,
     val invitedBy: String = "",
+    val foreign: Foreign? = null,
 )
 
 /** De haut en bas de l'écran : le premier est celui qu'on montre. */
-enum class VisitError { FUTURE_DATE, INVALID_PRICE, OPINION_TOO_LONG, TOO_LONG }
+enum class VisitError { FUTURE_DATE, INVALID_PRICE, INVALID_RATE, OPINION_TOO_LONG, TOO_LONG }
 
 object VisitForm {
     const val COMMENT_MAX = 2000
@@ -81,13 +90,26 @@ object VisitForm {
     fun validate(draft: VisitDraft, today: Long): Result {
         val errors = mutableSetOf<VisitError>()
         if (draft.dateEpochDay > today + 1) errors += VisitError.FUTURE_DATE
-        val price = Money.parse(draft.price)
-        if (price == null) errors += VisitError.INVALID_PRICE
+        val abroad = draft.currency.isNotEmpty() && draft.price.isNotBlank()
+        val foreign = if (abroad) foreign(draft) else null
+        val price = if (abroad) foreign?.let { Money.Parsed(it.euroCents) } else Money.parse(draft.price)
+        when {
+            abroad && Foreign.parseAmount(draft.price) == null -> errors += VisitError.INVALID_PRICE
+            abroad && foreign == null -> errors += VisitError.INVALID_RATE
+            price == null || (price.cents ?: 0) > Money.MAX_CENTS -> errors += VisitError.INVALID_PRICE
+        }
         val comment = RestaurantForm.text(draft.comment)
         if (comment.length > COMMENT_MAX) errors += VisitError.TOO_LONG
         val opinion = RestaurantForm.text(draft.opinion)
         if (opinion.length > OPINION_MAX) errors += VisitError.OPINION_TOO_LONG
         if (errors.isNotEmpty()) return Result.Invalid(errors)
-        return Result.Valid(VisitFields(draft.dateEpochDay, price!!.cents, comment, opinion))
+        return Result.Valid(VisitFields(draft.dateEpochDay, price!!.cents, comment, opinion, foreign = foreign))
     }
+
+    private fun foreign(draft: VisitDraft): Foreign? =
+        Foreign.of(draft.currency, Foreign.parseAmount(draft.price), Foreign.parseRate(draft.rate))
+
+    /** Le prix saisi, en centimes d'euro ; `null` s'il est vide ou illisible. */
+    fun euroCents(draft: VisitDraft): Long? =
+        if (draft.currency.isEmpty()) Money.parse(draft.price)?.cents else foreign(draft)?.euroCents?.takeIf { it <= Money.MAX_CENTS }
 }

@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey
 import app.ajimi.domain.hours.Closures
 import app.ajimi.domain.person.Diets
 import app.ajimi.domain.restaurant.PlaceStatus
+import app.ajimi.domain.visit.Foreign
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
@@ -73,7 +74,13 @@ data class VisitEntity(
     val partySize: Int? = null,
     /** L'id du membre ou de la personne qui a invité, vide si personne (AJI-102). */
     @ColumnInfo(defaultValue = "") val invitedBy: String = "",
-)
+    /** Payée dans une autre devise (AJI-161) : son code, le montant sur place et le taux. [pricePaidCents] reste en euros. */
+    @ColumnInfo(defaultValue = "") val currency: String = "",
+    val localPriceCents: Long? = null,
+    val perEuro: Double? = null,
+) {
+    val foreign: Foreign? get() = Foreign.of(currency, localPriceCents, perEuro)
+}
 
 @Serializable
 @Entity(tableName = "dish", indices = [Index("visitId")])

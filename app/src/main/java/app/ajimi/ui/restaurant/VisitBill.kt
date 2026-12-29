@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.ajimi.R
 import app.ajimi.domain.person.PersonName
 import app.ajimi.domain.visit.Bill
-import app.ajimi.domain.visit.Money
+import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.components.Shown
 import app.ajimi.ui.components.SpokenText
 import kotlinx.serialization.Serializable
@@ -50,7 +50,7 @@ internal fun inviterOf(id: String, people: Map<String, String>): Inviter? = when
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun VisitBill(state: VisitEditState, onInviter: (Inviter?) -> Unit, onParty: (Int) -> Unit) {
-    val price = Money.parse(state.draft.price)?.cents
+    val price = VisitForm.euroCents(state.draft)
     val choices = inviterChoices(state.members, state.people, state.inviter)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (choices.size > 1 || state.inviter != null) {

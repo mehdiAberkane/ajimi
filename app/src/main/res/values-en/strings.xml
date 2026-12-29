@@ -351,6 +351,13 @@
     <string name="visit_price">Price paid (€)</string>
     <string name="visit_price_help">Optional: the total of the bill.</string>
     <string name="visit_price_error">Invalid amount. Write it as 42 or 38.50.</string>
+    <string name="visit_price_in">Price paid (%1$s)</string>
+    <string name="visit_price_abroad">%1$s (%2$s)</string>
+    <string name="currency_other">In euros · change currency</string>
+    <string name="currency_rate">1 € = … %1$s</string>
+    <string name="currency_rate_help">Today’s rate, typed by hand. Budget and statistics count in euros.</string>
+    <string name="currency_rate_error">A rate is needed: how much for 1 €? For example 160 or 0.94.</string>
+    <string name="currency_euros">That is %1$s</string>
     <string name="receipt_camera">Photograph the receipt</string>
     <string name="receipt_gallery">Receipt from the gallery</string>
     <string name="receipt_reading">Reading the receipt…</string>
