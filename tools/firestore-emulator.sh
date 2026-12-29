@@ -21,7 +21,7 @@ verify() { echo "$sha256  $1" | "${sha256check[@]}" > /dev/null; }
 
 if [ ! -f "$jar" ]; then
   mkdir -p "$cache"
-  curl -sSfL -o "$jar.part" "https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v$version.jar"
+  curl -sSfL --retry 4 --retry-all-errors -o "$jar.part" "https://storage.googleapis.com/firebase-preview-drop/emulator/cloud-firestore-emulator-v$version.jar"
   verify "$jar.part"
   mv "$jar.part" "$jar"
 fi
