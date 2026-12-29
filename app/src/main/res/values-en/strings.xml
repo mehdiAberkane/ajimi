@@ -49,6 +49,13 @@
         <item quantity="one">You haven’t been back to %2$s (%3$s/10) for more than a year.</item>
         <item quantity="other">You haven’t been back to %2$s (%3$s/10) for more than %1$d years.</item>
     </plurals>
+    <string name="years_ago_setting">Memories of the day</string>
+    <string name="years_ago_explain">At most once a day, a restaurant where you were on this same day in another year.</string>
+    <string name="years_ago_title">A memory</string>
+    <plurals name="years_ago">
+        <item quantity="one">A year ago, you were at %2$s.</item>
+        <item quantity="other">%1$d years ago, you were at %2$s.</item>
+    </plurals>
     <string name="notify_channel">Notebook changes</string>
     <string name="notify_channel_description">Entries added or changed by the other members.</string>
     <plurals name="notify_added">
@@ -692,6 +699,16 @@
         <item quantity="other">%1$d undated visits aren’t in any year.</item>
     </plurals>
     <string name="year_share">Share as an image</string>
+    <string name="memories_title">Memories</string>
+    <string name="memories_explain">All the photos of the notebook, by month, by restaurant or by list.</string>
+    <string name="memories_empty">The photos added to visits and restaurants will show up here.</string>
+    <string name="memories_by_month">By month</string>
+    <string name="memories_by_place">By place</string>
+    <string name="memories_by_list">By list</string>
+    <string name="memories_no_list">In no list</string>
+    <string name="memories_open_visit">See the visit</string>
+    <string name="memories_open_place">See the place</string>
+    <string name="photo_position">%1$d of %2$d</string>
     <string name="stats_title">Statistics</string>
     <string name="stats_explain">The notebook in figures: restaurants, scores, budget, cuisines, top 10.</string>
     <string name="stats_empty">No visit yet: statistics will come with the first ones.</string>

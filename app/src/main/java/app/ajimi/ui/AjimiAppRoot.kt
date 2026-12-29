@@ -44,6 +44,7 @@ import app.ajimi.ui.cuisine.CuisinesScreen
 import app.ajimi.ui.duplicate.DuplicatesScreen
 import app.ajimi.ui.lists.ThemeListsScreen
 import app.ajimi.ui.map.MapScreen
+import app.ajimi.ui.memories.MemoriesScreen
 import app.ajimi.ui.navigation.AchievementsRoute
 import app.ajimi.ui.navigation.AppearanceRoute
 import app.ajimi.ui.navigation.BackupRoute
@@ -53,6 +54,7 @@ import app.ajimi.ui.navigation.DevicesRoute
 import app.ajimi.ui.navigation.DishEditRoute
 import app.ajimi.ui.navigation.DuplicatesRoute
 import app.ajimi.ui.navigation.MapRoute
+import app.ajimi.ui.navigation.MemoriesRoute
 import app.ajimi.ui.navigation.NearbyRoute
 import app.ajimi.ui.navigation.OutingEditRoute
 import app.ajimi.ui.navigation.PeopleRoute
@@ -128,6 +130,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(TrashRoute::class) -> R.string.trash_title
         destination.has(DevicesRoute::class) -> R.string.devices_title
         destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
+        destination.has(MemoriesRoute::class) -> R.string.memories_title
         destination.has(StatsRoute::class) -> R.string.stats_title
         destination.has(NearbyRoute::class) -> R.string.nearby_title
         destination.has(AchievementsRoute::class) -> R.string.achievements_title
@@ -218,6 +221,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                     onDuplicates = { entry.go(DuplicatesRoute) },
                     onTrash = { entry.go(TrashRoute) },
                     onImport = { entry.go(TakeoutImportRoute) },
+                    onMemories = { entry.go(MemoriesRoute) },
                     onStats = { entry.go(StatsRoute) },
                     onAchievements = { entry.go(AchievementsRoute) },
                     onBackup = { entry.go(BackupRoute) },
@@ -226,6 +230,9 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                 )
             }
             composable<AchievementsRoute> { AchievementsScreen() }
+            composable<MemoriesRoute> { entry ->
+                MemoriesScreen(onOpen = { id, visitId -> entry.go(RestaurantRoute(id, visitId)) })
+            }
             composable<StatsRoute> { entry -> StatsScreen(onOpen = entry::openRestaurant) }
             composable<TakeoutImportRoute> { entry ->
                 TakeoutImportScreen(onDuplicates = { entry.go(DuplicatesRoute) })
