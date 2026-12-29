@@ -725,6 +725,17 @@
         <item quantity="many">%1$d photos n\'y sont pas : pas encore reçues sur ce téléphone, ou au-delà des %2$d que prend un livret.</item>
         <item quantity="other">%1$d photos n\'y sont pas : pas encore reçues sur ce téléphone, ou au-delà des %2$d que prend un livret.</item>
     </plurals>
+    <string name="years_title">D\'une année à l\'autre</string>
+    <string name="years_current">%1$d · en cours</string>
+    <string name="years_no_visit">Aucune visite</string>
+    <string name="years_score">Note moyenne : %1$s/10</string>
+    <string name="years_budget">Budget</string>
+    <string name="years_budget_note">Le budget ne compte que les visites avec un prix.</string>
+    <plurals name="years_undated">
+        <item quantity="one">%1$d visite sans date n\'est dans aucune année.</item>
+        <item quantity="many">%1$d visites sans date ne sont dans aucune année.</item>
+        <item quantity="other">%1$d visites sans date ne sont dans aucune année.</item>
+    </plurals>
     <string name="year_share">Partager en image</string>
     <string name="stats_title">Statistiques</string>
     <string name="stats_explain">Le carnet en chiffres : restos, notes, budget, cuisines, top 10.</string>

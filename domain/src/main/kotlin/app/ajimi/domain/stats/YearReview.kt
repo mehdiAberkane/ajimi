@@ -34,6 +34,26 @@ data class YearReview(
     val averageSpendCents: Long? get() = if (pricedVisits == 0) null else Math.round(totalSpentCents.toDouble() / pricedVisits)
 }
 
+/** Une année face aux autres (AJI-167). */
+data class YearLine(
+    val year: Int,
+    val visits: Int,
+    val restaurants: Int,
+    val discoveries: Int,
+    val totalSpentCents: Long,
+    val pricedVisits: Int,
+    /** Moyenne des notes de visite de l'année, tous membres ; `null` sans note. */
+    val averageScore: Double?,
+) {
+    val averageSpendCents: Long? get() = if (pricedVisits == 0) null else Math.round(totalSpentCents.toDouble() / pricedVisits)
+}
+
+/**
+ * @param lines de la plus récente à la plus ancienne, sans trou : une année sans visite y est, à zéro.
+ * @param undated les visites sans date, dans aucune année.
+ */
+data class YearComparison(val lines: List<YearLine> = emptyList(), val undated: Int = 0)
+
 object YearReviewCalculator {
     const val TOP_SIZE = 5
 
@@ -41,6 +61,30 @@ object YearReviewCalculator {
 
     /** Les années qui ont au moins une visite datée, de la plus récente à la plus ancienne. */
     fun years(visits: List<StatVisit>): List<Int> = visits.mapNotNull(::year).distinct().sortedDescending()
+
+    /** Toutes les années, de la première visite datée à la dernière. */
+    fun compare(visits: List<StatVisit>): YearComparison {
+        val byYear = visits.groupBy(::year)
+        val undated = byYear[null].orEmpty()
+        val known = byYear.keys.filterNotNull()
+        if (known.isEmpty()) return YearComparison(undated = undated.size)
+        val seen = undated.mapTo(HashSet()) { it.restaurantId }
+        val lines = (known.min()..known.max()).map { year ->
+            val inYear = byYear[year].orEmpty()
+            val places = inYear.mapTo(HashSet()) { it.restaurantId }
+            val priced = inYear.mapNotNull { it.pricePaidCents }
+            YearLine(
+                year = year,
+                visits = inYear.size,
+                restaurants = places.size,
+                discoveries = places.count(seen::add),
+                totalSpentCents = priced.sum(),
+                pricedVisits = priced.size,
+                averageScore = Score.average(inYear.flatMap { it.scores.values }),
+            )
+        }
+        return YearComparison(lines.reversed(), undated.size)
+    }
 
     /**
      * Le bilan de [year]. Les visites sans date (importées) n'y entrent pas : on ne sait pas de quelle année elles sont.

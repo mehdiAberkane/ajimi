@@ -8,6 +8,7 @@ import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
 import app.ajimi.domain.restaurant.RestaurantShare
+import app.ajimi.domain.stats.YearLine
 import app.ajimi.ui.restaurant.ShareColors
 import app.ajimi.ui.restaurant.ShareRestaurant
 import kotlinx.coroutines.flow.first
@@ -114,6 +115,17 @@ class YearReviewStateTest {
         val bitmap = YearReviewText.render(context, review, ShareColors(0, 1, 2, 3, 4))
         assertEquals(1080, bitmap.width)
         assertTrue(bitmap.height > 600)
+    }
+
+    @Test
+    fun `each year reads as a line, the current one marked as unfinished`() = runTest {
+        fill()
+        val lines = state().comparison.lines
+        assertEquals(listOf("2026 · en cours", "2025"), lines.map { YearLineText.title(context, it, 2026) })
+        assertEquals("2 visites · 2 restos, dont 1 découverte", YearLineText.details(context, lines[0]).first())
+        assertEquals("Note moyenne : 8/10", YearLineText.details(context, lines[0]).last())
+        assertEquals(3, YearLineText.details(context, lines[1]).size)
+        assertEquals(listOf("Aucune visite"), YearLineText.details(context, YearLine(2027, 0, 0, 0, 0, 0, null)))
     }
 
     @Test

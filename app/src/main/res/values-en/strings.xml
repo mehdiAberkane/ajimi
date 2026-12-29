@@ -674,6 +674,16 @@
         <item quantity="one">%1$d photo isn’t in it: not received on this phone yet, or beyond the %2$d a booklet can hold.</item>
         <item quantity="other">%1$d photos aren’t in it: not received on this phone yet, or beyond the %2$d a booklet can hold.</item>
     </plurals>
+    <string name="years_title">Year by year</string>
+    <string name="years_current">%1$d · so far</string>
+    <string name="years_no_visit">No visits</string>
+    <string name="years_score">Average score: %1$s/10</string>
+    <string name="years_budget">Budget</string>
+    <string name="years_budget_note">The budget only counts visits with a price.</string>
+    <plurals name="years_undated">
+        <item quantity="one">%1$d undated visit isn’t in any year.</item>
+        <item quantity="other">%1$d undated visits aren’t in any year.</item>
+    </plurals>
     <string name="year_share">Share as an image</string>
     <string name="stats_title">Statistics</string>
     <string name="stats_explain">The notebook in figures: restaurants, scores, budget, cuisines, top 10.</string>
