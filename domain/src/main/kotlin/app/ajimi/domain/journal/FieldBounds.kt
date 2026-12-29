@@ -11,6 +11,7 @@ import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.OutingTime
 import app.ajimi.domain.person.Diets
 import app.ajimi.domain.person.PersonName
+import app.ajimi.domain.photo.PhotoKind
 import app.ajimi.domain.restaurant.GooglePlace
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
@@ -161,6 +162,9 @@ object FieldBounds {
         EntityType.PERSON to mapOf("name" to Text(PersonName.MAX_LENGTH), "diets" to diets),
         EntityType.VISIT_PERSON to mapOf("visitId" to id, "personId" to id),
         EntityType.PHOTO to mapOf(
+            "restaurantId" to id,
+            // Pas de liste fermée : un genre ajouté plus tard ne doit pas faire refuser la photo.
+            "kind" to Text(PhotoKind.WIRE_MAX),
             "visitId" to id,
             "sha256" to Text(64, sha256),
             "width" to Whole(0..MAX_PHOTO_SIDE),

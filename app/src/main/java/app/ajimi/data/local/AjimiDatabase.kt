@@ -37,7 +37,7 @@ import androidx.room.migration.AutoMigrationSpec
         VisitOpinionEntity::class,
         NotebookSettingsEntity::class,
     ],
-    version = 21,
+    version = 22,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -60,6 +60,7 @@ import androidx.room.migration.AutoMigrationSpec
         AutoMigration(from = 18, to = 19),
         AutoMigration(from = 19, to = 20),
         AutoMigration(from = 20, to = 21),
+        AutoMigration(from = 21, to = 22),
     ],
 )
 @TypeConverters(Converters::class)

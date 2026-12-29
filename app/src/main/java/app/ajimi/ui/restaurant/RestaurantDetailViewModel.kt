@@ -33,6 +33,7 @@ import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.domain.photo.PhotoKind
 import app.ajimi.domain.visit.Bill
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Score
@@ -176,6 +177,10 @@ class RestaurantDetailViewModel @Inject constructor(
         shortcuts.opened(id)
     }
 
+    /** Les photos de la fiche, sans visite (AJI-160). */
+    val placePhotos: StateFlow<List<PhotoEntity>> = photos.observeOfPlace(id)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Demandé une fois à l'ouverture de l'écran (et si le Place ID change), jamais écrit en base (AJI-106). */
     @OptIn(ExperimentalCoroutinesApi::class)
     val google: StateFlow<GoogleInfo> = repository.observe(id)
@@ -262,6 +267,10 @@ class RestaurantDetailViewModel @Inject constructor(
     /** @param onDone reçoit faux si l'image n'a pas pu être lue. */
     fun addPhoto(visitId: String, uri: Uri, onDone: (Boolean) -> Unit) {
         viewModelScope.launch { onDone(photos.add(visitId, uri)) }
+    }
+
+    fun addPlacePhoto(kind: PhotoKind, uri: Uri, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch { onDone(photos.addToPlace(id, kind, uri)) }
     }
 
     fun deletePhoto(photoId: String) {

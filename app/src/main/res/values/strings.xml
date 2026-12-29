@@ -797,6 +797,12 @@
     <string name="dish_delete_title">Supprimer ce plat ?</string>
     <string name="dish_delete_body">Il disparaîtra du carnet, avec ses notes, sur tous les téléphones. Tu peux le restaurer pendant 30 jours (Réglages → Corbeille).</string>
     <string name="photo">Photo</string>
+    <string name="place_photo_add">Photo du resto</string>
+    <string name="place_photo_help">Sans visite : la devanture ou la salle illustre le resto dans les listes.</string>
+    <string name="place_photo_gallery">Depuis la galerie</string>
+    <string name="photo_kind_place">Lieu</string>
+    <string name="photo_kind_menu">Carte</string>
+    <string name="photo_kind_dish">Plat</string>
     <string name="photo_pending">Photo pas encore arrivée : elle viendra avec la prochaine synchro.</string>
     <string name="photo_gallery">Ajouter une photo</string>
     <string name="photo_camera">Prendre une photo</string>

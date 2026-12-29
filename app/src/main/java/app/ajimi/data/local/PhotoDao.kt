@@ -26,6 +26,10 @@ interface PhotoDao {
     )
     fun observeForRestaurant(restaurantId: String): Flow<List<PhotoEntity>>
 
+    /** Celles de la fiche elle-même, sans visite (AJI-160). */
+    @Query("SELECT * FROM photo WHERE restaurantId = :restaurantId AND deletedAt IS NULL ORDER BY createdAt")
+    fun observeOfPlace(restaurantId: String): Flow<List<PhotoEntity>>
+
     /** Les photos qui servent encore. Une visite ou un resto pas encore reçu ne compte pas comme supprimé. */
     @Query("SELECT DISTINCT p.sha256 $STILL_USED")
     suspend fun referencedHashes(): List<String>
@@ -55,7 +59,8 @@ interface PhotoDao {
 
     companion object {
         const val STILL_USED = """
-            FROM photo p LEFT JOIN visit v ON v.id = p.visitId LEFT JOIN restaurant r ON r.id = v.restaurantId
+            FROM photo p LEFT JOIN visit v ON v.id = p.visitId 
+                LEFT JOIN restaurant r ON r.id = CASE WHEN p.restaurantId <> '' THEN p.restaurantId ELSE v.restaurantId END
             WHERE p.deletedAt IS NULL AND v.deletedAt IS NULL AND r.deletedAt IS NULL
         """
     }

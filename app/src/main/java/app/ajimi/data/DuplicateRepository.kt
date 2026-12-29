@@ -123,6 +123,7 @@ class DuplicateRepository @Inject constructor(
     private suspend fun moves(from: String, into: String, now: Long): List<suspend () -> Unit> = buildList {
         val target = mapOf("restaurantId" to JsonPrimitive(into))
         dao.visits(from).forEach { add { session.patch(EntityType.VISIT, it, target) } }
+        dao.photos(from).forEach { add { session.patch(EntityType.PHOTO, it, target) } }
         dao.outings(from).forEach { add { session.patch(EntityType.OUTING, it, target) } }
         // L'id d'une envie ou d'un rangement contient celui du resto : on en écrit un autre, et on retire l'ancien.
         dao.wishes(from).forEach { wish ->

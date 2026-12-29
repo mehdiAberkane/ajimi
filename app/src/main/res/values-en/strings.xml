@@ -744,6 +744,12 @@
     <string name="dish_delete_title">Delete this dish?</string>
     <string name="dish_delete_body">It will disappear from the notebook, with its scores, on all phones. You can restore it for 30 days (Settings → Bin).</string>
     <string name="photo">Photo</string>
+    <string name="place_photo_add">Photo of the place</string>
+    <string name="place_photo_help">No visit needed: the storefront or the room stands for the place in the lists.</string>
+    <string name="place_photo_gallery">From the gallery</string>
+    <string name="photo_kind_place">Place</string>
+    <string name="photo_kind_menu">Menu</string>
+    <string name="photo_kind_dish">Dish</string>
     <string name="photo_pending">Photo not here yet: it will come with the next sync.</string>
     <string name="photo_gallery">Add a photo</string>
     <string name="photo_camera">Take a photo</string>
