@@ -3,10 +3,10 @@
 #   tools/firestore-emulator.sh ./gradlew :sync:firestoreTest
 # L'émulateur est le jar officiel de Google, vérifié par son empreinte et gardé dans le cache de l'outil
 # Firebase. Le jar seul évite d'installer firebase-tools et ses centaines de paquets npm. Il tourne en local,
-# sans compte ni projet. Version et empreinte : src/emulator/downloadableEmulatorInfo.json de firebase-tools 15.39.0.
+# sans compte ni projet. Version et empreinte : src/emulator/downloadableEmulatorInfo.json de firebase-tools 16.0.1.
 set -euo pipefail
-version=1.22.0
-sha256=9b6498b7f62714d67f48f59b3818883cd682dbcd46b9f59511de81c97bb5166c
+version=1.23.0
+sha256=05fc86a1b77fd2c2cb145b54a23755a48fdd990699aff2916b8d560bff55867a
 port="${FIRESTORE_EMULATOR_PORT:-8185}"
 
 [ $# -gt 0 ] || { echo "Usage : $0 <commande>" >&2; exit 2; }

@@ -1,0 +1,31 @@
+name: Outils à mettre à jour
+
+# Le premier du mois (AJI-149) : les outils figés à la main, que Dependabot ne suit pas, ont-ils une version plus
+# récente ? Un échec est ce rappel, que GitHub envoie par e-mail. Il ne bloque aucune PR. Rien n'est changé.
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tools-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  updates:
+    name: Outils hors de Dependabot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Comparer aux versions publiées
+        run: python3 tools/tool-updates.py
+        env:
+          # Lecture seule : évite la limite de requêtes anonymes de l'API GitHub.
+          GITHUB_TOKEN: ${{ github.token }}

@@ -1,4 +1,6 @@
 version: 2
+# Pas de « pip » : Dependabot ne sait pas régénérer tools/mobsfscan-requirements.txt (voir le .in). Ces paquets et les
+# binaires figés à la main sont suivis par tools/tool-updates.py, chaque mois (AJI-149).
 updates:
   - package-ecosystem: gradle
     directory: /

@@ -4,4 +4,4 @@
 semgrep==1.189.0
 mcp>=1.30.0,<2
 pyjwt[crypto]>=2.15.0,<3
-wcmatch>=11.2,<12
+wcmatch>=13,<14
