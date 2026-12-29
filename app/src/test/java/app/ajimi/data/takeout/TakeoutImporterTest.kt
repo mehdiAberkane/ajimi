@@ -108,6 +108,7 @@ class TakeoutImporterTest {
                 openingHours = "Mo-Fr 12:00-14:30", status = PlaceStatus.WORKS,
                 phone = "+33 4 00 00 00 00", bookingUrl = "https://exemple.test/r",
                 closures = listOf("2027-08-01/2027-08-15", "2027-12-24/2027-12-24"),
+                diets = listOf("gluten_free", "vegan"),
             ),
             RestaurantFields("=Pizza", "1 rue B", "", "", null, emptyList(), "", ""),
             RestaurantFields("=Pizza", "2 rue C", "", "", null, emptyList(), "", ""),

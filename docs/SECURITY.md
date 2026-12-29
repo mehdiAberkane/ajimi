@@ -36,7 +36,11 @@ Pas d'`SCHEDULE_EXACT_ALARM` : un rappel peut arriver quelques minutes en retard
 Retirées ou évitées :
 - `FOREGROUND_SERVICE` (ajoutée par WorkManager, inutilisée) : retirée du manifeste fusionné.
 - Pas de permission de stockage : photos via le sélecteur de photos d'Android ; appareil photo via un fichier temporaire partagé par `FileProvider`, sans permission `CAMERA`.
-- Pas d'accès aux contacts : le carnet de personnes ne contient que des prénoms saisis à la main.
+- Pas d'accès aux contacts : le carnet de personnes ne contient que des prénoms saisis à la main, et leurs régimes.
+- **Régimes et contraintes** (AJI-163) : « végétarien », « sans gluten », « halal »… peuvent dire la santé ou la religion de
+  quelqu'un. Ils sont facultatifs, choisis dans une liste fermée, sans texte libre, et ne servent qu'à « Ce soir ? », sur le
+  téléphone. Ils suivent le sort du reste du carnet : chiffrés avant l'envoi avec Firebase, lisibles par qui ouvre le
+  dossier partagé si l'on synchronise par un dossier. Le tableur de la sauvegarde ne contient que ceux des restos, pas ceux des personnes.
 
 Composants exposés : `MainActivity` (lanceur, lien `ajimi://join`, partage de texte), et ceux de
 WorkManager et ProfileInstaller, protégés par des permissions système (`BIND_JOB_SERVICE`, `DUMP`).

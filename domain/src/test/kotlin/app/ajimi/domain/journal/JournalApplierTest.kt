@@ -394,6 +394,10 @@ class JournalApplierTest {
             EntityType.RESTAURANT to buildJsonObject { put("closures", "2027-08-01/2027-08-15") },
             EntityType.RESTAURANT to buildJsonObject { put("closures", JsonArray(listOf(JsonPrimitive("tout le mois d'août")))) },
             EntityType.RESTAURANT to buildJsonObject { put("closures", JsonArray(List(21) { JsonPrimitive("2027-08-01/2027-08-15") })) },
+            EntityType.RESTAURANT to buildJsonObject { put("diets", "vegan") },
+            EntityType.RESTAURANT to buildJsonObject { put("diets", JsonArray(listOf(JsonPrimitive("Végan !")))) },
+            EntityType.PERSON to buildJsonObject { put("diets", JsonArray(List(21) { JsonPrimitive("vegan") })) },
+            EntityType.PERSON to buildJsonObject { put("diets", JsonArray(listOf(JsonPrimitive("x".repeat(31))))) },
             EntityType.VISIT to buildJsonObject { put("dateEpochDay", huge) },
             EntityType.VISIT to buildJsonObject { put("dateEpochDay", FieldBounds.FIRST_DAY - 1) },
             EntityType.VISIT to buildJsonObject { put("pricePaidCents", -5) },
@@ -530,7 +534,10 @@ class JournalApplierTest {
                 put("longitude", 180.0)
                 put("priceLevel", 4)
                 put("closures", JsonArray(List(20) { JsonPrimitive("2027-08-01/2027-08-15") }))
+                put("diets", JsonArray(listOf(JsonPrimitive("vegan"))))
             },
+            // Un régime ajouté par une version plus récente.
+            EntityType.PERSON to buildJsonObject { put("diets", JsonArray(listOf(JsonPrimitive("low_salt")))) },
             EntityType.PHOTO to buildJsonObject {
                 put("sha256", "a".repeat(64))
                 put("width", 1600)

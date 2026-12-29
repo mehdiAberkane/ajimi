@@ -43,6 +43,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
 import app.ajimi.domain.tonight.Tonight
@@ -51,6 +52,7 @@ import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.components.Shown
 import app.ajimi.ui.components.SpokenText
+import app.ajimi.ui.components.dietNames
 import app.ajimi.ui.components.spokenPrice
 import app.ajimi.ui.nearby.Locating
 import app.ajimi.ui.restaurant.priceLabel
@@ -133,6 +135,23 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel, radius: @C
         }
 
         radius()
+
+        if (state.guests.isNotEmpty()) {
+            Label(R.string.tonight_guests)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.guests.forEach { p ->
+                    val label = stringResource(R.string.tonight_guest, p.name, dietNames(p.diets)).takeIf {
+                        Diets.known(p.diets).isNotEmpty()
+                    }
+                    FilterChip(
+                        selected = p.id in f.guests,
+                        onClick = { viewModel.toggleGuest(p.id) },
+                        label = { Text(label ?: p.name) },
+                    )
+                }
+            }
+            if (state.unmarked > 0) Note(pluralStringResource(R.plurals.tonight_unmarked, state.unmarked, state.unmarked))
+        }
 
         Label(R.string.tonight_status)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,7 +236,7 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel, radius: @C
             }
         }
         if (state.people.isNotEmpty()) {
-            Label(R.string.visit_people)
+            Label(R.string.tonight_been_with)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.people.forEach { p ->
                     FilterChip(

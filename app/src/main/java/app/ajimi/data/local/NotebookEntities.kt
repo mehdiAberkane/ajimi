@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.ajimi.domain.hours.Closures
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.restaurant.PlaceStatus
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -47,6 +48,8 @@ data class RestaurantEntity(
     val deletedAt: Long? = null,
     /** Les jours de fermeture, « 2027-08-01/2027-08-15 » (AJI-97) : voir [Closures]. */
     @ColumnInfo(defaultValue = "[]") val closures: List<String> = emptyList(),
+    /** Les régimes auxquels il convient (AJI-163) : voir [Diets]. */
+    @ColumnInfo(defaultValue = "[]") val diets: List<String> = emptyList(),
 ) {
     val status: PlaceStatus get() = PlaceStatus.of(placeStatus)
 
@@ -124,7 +127,14 @@ data class VisitOpinionEntity(
 
 @Serializable
 @Entity(tableName = "person", indices = [Index("deletedAt")])
-data class PersonEntity(@PrimaryKey val id: String, val name: String = "", val createdAt: Long = 0, val deletedAt: Long? = null)
+data class PersonEntity(
+    @PrimaryKey val id: String,
+    val name: String = "",
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+    /** Ses régimes et contraintes (AJI-163) : voir [Diets]. */
+    @ColumnInfo(defaultValue = "[]") val diets: List<String> = emptyList(),
+)
 
 /** « Avec qui » : une personne présente à une visite. Id déduit de (visite, personne). */
 @Serializable

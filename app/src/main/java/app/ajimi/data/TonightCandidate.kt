@@ -26,5 +26,6 @@ internal fun RestaurantSummary.toCandidate(
     available = restaurant.status.isAvailable,
     listIds = listIds,
     closures = Closures.parse(restaurant.closures),
+    diets = restaurant.diets,
     position = PlacePosition.of(restaurant.latitude, restaurant.longitude, restaurant.sourceUrl),
 )

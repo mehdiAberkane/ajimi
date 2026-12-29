@@ -9,6 +9,7 @@ import app.ajimi.domain.lists.ThemeLists
 import app.ajimi.domain.notebook.MemberName
 import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.OutingTime
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.person.PersonName
 import app.ajimi.domain.restaurant.GooglePlace
 import app.ajimi.domain.restaurant.PhoneNumber
@@ -101,6 +102,9 @@ object FieldBounds {
     private val deletedAt = Whole(0..LAST_MILLIS, nullable = true)
     private val day = Whole(FIRST_DAY..LAST_DAY)
 
+    /** Pas de liste fermée : un régime ajouté plus tard ne doit pas faire refuser la fiche. */
+    private val diets = Texts(Diets.MAX_COUNT, Text(Diets.CODE_MAX, Diets.codePattern))
+
     private val common = mapOf("id" to id, "createdAt" to timestamp, "deletedAt" to deletedAt)
 
     private val rules: Map<EntityType, Map<String, Rule>> = mapOf(
@@ -124,6 +128,7 @@ object FieldBounds {
             "closures" to Texts(Closures.MAX_COUNT, Text(Closures.WIRE_LENGTH, Closures.wirePattern)),
             "priceLevel" to Whole(RestaurantForm.PRICE_MIN.toLong()..RestaurantForm.PRICE_MAX.toLong(), nullable = true),
             "tags" to Texts(Tags.MAX_COUNT, Text(Tags.MAX_LENGTH)),
+            "diets" to diets,
             "latitude" to Decimal(LatLng.LATITUDES),
             "longitude" to Decimal(LatLng.LONGITUDES),
         ),
@@ -148,7 +153,7 @@ object FieldBounds {
             "memberId" to id,
             "score" to Whole(Score.MIN.toLong()..Score.MAX.toLong()),
         ),
-        EntityType.PERSON to mapOf("name" to Text(PersonName.MAX_LENGTH)),
+        EntityType.PERSON to mapOf("name" to Text(PersonName.MAX_LENGTH), "diets" to diets),
         EntityType.VISIT_PERSON to mapOf("visitId" to id, "personId" to id),
         EntityType.PHOTO to mapOf(
             "visitId" to id,

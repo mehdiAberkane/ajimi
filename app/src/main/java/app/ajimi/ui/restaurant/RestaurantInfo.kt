@@ -33,6 +33,7 @@ import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.components.AppLanguage
 import app.ajimi.ui.components.CriteriaAverages
 import app.ajimi.ui.components.Shown
+import app.ajimi.ui.components.dietNames
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -67,6 +68,7 @@ internal fun RestaurantInfo(restaurant: RestaurantEntity, average: Double?, crit
         Field(R.string.closures_title, closures.joinToString("\n"))
         Field(R.string.restaurant_phone, restaurant.phone)
         Field(R.string.restaurant_tags, Tags.format(restaurant.tags))
+        Field(R.string.restaurant_diets, dietNames(restaurant.diets))
         Field(R.string.restaurant_recommended_by, restaurant.recommendedBy)
         Field(R.string.restaurant_note, restaurant.note)
         if (restaurant.sourceUrl.isNotEmpty() && SharedLink.isSafeUrl(restaurant.sourceUrl)) {

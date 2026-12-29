@@ -54,11 +54,12 @@ internal fun RestaurantEntity.with(fields: RestaurantFields) = copy(
     phone = fields.phone,
     bookingUrl = fields.bookingUrl,
     closures = fields.closures,
+    diets = fields.diets,
 )
 
 internal fun RestaurantEntity.fields() = RestaurantFields(
     name, address, district, cuisine, priceLevel, tags, recommendedBy, note,
-    sourceUrl, latitude, longitude, openingHours, status, phone, bookingUrl, closures,
+    sourceUrl, latitude, longitude, openingHours, status, phone, bookingUrl, closures, diets,
 )
 
 @Singleton

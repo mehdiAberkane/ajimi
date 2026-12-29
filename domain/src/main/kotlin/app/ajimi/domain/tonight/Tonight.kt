@@ -5,6 +5,7 @@ import app.ajimi.domain.geo.LatLng
 import app.ajimi.domain.geo.PlacePosition
 import app.ajimi.domain.hours.Closure
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.text.TextKey
 import app.ajimi.domain.visit.Criterion
 import java.time.LocalDate
@@ -32,6 +33,8 @@ data class Candidate(
     val listIds: Set<String> = emptySet(),
     /** Ses jours de fermeture, en cours ou à venir (AJI-97). */
     val closures: List<Closure> = emptyList(),
+    /** Les régimes auxquels il est marqué compatible (AJI-163). */
+    val diets: List<String> = emptyList(),
     /** Où il est ; `null` si on ne sait pas le placer. */
     val position: PlacePosition? = null,
     /** À quelle distance du téléphone, une fois [Tonight.reach] passé. */
@@ -64,6 +67,8 @@ data class TonightFilter(
     val criteria: Set<Criterion> = emptySet(),
     /** Seulement les restos d'une de ces listes thématiques (AJI-100). */
     val lists: Set<String> = emptySet(),
+    /** Qui vient, parmi les personnes qui ont un régime (AJI-163) : voir [Tonight.suitable]. */
+    val guests: Set<String> = emptySet(),
 )
 
 object Tonight {
@@ -89,6 +94,10 @@ object Tonight {
         val withoutPosition = placed.count { it.distanceKm == null }
         return TonightReach(near, farther = placed.size - near.size - withoutPosition, withoutPosition = withoutPosition)
     }
+
+    /** Les restos marqués compatibles avec tous les régimes de [needs] (AJI-163). */
+    fun suitable(candidates: List<Candidate>, needs: Set<String>): List<Candidate> =
+        if (needs.isEmpty()) candidates else candidates.filter { Diets.suits(needs, it.diets) }
 
     fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): Boolean =
         matches(c, f, now, keys(f.districts), keys(f.cuisines))
