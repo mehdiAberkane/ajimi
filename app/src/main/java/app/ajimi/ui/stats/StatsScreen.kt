@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +36,8 @@ import app.ajimi.domain.stats.PersonalStats
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.components.Shown
 import app.ajimi.ui.components.touchRow
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 @Composable
 fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
@@ -45,13 +48,20 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
         EmptyState(stringResource(R.string.stats_title), stringResource(R.string.stats_empty))
         return
     }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         YearReviewCard(year, viewModel::selectYear, onOpen)
+        YearsCard(year.comparison, LocalDate.now().year) { chosen ->
+            viewModel.selectYear(chosen)
+            // Le bilan est juste au-dessus : on y remonte.
+            scope.launch { scroll.animateScrollTo(0) }
+        }
         Overview(stats.overview)
         Section(R.string.stats_budget) {
             BudgetLine(R.string.stats_this_month, stats.thisMonth)

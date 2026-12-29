@@ -19,6 +19,7 @@ import app.ajimi.domain.stats.PersonalStatsCalculator
 import app.ajimi.domain.stats.StatDish
 import app.ajimi.domain.stats.StatRestaurant
 import app.ajimi.domain.stats.StatVisit
+import app.ajimi.domain.stats.YearComparison
 import app.ajimi.domain.stats.YearReview
 import app.ajimi.domain.stats.YearReviewCalculator
 import app.ajimi.domain.visit.InvitationCount
@@ -74,7 +75,11 @@ internal fun statsState(
 }
 
 /** « Notre année » : les années qui ont des visites datées, et le bilan de celle choisie (la plus récente par défaut). */
-data class YearReviewState(val years: List<Int> = emptyList(), val review: YearReview? = null)
+data class YearReviewState(
+    val years: List<Int> = emptyList(),
+    val review: YearReview? = null,
+    val comparison: YearComparison = YearComparison(),
+)
 
 internal fun yearReviewState(
     rows: List<StatVisitRow>,
@@ -88,7 +93,7 @@ internal fun yearReviewState(
     val year = selected?.takeIf { it in years } ?: years.firstOrNull() ?: return YearReviewState()
     val dishScores = dishRatings.groupBy { it.targetId }.mapValues { (_, list) -> list.map { it.score } }
     val statDishes = dishes.map { StatDish(it.name, it.restaurantName, it.dateEpochDay, dishScores[it.dishId].orEmpty()) }
-    return YearReviewState(years, YearReviewCalculator.compute(year, visits, statDishes))
+    return YearReviewState(years, YearReviewCalculator.compute(year, visits, statDishes), YearReviewCalculator.compare(visits))
 }
 
 @HiltViewModel

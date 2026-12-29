@@ -46,6 +46,37 @@ class YearReviewTest {
     }
 
     @Test
+    fun `five years face each other, the empty one included and the undated visits aside`() {
+        val more = visits + listOf(
+            visit("lu", day(2028, 1, 1), "Japonais", 1000, 5),
+            visit("im", day(2028, 12, 31), "Coréen", null, 6),
+            visit("ne", day(2029, 5, 5)),
+        )
+        val comparison = YearReviewCalculator.compare(more)
+        assertEquals(1, comparison.undated)
+        assertEquals(listOf(2029, 2028, 2027, 2026, 2025), comparison.lines.map { it.year })
+        val (y29, y28, y27, y26, y25) = comparison.lines
+        assertEquals(YearLine(2029, 1, 1, 1, 0, 0, null), y29)
+        assertNull(y29.averageSpendCents)
+        assertEquals(YearLine(2028, 2, 2, 0, 1000, 1, 5.5), y28, "« im » était déjà connu, sans date")
+        assertEquals(YearLine(2027, 0, 0, 0, 0, 0, null), y27)
+        assertEquals(YearLine(2025, 1, 1, 1, 3000, 1, 8.0), y25)
+        // Les mêmes chiffres que le bilan de l'année.
+        val review = YearReviewCalculator.compute(2026, more)!!
+        assertEquals(
+            listOf<Any?>(review.visits, review.restaurants, review.discoveries, review.totalSpentCents, review.averageSpendCents),
+            listOf<Any?>(y26.visits, y26.restaurants, y26.discoveries, y26.totalSpentCents, y26.averageSpendCents),
+        )
+        assertEquals(7.75, y26.averageScore)
+    }
+
+    @Test
+    fun `nothing to compare without a dated visit`() {
+        assertEquals(YearComparison(undated = 1), YearReviewCalculator.compare(listOf(visit("im", 0))))
+        assertEquals(1, YearReviewCalculator.compare(visits.take(1)).lines.size)
+    }
+
+    @Test
     fun `the dish of the year is the best rated one eaten that year`() {
         val dishes = listOf(
             StatDish("Ramen", "LU", day(2026, 3, 2), listOf(9, 10)),
