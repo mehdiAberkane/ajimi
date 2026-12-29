@@ -59,6 +59,10 @@ data class VisitEntity(
     val deletedAt: Long? = null,
     /** Commencée à table, à compléter plus tard, par n'importe quel membre (AJI-99). */
     @ColumnInfo(defaultValue = "0") val inProgress: Boolean = false,
+    /** Combien à table, pour la part de chacun ; `null` si on ne l'a pas dit (AJI-102). */
+    val partySize: Int? = null,
+    /** L'id du membre ou de la personne qui a invité, vide si personne (AJI-102). */
+    @ColumnInfo(defaultValue = "") val invitedBy: String = "",
 )
 
 @Serializable

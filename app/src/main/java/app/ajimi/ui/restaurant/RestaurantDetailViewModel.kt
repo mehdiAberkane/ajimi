@@ -33,6 +33,7 @@ import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.lists.ThemeList
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.domain.visit.Bill
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.Score
 import app.ajimi.ui.navigation.RestaurantRoute
@@ -59,6 +60,9 @@ data class MemberOpinion(val name: String, val text: String)
 /** Un plat d'une visite, avec ma note, celles des autres et leur moyenne. */
 data class DishUi(val dish: DishEntity, val myScore: Int?, val others: List<MemberScore>, val average: Double?)
 
+/** Qui a invité : moi, ou quelqu'un d'autre ([name] vide s'il n'est plus dans le carnet). */
+data class VisitInviter(val name: String, val mine: Boolean)
+
 data class VisitUi(
     val visit: VisitEntity,
     val myScore: Int?,
@@ -73,7 +77,11 @@ data class VisitUi(
     val criteria: Map<Criterion, Double> = emptyMap(),
     val myOpinion: String = "",
     val opinions: List<MemberOpinion> = emptyList(),
-)
+    val inviter: VisitInviter? = null,
+) {
+    /** Ce que chacun a payé, à parts égales (AJI-102). */
+    val share: Long? get() = Bill.share(visit.pricePaidCents, visit.partySize, invited = inviter != null)
+}
 
 sealed interface RestaurantDetailState {
     data object Loading : RestaurantDetailState
@@ -106,6 +114,7 @@ internal fun detailState(
     fun others(scores: Map<String, Int>) =
         scores.filterKeys { it != me }.map { (id, score) -> MemberScore(names[id].orEmpty(), score) }.sortedBy { it.name.lowercase() }
     val peopleByVisit = people.groupBy({ it.visitId }, { it.name })
+    val personNames = people.associate { it.personId to it.name }
     val dishesByVisit = dishes.groupBy { it.dish.visitId }
     val photosByVisit = photos.groupBy { it.visitId }
     val ui = visits.map { v ->
@@ -124,6 +133,9 @@ internal fun detailState(
             myOpinion = v.opinions[me].orEmpty(),
             opinions = v.opinions.filterKeys { it != me }.map { (id, text) -> MemberOpinion(names[id].orEmpty(), text) }
                 .sortedBy { it.name.lowercase() },
+            inviter = v.visit.invitedBy.takeIf { it.isNotEmpty() }?.let { id ->
+                VisitInviter(names[id] ?: personNames[id].orEmpty(), mine = id == me)
+            },
         )
     }
     return RestaurantDetailState.Loaded(

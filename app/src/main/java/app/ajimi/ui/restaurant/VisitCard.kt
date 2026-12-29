@@ -73,6 +73,16 @@ internal fun VisitCard(
                     Text(stringResource(R.string.average_out_of_ten, Shown.score(it)), color = MaterialTheme.colorScheme.primary)
                 }
             }
+            val bill = visit.inviter?.let {
+                if (it.mine) {
+                    stringResource(R.string.visit_invited_by_me)
+                } else {
+                    stringResource(R.string.visit_invited_by, it.name.ifEmpty { stringResource(R.string.someone) })
+                }
+            } ?: visit.share?.let { stringResource(R.string.visit_share, Shown.money(it), visit.visit.partySize ?: 0) }
+            if (bill != null) {
+                Text(bill, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (visit.people.isNotEmpty()) {
                 Text(
                     stringResource(R.string.visit_with, visit.people.joinToString(", ")),

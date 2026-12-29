@@ -2,6 +2,7 @@ package app.ajimi.data.backup
 
 import app.ajimi.data.local.DishEntity
 import app.ajimi.data.local.MemberEntity
+import app.ajimi.data.local.PersonEntity
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
@@ -27,7 +28,15 @@ class BackupCsvTest {
             ),
         ),
         visits = listOf(
-            VisitEntity("v1", restaurantId = "r1", dateEpochDay = day, pricePaidCents = 2350, comment = "=1+1"),
+            VisitEntity(
+                "v1",
+                restaurantId = "r1",
+                dateEpochDay = day,
+                pricePaidCents = 2350,
+                comment = "=1+1",
+                partySize = 3,
+                invitedBy = "person:zoe",
+            ),
             VisitEntity("v2", restaurantId = "r1", dateEpochDay = 0),
             VisitEntity("v3", restaurantId = "supprimé"),
         ),
@@ -39,6 +48,7 @@ class BackupCsvTest {
             RatingEntity("visit-food:v1:b", "visit-food", "v1", "b", 8),
         ),
         opinions = listOf(VisitOpinionEntity("opinion:v1:b", "v1", "b", "Très bon")),
+        persons = listOf(PersonEntity("person:zoe", "Zoé")),
     )
 
     private fun lines(text: String) = text.removePrefix("\uFEFF").trimEnd().split("\r\n")
@@ -52,11 +62,12 @@ class BackupCsvTest {
     fun `visits carry each member's note, and formulas are neutralised`() {
         val rows = lines(csv.visits())
         assertEquals(
-            "Restaurant;Date;Prix payé (€);Note Alex;Note Sam;Critères Alex;Critères Sam;Avis Alex;Avis Sam;Commentaire;Quartier;Identifiant du resto",
+            "Restaurant;Date;Prix payé (€);Personnes;Invité par;Note Alex;Note Sam;Critères Alex;Critères Sam;" +
+                "Avis Alex;Avis Sam;Commentaire;Quartier;Identifiant du resto",
             rows[0],
         )
-        assertEquals("Chez Lu;2026-12-01;\"23,50\";8;;;\"Cuisine 8, Calme 6\";;Très bon;'=1+1;;r1", rows[1])
-        assertEquals("Chez Lu;;;;;;;;;;;r1", rows[2])
+        assertEquals("Chez Lu;2026-12-01;\"23,50\";3;Zoé;8;;;\"Cuisine 8, Calme 6\";;Très bon;'=1+1;;r1", rows[1])
+        assertEquals("Chez Lu;;;;;;;;;;;;;r1", rows[2])
         assertEquals(3, rows.size)
     }
 
@@ -78,9 +89,12 @@ class BackupCsvTest {
             ratings = listOf(RatingEntity("visit:v2:b", RatingEntity.TARGET_VISIT, "v2", "b", 7)),
         )
         val rows = lines(csv.visits())
-        assertEquals("Restaurant;Date;Prix payé (€);Note Julie (1);Note Julie (2)", rows[0].substringBefore(";Critères"))
-        assertEquals("Big Fernand;;;;;;;;;;Nantes;r1", rows[1])
-        assertEquals("Big Fernand;;;;7;;;;;;Lille;r2", rows[2])
+        assertEquals(
+            "Restaurant;Date;Prix payé (€);Personnes;Invité par;Note Julie (1);Note Julie (2)",
+            rows[0].substringBefore(";Critères"),
+        )
+        assertEquals("Big Fernand;;;;;;;;;;;;Nantes;r1", rows[1])
+        assertEquals("Big Fernand;;;;;;7;;;;;;Lille;r2", rows[2])
         assertEquals("47.2184;-1.5536", lines(csv.restaurants())[1].split(';').slice(10..11).joinToString(";"))
     }
 

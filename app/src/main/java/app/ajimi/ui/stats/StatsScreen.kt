@@ -57,6 +57,18 @@ fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewMo
             BudgetLine(R.string.stats_this_month, stats.thisMonth)
             BudgetLine(R.string.stats_last_month, stats.lastMonth)
         }
+        if (state.invitations.isNotEmpty()) {
+            Section(R.string.stats_invitations) {
+                val me = stringResource(R.string.opinion_you)
+                val someone = stringResource(R.string.someone)
+                state.invitations.forEach { i ->
+                    Row {
+                        Text(if (i.mine) me else i.name.ifEmpty { someone }, modifier = Modifier.weight(1f))
+                        Text(pluralStringResource(R.plurals.times_count, i.times, i.times), color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
         if (stats.cuisines.isNotEmpty()) {
             Section(R.string.stats_cuisines) {
                 stats.cuisines.forEach { c ->

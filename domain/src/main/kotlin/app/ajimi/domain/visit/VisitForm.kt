@@ -55,7 +55,15 @@ object VisitDate {
 /** [comment] est commun à tous les membres ; [opinion] est l'avis de celui qui écrit (AJI-164). */
 data class VisitDraft(val dateEpochDay: Long, val price: String = "", val comment: String = "", val opinion: String = "")
 
-data class VisitFields(val dateEpochDay: Long, val pricePaidCents: Long?, val comment: String, val opinion: String = "")
+/** [partySize] : combien à table, [invitedBy] : l'id du membre ou de la personne qui a invité, vide si personne (AJI-102). */
+data class VisitFields(
+    val dateEpochDay: Long,
+    val pricePaidCents: Long?,
+    val comment: String,
+    val opinion: String = "",
+    val partySize: Int? = null,
+    val invitedBy: String = "",
+)
 
 /** De haut en bas de l'écran : le premier est celui qu'on montre. */
 enum class VisitError { FUTURE_DATE, INVALID_PRICE, OPINION_TOO_LONG, TOO_LONG }

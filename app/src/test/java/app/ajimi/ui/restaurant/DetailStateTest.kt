@@ -6,6 +6,7 @@ import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.RatingEntity
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.VisitEntity
+import app.ajimi.data.local.VisitPersonName
 import app.ajimi.data.visitsWithRatings
 import app.ajimi.domain.visit.Criterion
 import kotlin.test.Test
@@ -93,5 +94,39 @@ class DetailStateTest {
     @Test
     fun `dates round-trip through the picker`() {
         assertEquals(20_000L, utcMillisToEpochDay(epochDayToUtcMillis(20_000L)))
+    }
+
+    /** AJI-102 */
+    @Test
+    fun `a visit says who invited, else what each one paid`() {
+        val visits = listOf(
+            VisitEntity("mine", "r1", pricePaidCents = 5_000, partySize = 2, invitedBy = "me"),
+            VisitEntity("member", "r1", pricePaidCents = 5_000, partySize = 2, invitedBy = "sam"),
+            VisitEntity("person", "r1", invitedBy = "person:zoe"),
+            VisitEntity("gone", "r1", invitedBy = "person:partie"),
+            VisitEntity("shared", "r1", pricePaidCents = 5_000, partySize = 4),
+            VisitEntity("before", "r1", pricePaidCents = 5_000),
+        )
+        val loaded = assertIs<RestaurantDetailState.Loaded>(
+            detailState(
+                RestaurantEntity("r1", name = "Lu"),
+                visitsWithRatings(visits, emptyList()),
+                listOf(MemberEntity("me", "Alex"), MemberEntity("sam", "Sam")),
+                me = "me",
+                people = listOf(VisitPersonName("person", "person:zoe", "Zoé")),
+            ),
+        )
+        assertEquals(
+            listOf(
+                VisitInviter("Alex", mine = true),
+                VisitInviter("Sam", mine = false),
+                VisitInviter("Zoé", mine = false),
+                VisitInviter("", mine = false),
+                null,
+                null,
+            ),
+            loaded.visits.map { it.inviter },
+        )
+        assertEquals(listOf(null, null, null, null, 1_250L, null), loaded.visits.map { it.share })
     }
 }

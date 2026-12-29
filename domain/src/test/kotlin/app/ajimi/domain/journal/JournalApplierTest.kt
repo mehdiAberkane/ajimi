@@ -397,6 +397,10 @@ class JournalApplierTest {
             EntityType.VISIT to buildJsonObject { put("comment", "x".repeat(2001)) },
             EntityType.VISIT to buildJsonObject { put("inProgress", "oui") },
             EntityType.VISIT to buildJsonObject { put("inProgress", 1) },
+            EntityType.VISIT to buildJsonObject { put("partySize", 0) },
+            EntityType.VISIT to buildJsonObject { put("partySize", 51) },
+            EntityType.VISIT to buildJsonObject { put("invitedBy", "x".repeat(201)) },
+            EntityType.VISIT to buildJsonObject { put("invitedBy", 3) },
             EntityType.DISH to buildJsonObject { put("name", "x".repeat(81)) },
             EntityType.PERSON to buildJsonObject { put("name", "x".repeat(41)) },
             EntityType.VISIT_PERSON to buildJsonObject { put("visitId", "x".repeat(201)) },
@@ -500,10 +504,14 @@ class JournalApplierTest {
             EntityType.VISIT to buildJsonObject {
                 put("dateEpochDay", 0)
                 put("pricePaidCents", null as Long?)
+                put("partySize", null as Int?)
+                put("invitedBy", "")
             },
             EntityType.VISIT to buildJsonObject {
                 put("dateEpochDay", FieldBounds.LAST_DAY)
                 put("pricePaidCents", 100_000_00L)
+                put("partySize", 50)
+                put("invitedBy", "person:zoe")
             },
             EntityType.OUTING to buildJsonObject {
                 put("dateEpochDay", FieldBounds.FIRST_DAY)

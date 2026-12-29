@@ -94,6 +94,7 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
             modifier = focus.on(VisitError.INVALID_PRICE).fillMaxWidth(),
         )
         ReceiptPrice(state.receipt, onPhoto = viewModel::readReceipt, onAmount = viewModel::price)
+        VisitBill(state, onInviter = viewModel::inviter, onParty = viewModel::party)
         OutlinedTextField(
             value = state.draft.opinion,
             onValueChange = { v -> viewModel.edit { it.copy(opinion = v.take(VisitForm.OPINION_MAX + 20)) } },

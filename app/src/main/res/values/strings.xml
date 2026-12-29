@@ -371,6 +371,14 @@
     <string name="receipt_found">Total lu sur le ticket : vérifie-le avant d\'enregistrer.</string>
     <string name="receipt_choose">Total non reconnu. Choisis le bon montant ou écris-le :</string>
     <string name="receipt_nothing">Aucun montant lu. Réessaie avec le ticket à plat et bien éclairé, ou écris-le.</string>
+    <string name="visit_invite_title">Qui a invité ?</string>
+    <string name="visit_invite_nobody">Chacun sa part</string>
+    <string name="visit_invited_by">Invité par %1$s</string>
+    <string name="visit_invited_by_me">Tu as invité</string>
+    <string name="visit_party">À combien ?</string>
+    <string name="visit_party_fewer">Une personne de moins</string>
+    <string name="visit_party_more">Une personne de plus</string>
+    <string name="visit_share">%1$s par personne, à %2$d</string>
     <string name="visit_comment_shared">Commentaire commun</string>
     <string name="opinion_mine">Ton avis</string>
     <string name="opinion_help">Chaque membre écrit le sien. Tous s\'affichent sur la visite.</string>
@@ -730,6 +738,7 @@
     <string name="stats_last_month">Le mois dernier</string>
     <string name="stats_budget_line">%1$s · %2$s</string>
     <string name="stats_budget_unpriced">Visites avec un prix : %1$d / %2$d</string>
+    <string name="stats_invitations">Qui a invité</string>
     <string name="stats_cuisines">Restos par cuisine</string>
     <string name="stats_cuisine_line">carnet : %1$d · testés : %2$d</string>
     <string name="stats_top">Top 10</string>
@@ -808,6 +817,11 @@
         <item quantity="one">%1$d resto</item>
         <item quantity="many">%1$d restos</item>
         <item quantity="other">%1$d restos</item>
+    </plurals>
+    <plurals name="times_count">
+        <item quantity="one">%1$d fois</item>
+        <item quantity="many">%1$d fois</item>
+        <item quantity="other">%1$d fois</item>
     </plurals>
     <plurals name="visit_count">
         <item quantity="one">%1$d visite</item>

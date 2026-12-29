@@ -106,7 +106,7 @@ class BackupExporter @Inject constructor(
             Triple(
                 BackupExport(entries, present.size, restaurants.size, visits.size, missing.size),
                 present,
-                BackupCsv(dao.members(), restaurants, visits, dao.dishes(), dao.ratings(), dao.opinions()),
+                BackupCsv(dao.members(), restaurants, visits, dao.dishes(), dao.ratings(), dao.opinions(), dao.persons()),
             )
         }
         var lost = 0
