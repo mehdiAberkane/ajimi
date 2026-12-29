@@ -30,7 +30,7 @@ class GooglePlaceLoaderTest {
             PlacesReply(
                 200,
                 """
-                {"formattedAddress":"1 rue Inventée, 75000 Paris","nationalPhoneNumber":"01 99 00 00 00",
+                {"displayName":{"text":"Chez Inventé"},"formattedAddress":"1 rue Inventée, 75000 Paris","nationalPhoneNumber":"01 99 00 00 00",
                  "regularOpeningHours":{"weekdayDescriptions":["lundi: 12:00–14:30","mardi: Fermé"]},
                  "websiteUri":"https://exemple.fr","priceLevel":"PRICE_LEVEL_MODERATE","rating":4.4,"userRatingCount":321,
                  "primaryTypeDisplayName":{"text":"Restaurant japonais","languageCode":"fr"},
@@ -53,6 +53,7 @@ class GooglePlaceLoaderTest {
         assertEquals(
             GoogleInfo.Loaded(
                 PlaceInfo(
+                    name = "Chez Inventé",
                     address = "1 rue Inventée, 75000 Paris",
                     hours = listOf("lundi: 12:00–14:30", "mardi: Fermé"),
                     phone = "01 99 00 00 00",
@@ -71,7 +72,7 @@ class GooglePlaceLoaderTest {
         assertEquals("https://places.googleapis.com/v1/places/ChIJinvente0001?languageCode=fr", call.url)
         assertFalse(call.url.contains(key))
         val fields = call.headers.getValue("X-Goog-FieldMask").split(",")
-        assertEquals(10, fields.size)
+        assertEquals(11, fields.size)
         assertTrue("regularOpeningHours.weekdayDescriptions" in fields)
     }
 

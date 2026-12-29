@@ -96,6 +96,15 @@ object Duplicates {
         return found.values.sortedBy { it.reason }
     }
 
+    /** La fiche de [others] qui ressemble le plus à [new], pas encore enregistrée ; `null` si aucune (AJI-171). */
+    fun like(new: DuplicateCandidate, others: List<DuplicateCandidate>): Pair<DuplicateCandidate, DuplicateReason>? {
+        val card = Card(new)
+        return others.mapNotNull { other ->
+            val sameLink = new.sourceUrl.isNotEmpty() && new.sourceUrl == other.sourceUrl
+            (if (sameLink) DuplicateReason.SAME_PLACE else reason(card, Card(other)))?.let { other to it }
+        }.minByOrNull { it.second }
+    }
+
     /** Deux lieux de même nom sont-ils au même endroit ? `null` si l'un des deux n'a pas de position. */
     fun sameSpot(a: NearbyCandidate, b: NearbyCandidate): Boolean? {
         val (from, fromApproximate) = a.position() ?: return null

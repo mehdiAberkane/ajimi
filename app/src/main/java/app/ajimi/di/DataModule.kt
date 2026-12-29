@@ -21,6 +21,8 @@ import app.ajimi.data.local.TonightVoteDao
 import app.ajimi.data.local.TrashDao
 import app.ajimi.data.local.VisitDao
 import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.places.GooglePlaceLoader
+import app.ajimi.data.places.PlacesAccess
 import app.ajimi.data.sync.ConfiguredSyncTransports
 import app.ajimi.data.sync.SyncTransports
 import app.ajimi.data.sync.SyncTrigger
@@ -46,6 +48,9 @@ object DatabaseModule {
 
     @Provides
     fun appMetaDao(db: AjimiDatabase): AppMetaDao = db.appMetaDao()
+
+    @Provides
+    fun googlePlaceLoader(access: PlacesAccess): GooglePlaceLoader = access.loader
 
     @Provides
     fun memberDao(db: AjimiDatabase): MemberDao = db.memberDao()

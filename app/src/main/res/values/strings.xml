@@ -794,6 +794,16 @@
     <string name="restaurant_link_maps">Ouvrir dans Maps</string>
     <string name="restaurant_link_no_app">Aucune appli pour ouvrir ce lien.</string>
     <string name="restaurant_position_known">Position connue : elle servira pour la carte.</string>
+    <string name="google_add">Depuis Google Maps</string>
+    <string name="google_add_hint">Lien, identifiant ou nom</string>
+    <string name="google_add_go">Continuer</string>
+    <string name="google_add_shortest">Le plus court : dans Google Maps, « Partager », puis Ajimi. Un lien ou un identifiant (Place ID) se colle ici ; un nom est cherché dans OpenStreetMap.</string>
+    <string name="google_add_needs_key">Un identifiant demande une clé Google Places (Réglages). Sans clé, colle le lien du resto ou cherche son nom.</string>
+    <string name="google_add_link_kept">Lien noté en bas de la fiche. Il ne donne pas le nom du resto : complète-le, ou utilise « Chercher l\'adresse ».</string>
+    <string name="google_add_copy_name">Google ne permet pas de garder son texte : recopie le nom, ou utilise « Chercher l\'adresse ».</string>
+    <string name="restaurant_already_there">Déjà dans le carnet : %1$s</string>
+    <string name="restaurant_maybe_there">Peut-être déjà dans le carnet : %1$s</string>
+    <string name="restaurant_already_open">Voir sa fiche</string>
     <string name="address_search">Chercher l\'adresse</string>
     <string name="address_search_hint">Nom, adresse, ville</string>
     <string name="address_search_go">Chercher</string>

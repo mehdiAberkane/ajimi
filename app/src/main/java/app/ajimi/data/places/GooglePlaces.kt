@@ -51,6 +51,7 @@ class PlacesRefusedException(val reason: PlacesRefusal, val api: PlacesApi) : IO
  * les donne pas.
  */
 data class PlaceInfo(
+    val name: String = "",
     val address: String = "",
     /** Une ligne par jour, déjà mise en forme par Google. */
     val hours: List<String> = emptyList(),
@@ -149,6 +150,7 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
         val place = parse(reply.body) ?: throw IOException("Réponse illisible")
         val hours = (place["regularOpeningHours"] as? JsonObject)?.get("weekdayDescriptions") as? JsonArray
         return PlaceInfo(
+            name = (place["displayName"] as? JsonObject)?.string("text").orEmpty(),
             address = place.string("formattedAddress").orEmpty(),
             hours = hours.orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
             phone = place.string("nationalPhoneNumber").orEmpty(),
@@ -191,8 +193,8 @@ class GooglePlaces(private val http: PlacesHttp, private val app: AndroidApp?) {
         const val MAX_URLS = 20
 
         /** Les champs demandés, et rien d'autre : chacun peut changer le palier facturé. */
-        private const val DETAIL_FIELDS = "formattedAddress,regularOpeningHours.weekdayDescriptions,nationalPhoneNumber,websiteUri," +
-            "priceLevel,rating,userRatingCount,primaryTypeDisplayName,googleMapsUri,businessStatus"
+        private const val DETAIL_FIELDS = "displayName,formattedAddress,regularOpeningHours.weekdayDescriptions,nationalPhoneNumber," +
+            "websiteUri,priceLevel,rating,userRatingCount,primaryTypeDisplayName,googleMapsUri,businessStatus"
 
         /** Les gammes de prix de Google, sur l'échelle d'Ajimi (€ à €€€€). */
         private val PRICE_LEVELS = mapOf(

@@ -29,10 +29,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -42,6 +45,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.data.places.GoogleInfo
 import app.ajimi.domain.geo.Place
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.restaurant.PhoneNumber
@@ -59,7 +63,13 @@ import app.ajimi.ui.components.spokenPrice
 import app.ajimi.ui.cuisine.CuisineField
 
 @Composable
-fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewModel: RestaurantEditViewModel = hiltViewModel()) {
+fun RestaurantEditScreen(
+    onSaved: (String) -> Unit,
+    onLeave: () -> Unit,
+    onOpen: (String) -> Unit,
+    viewModel: RestaurantEditViewModel = hiltViewModel(),
+) {
+    val alreadyThere by viewModel.alreadyThere.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val cuisines by viewModel.cuisines.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -88,6 +98,15 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
         failed = state.failed,
         spacing = 8.dp,
     ) {
+        if (viewModel.isNew) {
+            OutlinedButton(onClick = viewModel::openGoogle, Modifier.fillMaxWidth()) { Text(stringResource(R.string.google_add)) }
+        }
+        GoogleInfoCard(state.google, showName = true)
+        when {
+            state.google is GoogleInfo.Loaded -> Hint(R.string.google_add_copy_name)
+            // Un lien court ne dit pas le nom : sans ce mot, la fiche semblerait vide.
+            viewModel.isNew && draft.sourceUrl.isNotEmpty() && draft.name.isBlank() -> Hint(R.string.google_add_link_kept)
+        }
         TextInput(
             value = draft.name,
             onChange = { v -> viewModel.edit { it.copy(name = v) } },
@@ -100,6 +119,7 @@ fun RestaurantEditScreen(onSaved: (String) -> Unit, onLeave: () -> Unit, viewMod
                 else -> null
             },
         )
+        alreadyThere?.let { AlreadyThereNote(it, onOpen) }
         TextInput(
             draft.address,
             { v -> viewModel.edit { it.copy(address = v) } },
@@ -277,6 +297,19 @@ private fun Hint(text: Int) {
 }
 
 @Composable
+private fun AlreadyThereNote(there: AlreadyThere, onOpen: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Text(
+            stringResource(if (there.sure) R.string.restaurant_already_there else R.string.restaurant_maybe_there, there.name),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { onOpen(there.id) }) { Text(stringResource(R.string.restaurant_already_open)) }
+    }
+}
+
+@Composable
 private fun AddressSearchDialog(
     search: AddressSearchState,
     onQuery: (String) -> Unit,
@@ -286,19 +319,20 @@ private fun AddressSearchDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.address_search)) },
+        title = { Text(stringResource(if (search.fromGoogle) R.string.google_add else R.string.address_search)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = search.query,
                     onValueChange = onQuery,
                     singleLine = true,
-                    label = { Text(stringResource(R.string.address_search_hint)) },
+                    label = { Text(stringResource(if (search.fromGoogle) R.string.google_add_hint else R.string.address_search_hint)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearch() }),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 when {
+                    search.needsKey -> Text(stringResource(R.string.google_add_needs_key), color = MaterialTheme.colorScheme.error)
                     search.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     search.failed -> Text(stringResource(R.string.address_search_failed), color = MaterialTheme.colorScheme.error)
                     search.results?.isEmpty() == true -> Text(stringResource(R.string.address_search_none))
@@ -312,11 +346,16 @@ private fun AddressSearchDialog(
                         )
                     }
                 }
+                if (search.fromGoogle && search.results == null) Hint(R.string.google_add_shortest)
                 // Attribution demandée par OpenStreetMap.
                 Text(stringResource(R.string.address_search_attribution), style = MaterialTheme.typography.labelSmall)
             }
         },
-        confirmButton = { TextButton(onClick = onSearch, enabled = !search.busy) { Text(stringResource(R.string.address_search_go)) } },
+        confirmButton = {
+            TextButton(onClick = onSearch, enabled = !search.busy) {
+                Text(stringResource(if (search.fromGoogle) R.string.google_add_go else R.string.address_search_go))
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

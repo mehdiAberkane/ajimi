@@ -52,6 +52,11 @@ Le gratuit est compté par mois et par type d'appel (tarifs consultés le 17/12/
 
 Ajimi demande les infos d'une fiche au plus une fois par ouverture.
 
+Ajouter un resto par son lien (« Depuis Google Maps », ou un partage) fait un appel gratuit pour trouver l'identifiant. Un
+appel « Enterprise » s'y ajoute seulement si la fiche n'a pas encore de nom : par exemple avec un identifiant seul. Google
+n'autorise pas à garder son texte, le nom se recopie donc à la main. La recherche par nom passe par OpenStreetMap,
+sans clé.
+
 ## Effacer la clé
 
 Réglages, puis « Clé Google Places », puis « Effacer la clé de ce téléphone ». Pour la rendre inutilisable partout,

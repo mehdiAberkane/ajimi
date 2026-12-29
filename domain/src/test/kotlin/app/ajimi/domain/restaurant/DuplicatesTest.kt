@@ -72,6 +72,17 @@ class DuplicatesTest {
     }
 
     @Test
+    fun `a card being typed is compared to the notebook, the surest first`() {
+        val short = "https://maps.app.goo.gl/AbCdEf"
+        val others = listOf(card("a", "Takara", lat = 48.86, lon = 2.35), card("b", "Autre", short), card("c", "Takara"))
+        fun like(new: DuplicateCandidate) = Duplicates.like(new, others)?.let { (other, why) -> other.id to why }
+        assertEquals("b" to DuplicateReason.SAME_PLACE, like(card("", "Takara", short)))
+        assertEquals("a" to DuplicateReason.SAME_NAME_NEARBY, like(card("", "takara", lat = 48.86, lon = 2.35)))
+        assertEquals(null, Duplicates.like(card("", "Takara", lat = 45.76, lon = 4.84), others.take(1)), "même enseigne, autre ville")
+        assertEquals(null, like(card("", "")))
+    }
+
+    @Test
     fun `an unnamed card has no duplicates, and a pair knows its cards`() {
         assertEquals(emptyList(), reasons(card("a", ""), card("b", "")))
         val pair = DuplicatePair("a", "b", DuplicateReason.SAME_NAME)

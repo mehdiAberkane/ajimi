@@ -743,6 +743,16 @@
     <string name="restaurant_link_maps">Open in Maps</string>
     <string name="restaurant_link_no_app">No app to open this link.</string>
     <string name="restaurant_position_known">Position known: it will be used for the map.</string>
+    <string name="google_add">From Google Maps</string>
+    <string name="google_add_hint">Link, ID or name</string>
+    <string name="google_add_go">Continue</string>
+    <string name="google_add_shortest">The quickest way: in Google Maps, “Share”, then Ajimi. Paste a link or an ID (Place ID) here; a name is looked up in OpenStreetMap.</string>
+    <string name="google_add_needs_key">An ID needs a Google Places key (Settings). Without one, paste the restaurant’s link or search for its name.</string>
+    <string name="google_add_link_kept">Link saved at the bottom of the page. It doesn’t give the restaurant’s name: fill it in, or use “Search for the address”.</string>
+    <string name="google_add_copy_name">Google doesn’t allow keeping its text: type the name yourself, or use “Search for the address”.</string>
+    <string name="restaurant_already_there">Already in the notebook: %1$s</string>
+    <string name="restaurant_maybe_there">Maybe already in the notebook: %1$s</string>
+    <string name="restaurant_already_open">See it</string>
     <string name="address_search">Search for the address</string>
     <string name="address_search_hint">Name, address, city</string>
     <string name="address_search_go">Search</string>

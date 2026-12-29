@@ -71,9 +71,11 @@ de l'app et à son retour au premier plan, 15 secondes après une modification, 
    User-Agent générique `Ajimi-Android`, sans position, identifiant ni e-mail ; au plus une
    requête par seconde, sur appui d'un bouton. Pas de géocodage inverse : la position de
    « Je suis ici » reste sur le téléphone.
-4. **Google Places** (AJI-104 à AJI-106), seulement si une clé est réglée sur ce téléphone :
+4. **Google Places** (AJI-104 à AJI-106, AJI-171), seulement si une clé est réglée sur ce téléphone :
    - à l'essai de la clé, un lien et un lieu d'exemple, sans rapport avec le carnet ;
    - à la recherche des lieux, sur appui d'un bouton, les liens Google Maps des fiches, par lots de 100 au plus ;
+   - à l'ajout d'un resto par un lien Google Maps, collé ou partagé vers Ajimi, ce lien ; si la fiche n'a pas de nom, son
+     identifiant, pour montrer ce que Google en dit. Un nom cherché dans « Depuis Google Maps » part à Nominatim, pas à Google ;
    - à chaque ouverture d'une fiche reliée à un lieu, son identifiant Google (Place ID). Google voit donc quelles fiches sont ouvertes.
 
    Chaque demande porte la clé, le nom de paquet de l'app et l'empreinte de sa signature, pour une clé restreinte à Ajimi.
