@@ -416,6 +416,8 @@ class JournalApplierTest {
             EntityType.VISIT_PERSON to buildJsonObject { put("visitId", "x".repeat(201)) },
             EntityType.PHOTO to buildJsonObject { put("sha256", "../../etc/passwd") },
             EntityType.PHOTO to buildJsonObject { put("width", huge) },
+            EntityType.PHOTO to buildJsonObject { put("kind", "x".repeat(21)) },
+            EntityType.PHOTO to buildJsonObject { put("restaurantId", 3) },
             EntityType.OUTING to buildJsonObject { put("dateEpochDay", huge) },
             EntityType.OUTING to buildJsonObject { put("minuteOfDay", 1440) },
             EntityType.OUTING to buildJsonObject { put("reminderMinutes", -60) },
@@ -555,6 +557,8 @@ class JournalApplierTest {
                 put("sha256", "a".repeat(64))
                 put("width", 1600)
                 put("height", 1200)
+                put("restaurantId", "resto")
+                put("kind", "menu")
             },
         )
         good.forEachIndexed { i, (type, fields) ->

@@ -15,6 +15,8 @@ data class RestaurantSummary(
     override val averageScore: Double?,
     /** La dernière visite datée ; une visite sans date (0, `VisitDate.UNKNOWN`) ne compte pas. */
     val lastVisitEpochDay: Long?,
+    /** La dernière photo de sa devanture ou de sa salle (AJI-160). */
+    val coverSha256: String? = null,
 ) : ListedRestaurant {
     override val id: String get() = restaurant.id
     override val name: String get() = restaurant.name
@@ -29,12 +31,12 @@ data class RestaurantSummary(
 @Dao
 interface RestaurantDao {
     /**
-     * Toutes les fiches avec leurs chiffres. Deux agrégats joints une fois chacun (AJI-94) plutôt que trois sous-requêtes
+     * Toutes les fiches avec leurs chiffres. Des agrégats joints une fois chacun (AJI-94) plutôt que trois sous-requêtes
      * par resto. La fiche entière reste lue : la recherche porte aussi sur la note et les tags.
      */
     @Query(
         """
-        SELECT r.*, COALESCE(v.visitCount, 0) AS visitCount, s.averageScore, v.lastVisitEpochDay
+        SELECT r.*, COALESCE(v.visitCount, 0) AS visitCount, s.averageScore, v.lastVisitEpochDay, c.coverSha256
         FROM restaurant r
         LEFT JOIN (
             SELECT restaurantId, COUNT(*) AS visitCount, MAX(NULLIF(dateEpochDay, 0)) AS lastVisitEpochDay
@@ -46,6 +48,10 @@ interface RestaurantDao {
             WHERE vi.deletedAt IS NULL AND rt.deletedAt IS NULL AND rt.targetType = 'visit' AND rt.score BETWEEN 1 AND 10
             GROUP BY vi.restaurantId
         ) s ON s.restaurantId = r.id
+        LEFT JOIN (
+            SELECT restaurantId, sha256 AS coverSha256, MAX(createdAt) FROM photo
+            WHERE deletedAt IS NULL AND restaurantId <> '' AND kind = 'place' GROUP BY restaurantId
+        ) c ON c.restaurantId = r.id
         WHERE r.deletedAt IS NULL
         ORDER BY r.createdAt DESC
         """,

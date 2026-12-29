@@ -46,6 +46,10 @@ interface TrashDao {
             JOIN restaurant r ON r.id = v.restaurantId AND r.deletedAt IS NULL
         WHERE p.deletedAt > :since
         UNION ALL
+        SELECT 'photo', p.id, '', r.name, NULL, p.sha256, p.deletedAt
+        FROM photo p JOIN restaurant r ON r.id = p.restaurantId AND r.deletedAt IS NULL
+        WHERE p.deletedAt > :since
+        UNION ALL
         SELECT 'dish_wish', w.id, w.name, r.name, NULL, '', w.deletedAt
         FROM dish_wish w JOIN restaurant r ON r.id = w.restaurantId AND r.deletedAt IS NULL
         WHERE w.deletedAt > :since AND NOT EXISTS (

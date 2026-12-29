@@ -78,6 +78,7 @@ import app.ajimi.domain.restaurant.RestaurantSort
 import app.ajimi.domain.search.SearchExcerpt
 import app.ajimi.domain.search.SearchField
 import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.components.PhotoThumbnail
 import app.ajimi.ui.components.Shown
 import app.ajimi.ui.components.SpokenText
 import app.ajimi.ui.components.announcedAsCheckbox
@@ -436,7 +437,8 @@ internal fun RestaurantRow(
     ListItem(
         headlineContent = { Text(r.name) },
         // La case n'a pas d'action propre : toute la ligne coche, et la lit pour un lecteur d'écran.
-        leadingContent = selected?.let { checked -> { Checkbox(checked = checked, onCheckedChange = null) } },
+        leadingContent = selected?.let { checked -> { Checkbox(checked = checked, onCheckedChange = null) } }
+            ?: summary.coverSha256?.let { sha -> { PhotoThumbnail(sha, 48.dp) } },
         supportingContent = {
             val details = listOfNotNull(
                 r.cuisine.takeIf { it.isNotEmpty() },

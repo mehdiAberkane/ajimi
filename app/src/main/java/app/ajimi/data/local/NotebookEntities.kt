@@ -158,7 +158,7 @@ data class VisitPersonEntity(
 }
 
 @Serializable
-@Entity(tableName = "photo", indices = [Index("visitId"), Index("sha256")])
+@Entity(tableName = "photo", indices = [Index("visitId"), Index("sha256"), Index("restaurantId")])
 data class PhotoEntity(
     @PrimaryKey val id: String,
     val visitId: String = "",
@@ -168,6 +168,10 @@ data class PhotoEntity(
     val height: Int = 0,
     val createdAt: Long = 0,
     val deletedAt: Long? = null,
+    /** Le resto d'une photo prise sans visite (AJI-160) ; vide pour celle d'une visite, qui suit [visitId]. */
+    @ColumnInfo(defaultValue = "") val restaurantId: String = "",
+    /** Voir `PhotoKind` ; vide pour la photo d'une visite. */
+    @ColumnInfo(defaultValue = "") val kind: String = "",
 )
 
 /**

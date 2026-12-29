@@ -6,7 +6,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -45,6 +45,8 @@ import kotlin.test.assertEquals
 @RunWith(RobolectricTestRunner::class)
 @Config(application = AjimiApplication::class)
 class KeyJourneysTest {
+    // La règle « v2 » : l'écran n'est redessiné que par le fil du test. L'ancienne le faisait sur le fil de fond d'où venait la
+    // donnée, et le parcours échouait parfois (CalledFromWrongThreadException).
     val compose = createAndroidComposeRule<MainActivity>()
 
     /** Les tâches de fond (synchro, rappels) que l'activité planifie à son démarrage : en mémoire, sans attente. */
