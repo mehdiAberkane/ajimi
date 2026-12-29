@@ -60,13 +60,12 @@ class RoadTripTest {
         assertNull(GpxTrack.parse(" ".repeat(GpxTrack.MAX_BYTES + 1)))
     }
 
+    // Sans mesurer de temps (AJI-151) : relu depuis le début à chaque balise, un tel fichier demanderait des heures.
     @Test
     fun `a file full of unclosed markup is read in one pass`() {
-        val start = System.nanoTime()
         assertNull(GpxTrack.parse("<gpx>" + "<!--".repeat(1_000_000)))
         assertNull(GpxTrack.parse("<gpx>" + "<trkpt lat=".repeat(500_000)))
         assertNull(GpxTrack.parse("<" + "a".repeat(5_000_000)))
-        assertTrue((System.nanoTime() - start) / 1_000_000_000 < 20)
     }
 
     @Test
