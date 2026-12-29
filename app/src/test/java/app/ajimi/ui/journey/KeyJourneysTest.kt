@@ -1,5 +1,8 @@
 package app.ajimi.ui.journey
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -15,9 +18,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -26,17 +31,22 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import app.ajimi.AjimiApplication
 import app.ajimi.MainActivity
 import app.ajimi.OpenLink
+import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.notebook.Invitation
 import org.junit.Rule
 import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.junit.runners.model.Statement
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.nio.file.Files
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Les parcours clés, dans l'appli entière (AJI-77) : vraie activité, vraie injection, vraie base.
@@ -274,8 +284,87 @@ class KeyJourneysTest {
         }
     }
 
-    private fun waitUntilShown(text: String) {
-        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    /** Android 10, le plus ancien géré (AJI-151). */
+    @Test
+    @Config(sdk = [29])
+    fun theOldestAndroidOpensTheNotebookAndAddsARestaurant() {
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+            waitUntilShown("Restaurants")
+            onNodeWithContentDescription("Ajouter un resto").performClick()
+            waitUntilShown("Nom")
+            onNodeWithText("Nom").performTextInput("Chez Personne")
+            onNodeWithText("Enregistrer").performClick()
+            waitUntilShown("Ajouter une visite")
+        }
+    }
+
+    /** L'invitation d'un dossier partagé : un mauvais code est refusé, le bon ouvre ce carnet-là. */
+    @Test
+    fun joiningWithAnInvitationOpensThatNotebook() {
+        val invitation = Invitation(UuidV7.generate()).link()
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Rejoindre").performClick()
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Code d'invitation").performScrollTo().performTextInput("pas un code")
+            onNodeWithText("Rejoindre le carnet").performScrollTo().performClick()
+            waitUntilShown("Ce code n'est pas une invitation Ajimi.")
+            onNodeWithText("Code d'invitation").performTextReplacement(invitation)
+            onNodeWithText("Rejoindre le carnet").performScrollTo().performClick()
+            waitUntilShown("Restaurants")
+            // Son invitation, à son tour, porte le même carnet.
+            onNodeWithContentDescription("Réglages").performClick()
+            waitUntilShown("Camille")
+            onNodeWithText("Inviter quelqu'un").performScrollTo().performClick()
+            waitUntilShown("Envoyer le code")
+            onNodeWithText("Envoyer le code").performClick()
+            waitForIdle()
+            val chooser = shadowOf(activity).nextStartedActivity
+            val shared = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)
+            assertTrue(invitation in shared?.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+        }
+    }
+
+    /** Une sauvegarde en clair, puis sa restauration, par les vrais boutons. */
+    @Test
+    fun aBackupIsWrittenThenRestored() {
+        val folder = Files.createTempDirectory("ajimi-parcours").toFile()
+        val file = Uri.fromFile(folder.resolve("sauvegarde.zip"))
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+            waitUntilShown("Restaurants")
+            onNodeWithContentDescription("Réglages").performClick()
+            waitUntilShown("Sauvegarde")
+            onNodeWithText("Sauvegarde").performScrollTo().performClick()
+            waitUntilShown("Exporter le carnet")
+            onNodeWithText("Protéger par une phrase de passe").performScrollTo().performClick()
+            onNodeWithText("Exporter le carnet").performScrollTo().performClick()
+            chooseFile(Intent.ACTION_CREATE_DOCUMENT, file)
+            waitUntilShown("Sauvegarde enregistrée.", part = true)
+
+            onNodeWithText("Choisir une sauvegarde").performScrollTo().performClick()
+            chooseFile(Intent.ACTION_OPEN_DOCUMENT, file)
+            waitUntilShown("Sauvegarde restaurée.", part = true)
+        }
+        folder.deleteRecursively()
+    }
+
+    /** Répond à la place du sélecteur de fichiers d'Android. */
+    private fun chooseFile(action: String, file: Uri) {
+        compose.waitForIdle()
+        val activity = shadowOf(compose.activity)
+        val asked = activity.nextStartedActivityForResult
+        assertEquals(action, asked.intent.action)
+        compose.activity.runOnUiThread { activity.receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(file)) }
+    }
+
+    private fun waitUntilShown(text: String, part: Boolean = false) {
+        compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithText(text, substring = part).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun waitUntilGone(text: String) {

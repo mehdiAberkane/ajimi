@@ -53,6 +53,22 @@ class OutingTest {
     }
 
     @Test
+    fun `the reminder follows the clock change`() {
+        val before = Instant.parse("2026-03-01T00:00:00Z")
+        // Le 29 mars 2026, Paris passe de 2 h à 3 h : midi est à 10 h UTC, et la veille à la même heure, un jour de 24 h plus tôt.
+        val spring = LocalDate.of(2026, 3, 29).toEpochDay()
+        assertEquals(Instant.parse("2026-03-29T07:00:00Z"), OutingTime.reminderAt(spring, 12 * 60, 180, paris, before))
+        assertEquals(
+            Instant.parse("2026-03-28T10:00:00Z"),
+            OutingTime.reminderAt(spring, 12 * 60, Reminder.DAY_BEFORE.minutes, paris, before),
+        )
+        // 2 h 30 n'existe pas ce jour-là : la sortie est à 3 h 30.
+        assertEquals(Instant.parse("2026-03-29T01:30:00Z"), OutingTime.start(spring, 150, paris))
+        // Le 25 octobre, 2 h 30 existe deux fois : la première.
+        assertEquals(Instant.parse("2026-10-25T00:30:00Z"), OutingTime.start(LocalDate.of(2026, 10, 25).toEpochDay(), 150, paris))
+    }
+
+    @Test
     fun `too late for the chosen reminder, a shorter one takes over`() {
         fun at(minutes: Int?, now: String) = OutingTime.reminderAt(day.toEpochDay(), 20 * 60, minutes, paris, Instant.parse(now))
         fun late(minutes: Int?, now: String) = OutingTime.lateReminder(day.toEpochDay(), 20 * 60, minutes, paris, Instant.parse(now))
