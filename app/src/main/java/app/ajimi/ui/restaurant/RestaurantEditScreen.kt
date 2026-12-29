@@ -48,6 +48,7 @@ import app.ajimi.R
 import app.ajimi.data.places.GoogleInfo
 import app.ajimi.domain.geo.Place
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantError
@@ -56,6 +57,7 @@ import app.ajimi.domain.restaurant.RestaurantInput
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
 import app.ajimi.ui.components.ConfirmLeave
+import app.ajimi.ui.components.DietChips
 import app.ajimi.ui.components.LongForm
 import app.ajimi.ui.components.SpokenText
 import app.ajimi.ui.components.rememberFieldFocus
@@ -204,6 +206,9 @@ fun RestaurantEditScreen(
                     label = { Text(tag) },
                 )
             }
+        }
+        DietChips(R.string.restaurant_diets, R.string.restaurant_diets_help, draft.diets) { diet ->
+            viewModel.edit { it.copy(diets = Diets.toggle(it.diets, diet)) }
         }
         val hoursRead = remember(draft.openingHours) { draft.openingHours.isBlank() || OpeningHours.parse(draft.openingHours) != null }
         TextInput(

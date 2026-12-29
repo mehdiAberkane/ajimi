@@ -31,7 +31,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.domain.person.PersonName
+import app.ajimi.ui.components.DietChips
 import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.components.dietNames
 import app.ajimi.ui.restaurant.ConfirmDialog
 import app.ajimi.ui.restaurant.visitDay
 
@@ -48,7 +50,10 @@ fun PeopleScreen(onOpen: (String) -> Unit, viewModel: PeopleViewModel = hiltView
         items(list, key = { it.id }) { person ->
             ListItem(
                 headlineContent = { Text(person.name) },
-                supportingContent = { Text(pluralStringResource(R.plurals.visit_count, person.visitCount, person.visitCount)) },
+                supportingContent = {
+                    val visits = pluralStringResource(R.plurals.visit_count, person.visitCount, person.visitCount)
+                    Text(listOf(visits, dietNames(person.diets)).filter { it.isNotEmpty() }.joinToString(" · "))
+                },
                 modifier = Modifier.clickable { onOpen(person.id) },
             )
             HorizontalDivider()
@@ -74,6 +79,7 @@ fun PersonScreen(onOpenRestaurant: (String) -> Unit, onGone: () -> Unit, viewMod
                         OutlinedButton(onClick = { renaming = true }) { Text(stringResource(R.string.rename)) }
                         OutlinedButton(onClick = { deleting = true }) { Text(stringResource(R.string.delete)) }
                     }
+                    DietChips(R.string.person_diets, R.string.person_diets_help, current.person.diets, viewModel::toggleDiet)
                     Text(stringResource(R.string.person_visits), style = MaterialTheme.typography.titleMedium)
                     if (current.visits.isEmpty()) {
                         Text(stringResource(R.string.person_no_visit), color = MaterialTheme.colorScheme.onSurfaceVariant)

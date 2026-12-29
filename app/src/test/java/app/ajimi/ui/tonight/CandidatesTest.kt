@@ -3,10 +3,12 @@ package app.ajimi.ui.tonight
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.criteriaByRestaurant
 import app.ajimi.data.local.CriterionAverageRow
+import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.RestaurantEntity
 import app.ajimi.data.local.RestaurantPerson
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.domain.lists.ThemeListMembership
+import app.ajimi.domain.tonight.TonightFilter
 import app.ajimi.domain.visit.Criterion
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,6 +31,29 @@ class CandidatesTest {
         assertEquals(setOf("julie", "paul"), result[1].personIds)
         assertEquals(8.0, result[1].average)
         assertEquals("Thaï", result[0].cuisine)
+    }
+
+    @Test
+    fun `with a vegetarian guest, only the places marked for them are left`() {
+        fun place(id: String, vararg diets: String) =
+            RestaurantSummary(RestaurantEntity(id, name = id, diets = diets.toList()), 0, null, null)
+        val all = candidates(
+            RestaurantLists(toTry = listOf(place("inconnu"), place("végé", "vegetarian"), place("végan", "vegan")), tried = emptyList()),
+            emptyList(),
+        )
+        val people = listOf(
+            PersonSummary("julie", "Julie", 0, listOf("vegetarian")),
+            PersonSummary("marc", "Marc", 1, listOf("gluten_free")),
+            PersonSummary("zoe", "Zoé", 1),
+        )
+        fun state(vararg guests: String) = tonightState(all, Around(radiusKm = null), TonightFilter(guests = guests.toSet()), people)
+        assertEquals(3, state().results.size)
+        assertEquals(listOf("julie", "marc"), state().guests.map { it.id })
+        assertEquals(listOf("végé", "végan"), state("julie").results.map { it.id })
+        assertEquals(1, state("julie").unmarked)
+        assertEquals(0, state("julie", "marc").results.size)
+        // Une personne supprimée ou sans régime n'écarte rien.
+        assertEquals(3, state("partie", "zoe").results.size)
     }
 
     @Test

@@ -791,6 +791,25 @@
         <item quantity="one">%d restaurant is farther away.</item>
         <item quantity="other">%d restaurants are farther away.</item>
     </plurals>
+    <string name="diet_vegetarian">Vegetarian</string>
+    <string name="diet_vegan">Vegan</string>
+    <string name="diet_gluten_free">Gluten-free</string>
+    <string name="diet_lactose_free">Lactose-free</string>
+    <string name="diet_nut_free">Nut-free</string>
+    <string name="diet_seafood_free">No seafood</string>
+    <string name="diet_halal">Halal</string>
+    <string name="diet_kosher">Kosher</string>
+    <string name="person_diets">Diets and restrictions</string>
+    <string name="person_diets_help">“Tonight?” takes them into account when you pick this person. They stay in the shared notebook.</string>
+    <string name="restaurant_diets">Suitable for</string>
+    <string name="restaurant_diets_help">Only tick what you’re sure of: “Tonight?” relies on it.</string>
+    <string name="tonight_guests">Diets of who’s coming</string>
+    <string name="tonight_guest">%1$s (%2$s)</string>
+    <string name="tonight_been_with">Been there with</string>
+    <plurals name="tonight_unmarked">
+        <item quantity="one">%d restaurant isn’t marked for these diets.</item>
+        <item quantity="other">%d restaurants aren’t marked for these diets.</item>
+    </plurals>
     <plurals name="tonight_without_position">
         <item quantity="one">%d restaurant without a position isn’t suggested.</item>
         <item quantity="other">%d restaurants without a position aren’t suggested.</item>

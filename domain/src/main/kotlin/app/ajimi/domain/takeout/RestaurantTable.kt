@@ -1,6 +1,7 @@
 package app.ajimi.domain.takeout
 
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantDraft
@@ -24,6 +25,7 @@ object RestaurantTable {
         NOTE("note", "notes", "note libre", "commentaire", "commentaires", "comment", "comments", "remarque", "remarques"),
         HOURS("horaires", "hours", "opening hours"),
         CLOSURES("fermetures", "closures"),
+        DIETS("regimes", "diets"),
         LINK("lien", "url", "link", "site", "site web", "website"),
         LATITUDE("latitude", "lat"),
         LONGITUDE("longitude", "lng", "lon", "long"),
@@ -107,6 +109,7 @@ object RestaurantTable {
             longitude = coordinate(cell(Column.LONGITUDE)),
             openingHours = short(cell(Column.HOURS), OpeningHours.MAX_LENGTH),
             closures = cell(Column.CLOSURES).split(',').map(String::trim),
+            diets = Diets.parse(cell(Column.DIETS)),
             status = status(cell(Column.STATUS)),
             phone = phone.takeIf { phoneOk }.orEmpty(),
             bookingUrl = booking.takeIf(SharedLink::isSafeUrl).orEmpty(),

@@ -49,6 +49,10 @@ data class TonightState(
     val districts: List<String> = emptyList(),
     val cuisines: List<String> = emptyList(),
     val people: List<PersonSummary> = emptyList(),
+    /** Les personnes qui ont un régime : elles seules changent ce qui est proposé (AJI-163). */
+    val guests: List<PersonSummary> = emptyList(),
+    /** Combien de restos sont écartés parce qu'ils ne sont pas marqués pour les régimes choisis. */
+    val unmarked: Int = 0,
     /** Les listes thématiques qui rangent au moins un resto (AJI-100). */
     val lists: List<ThemeList> = emptyList(),
     /** Les critères notés au moins une fois dans le carnet. */
@@ -78,13 +82,17 @@ internal fun tonightState(
     picked: String? = null,
 ): TonightState {
     val reach = if (around.searching) TonightReach(emptyList()) else Tonight.reach(all, around.here, around.radiusKm)
-    val results = Tonight.filter(reach.near, f)
+    val matching = Tonight.filter(reach.near, f)
+    val guests = people.filter { it.diets.isNotEmpty() }
+    val results = Tonight.suitable(matching, guests.filter { it.id in f.guests }.flatMap { it.diets }.toSet())
     return TonightState(
         filter = f,
         // Ceux des restos proches ; un choix déjà fait reste visible, pour pouvoir l'enlever.
         districts = Tonight.choices(reach.near.map { it.district } + f.districts),
         cuisines = Tonight.choices(reach.near.map { it.cuisine } + f.cuisines),
         people = people.filter { it.visitCount > 0 },
+        guests = guests,
+        unmarked = matching.size - results.size,
         lists = lists.filter { it.count > 0 || it.id in f.lists },
         criteria = Criterion.entries.filter { c -> c in f.criteria || reach.near.any { c in it.criteria } },
         results = results,
@@ -239,6 +247,7 @@ class TonightViewModel @Inject constructor(
     fun maxPrice(value: Int?) = change { it.copy(maxPrice = value) }
     fun status(value: Status) = change { it.copy(status = value) }
     fun withPerson(id: String?) = change { it.copy(withPerson = id) }
+    fun toggleGuest(id: String) = change { f -> f.copy(guests = f.guests.toggle(id)) }
     fun toggleOpenNow() = change { it.copy(openNow = !it.openNow) }
     fun toggleList(id: String) = change { f -> f.copy(lists = f.lists.toggle(id)) }
     fun toggleCriterion(value: Criterion) = change { f -> f.copy(criteria = f.criteria.toggle(value)) }

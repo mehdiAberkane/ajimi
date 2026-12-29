@@ -3,6 +3,8 @@ package app.ajimi.data.person
 import app.ajimi.data.PersonRepository
 import app.ajimi.data.TestNotebook
 import app.ajimi.domain.journal.UuidV7
+import app.ajimi.domain.person.Diet
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -35,5 +37,17 @@ class PersonFindTest {
         assertNotEquals(elo, other)
         persons.delete(other)
         assertEquals(other, persons.findOrCreate("basile"), "rétablie")
+    }
+
+    @Test
+    fun `the diets of a person are kept, one tap at a time`() = runTest {
+        phone.start()
+        val id = persons.findOrCreate("Julie")!!
+        persons.toggleDiet(id, Diet.VEGETARIAN)
+        persons.toggleDiet(id, Diet.GLUTEN_FREE)
+        assertEquals(listOf("gluten_free", "vegetarian"), persons.observeAll().first().single().diets)
+        persons.rename(id, "Ju")
+        persons.toggleDiet(id, Diet.GLUTEN_FREE)
+        assertEquals(listOf("vegetarian"), persons.observe(id).first()!!.diets)
     }
 }

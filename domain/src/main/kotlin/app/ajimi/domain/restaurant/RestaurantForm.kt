@@ -3,6 +3,7 @@ package app.ajimi.domain.restaurant
 import app.ajimi.domain.geo.LatLng
 import app.ajimi.domain.hours.Closures
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.text.TextKey
 import kotlinx.serialization.Serializable
 
@@ -28,6 +29,8 @@ data class RestaurantDraft(
     val bookingUrl: String = "",
     /** Voir [Closures]. */
     val closures: List<String> = emptyList(),
+    /** Les régimes auxquels il convient : voir [Diets]. */
+    val diets: List<String> = emptyList(),
     /** Pour une nouvelle fiche seulement : l'identifiant Google du lieu, voir [GooglePlace]. */
     val placeId: String = "",
 )
@@ -50,6 +53,7 @@ data class RestaurantFields(
     val phone: String = "",
     val bookingUrl: String = "",
     val closures: List<String> = emptyList(),
+    val diets: List<String> = emptyList(),
 )
 
 enum class RestaurantError { NAME_REQUIRED, TOO_LONG, INVALID_PRICE, INVALID_LINK, INVALID_PHONE, INVALID_BOOKING }
@@ -127,7 +131,7 @@ object RestaurantForm {
                 name, address, district, cuisine, draft.priceLevel, Tags.parse(draft.tags), recommendedBy, note,
                 sourceUrl = url, latitude = position?.latitude, longitude = position?.longitude,
                 openingHours = openingHours, status = draft.status, phone = phone, bookingUrl = bookingUrl,
-                closures = Closures.clean(draft.closures),
+                closures = Closures.clean(draft.closures), diets = Diets.clean(draft.diets),
             ),
         )
     }
