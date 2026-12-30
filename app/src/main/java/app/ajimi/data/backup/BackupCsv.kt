@@ -67,7 +67,7 @@ internal class BackupCsv(
             val restaurant = restaurantsById.getValue(it.restaurantId)
             listOf(
                 restaurant.name,
-                date(it.dateEpochDay),
+                date(it),
                 euros(it.pricePaidCents),
                 it.partySize?.toString().orEmpty(),
                 inviters[it.invitedBy].orEmpty(),
@@ -83,7 +83,7 @@ internal class BackupCsv(
         dishes.mapNotNull { dish ->
             val visit = visitsById[dish.visitId] ?: return@mapNotNull null
             val restaurant = restaurantsById[visit.restaurantId] ?: return@mapNotNull null
-            listOf(restaurant.name, date(visit.dateEpochDay), dish.name) + notes(RatingEntity.TARGET_DISH, dish.id) + dish.comment +
+            listOf(restaurant.name, date(visit), dish.name) + notes(RatingEntity.TARGET_DISH, dish.id) + dish.comment +
                 place(restaurant)
         },
     )
@@ -117,7 +117,15 @@ internal class BackupCsv(
         /** De quoi distinguer deux restos de même nom ; l'identifiant est aussi dans `restaurants.csv`. */
         private val PLACE = listOf("Quartier", "Identifiant du resto")
 
-        fun date(epochDay: Long): String = if (VisitDate.isKnown(epochDay)) FieldBounds.day(epochDay).toString() else ""
+        /** « 2026-12-30 », « 2026 » pour une année seule, ou rien. */
+        private fun date(visit: VisitEntity): String = if (VisitDate.isKnown(
+                visit.dateEpochDay,
+            )
+        ) {
+            FieldBounds.day(visit.dateEpochDay).toString()
+        } else {
+            visit.visitYear?.toString().orEmpty()
+        }
 
         /** 2350 → « 23,50 ». */
         fun euros(cents: Long?): String = cents?.let { "%d,%02d".format(it / 100, it % 100) }.orEmpty()

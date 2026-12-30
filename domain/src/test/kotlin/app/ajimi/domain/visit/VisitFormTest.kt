@@ -1,5 +1,6 @@
 package app.ajimi.domain.visit
 
+import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -42,5 +43,23 @@ class VisitFormTest {
         assertEquals(7.5, Score.average(listOf(9, 6)))
         assertEquals(9.0, Score.average(listOf(9, 0, 11)))
         assertNull(Score.average(emptyList()))
+    }
+
+    /** AJI-175 */
+    @Test
+    fun `a visit has a day, only a year, or nothing`() {
+        val today = LocalDate.of(2026, 12, 30).toEpochDay()
+        fun fields(day: Long, year: Int?) =
+            (VisitForm.validate(VisitDraft(day, year = year), today) as? VisitForm.Result.Valid)?.fields?.let { it.dateEpochDay to it.year }
+        assertEquals(VisitDate.UNKNOWN to 2022, fields(VisitDate.UNKNOWN, 2022))
+        assertEquals(VisitDate.UNKNOWN to 2026, fields(VisitDate.UNKNOWN, 2026))
+        assertEquals(VisitDate.UNKNOWN to null, fields(VisitDate.UNKNOWN, null))
+        assertEquals(today to null, fields(today, 2022), "un jour suffit : l'année n'est pas gardée")
+        assertNull(fields(VisitDate.UNKNOWN, 2027), "pas d'année à venir")
+
+        assertEquals(2026, VisitDate.year(today, 2022), "le jour l'emporte")
+        assertEquals(2022, VisitDate.year(VisitDate.UNKNOWN, 2022))
+        assertNull(VisitDate.year(VisitDate.UNKNOWN, null))
+        assertEquals(LocalDate.of(2022, 1, 1).toEpochDay(), VisitDate.sortDay(VisitDate.UNKNOWN, 2022))
     }
 }

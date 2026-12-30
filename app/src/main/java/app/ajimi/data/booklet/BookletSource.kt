@@ -7,11 +7,11 @@ import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.PhotoDao
 import app.ajimi.data.local.RestaurantDao
 import app.ajimi.data.local.VisitDao
+import app.ajimi.data.local.VisitEntity
 import app.ajimi.domain.booklet.Booklet
 import app.ajimi.domain.booklet.BookletDish
 import app.ajimi.domain.booklet.BookletPlace
 import app.ajimi.domain.booklet.BookletVisit
-import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.text.TextKey
 import app.ajimi.domain.visit.Score
 import app.ajimi.domain.visit.VisitDate
@@ -39,12 +39,15 @@ class BookletSource @Inject constructor(
 
     /** Les restos visités une année, dans l'ordre où on y est allé, avec les visites de cette année-là. */
     suspend fun ofYear(year: Int, title: String): Booklet {
-        fun inYear(day: Long) = VisitDate.isKnown(day) && FieldBounds.day(day).year == year
-        val ids = visitDao.observeAllForStats().first().filter { inYear(it.dateEpochDay) }.map { it.restaurantId }.toSet()
-        return Booklet(title, places(ids, ::inYear).sortedBy { place -> place.visits.minOfOrNull { it.epochDay } })
+        val ids = visitDao.observeAllForStats().first().filter { VisitDate.year(it.dateEpochDay, it.visitYear) == year }
+            .map { it.restaurantId }.toSet()
+        val places = places(ids) { VisitDate.year(it.dateEpochDay, it.visitYear) == year }
+        return Booklet(title, places.sortedBy { place -> place.visits.minOfOrNull(::sortDay) })
     }
 
-    private suspend fun places(ids: Set<String>, isWanted: (Long) -> Boolean): List<BookletPlace> {
+    private fun sortDay(visit: BookletVisit) = VisitDate.sortDay(visit.epochDay, visit.year)
+
+    private suspend fun places(ids: Set<String>, isWanted: (VisitEntity) -> Boolean): List<BookletPlace> {
         val names = memberDao.observeActive().first().associate { it.id to it.name }
         return ids.mapNotNull { id ->
             val place = restaurantDao.get(id) ?: return@mapNotNull null
@@ -55,14 +58,15 @@ class BookletSource @Inject constructor(
                 details = listOf(place.cuisine, place.priceLevel?.let { "€".repeat(it.coerceIn(1, 4)) }.orEmpty(), place.district)
                     .filter { it.isNotBlank() }.joinToString(" · "),
                 address = place.address,
-                visits = visits.observeForRestaurant(id).first().filter { isWanted(it.visit.dateEpochDay) }.map { v ->
+                visits = visits.observeForRestaurant(id).first().filter { isWanted(it.visit) }.map { v ->
                     BookletVisit(
                         epochDay = v.visit.dateEpochDay,
                         scores = v.scores.mapNotNull { (member, score) -> names[member]?.let { it to score } }.sortedBy { it.first },
                         dishes = dishesOf[v.visit.id].orEmpty().map { BookletDish(it.dish.name, Score.average(it.scores.values)) },
                         photos = photosOf[v.visit.id].orEmpty(),
+                        year = v.visit.visitYear,
                     )
-                }.sortedBy { it.epochDay },
+                }.sortedBy(::sortDay),
             )
         }
     }

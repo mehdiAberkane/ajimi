@@ -35,6 +35,7 @@ import app.ajimi.domain.photo.Memories
 import app.ajimi.domain.photo.Memory
 import app.ajimi.domain.photo.MemoryGroup
 import app.ajimi.domain.photo.MemoryOrder
+import app.ajimi.domain.visit.VisitDate
 import app.ajimi.ui.components.AppLanguage
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.components.PhotoThumbnail
@@ -113,7 +114,7 @@ fun MemoriesScreen(onOpen: (restaurantId: String, visitId: String?) -> Unit, vie
         PhotoViewer(
             Memories.together(state.photos, photo).map { ViewedPhoto(it.id, it.sha256) },
             first = photo.id,
-            title = listOfNotNull(photo.restaurantName, if (visited) visitDay(photo.epochDay) else null).joinToString(" · "),
+            title = listOfNotNull(photo.restaurantName, if (visited) visitDay(photo.epochDay, photo.year) else null).joinToString(" · "),
             actionLabel = stringResource(if (visited) R.string.memories_open_visit else R.string.memories_open_place),
             onAction = {
                 viewing = null
@@ -132,7 +133,7 @@ private fun orderLabel(order: MemoryOrder): Int = when (order) {
 
 @Composable
 private fun groupTitle(group: MemoryGroup, order: MemoryOrder): String = when (order) {
-    MemoryOrder.MONTH -> group.month?.let(::monthTitle) ?: stringResource(R.string.visit_date_unknown)
+    MemoryOrder.MONTH -> group.month?.let(::monthTitle) ?: visitDay(VisitDate.UNKNOWN, group.year)
     MemoryOrder.RESTAURANT -> group.name.orEmpty()
     MemoryOrder.LIST -> group.name ?: stringResource(R.string.memories_no_list)
 }

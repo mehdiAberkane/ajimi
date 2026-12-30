@@ -354,6 +354,13 @@
     <string name="visit_add">Add a visit</string>
     <string name="visit_title">Visit</string>
     <string name="visit_date">Date</string>
+    <string name="visit_date_day">Exact day</string>
+    <string name="visit_date_year">Year</string>
+    <string name="visit_date_none">Unknown</string>
+    <string name="visit_date_year_title">Which year?</string>
+    <string name="visit_date_year_help">Counted in its year, but in no month. No “a year ago” reminder.</string>
+    <string name="visit_date_none_help">Counted in the ratings and the total, but in no year. No reminder.</string>
+    <string name="visit_in_year">In %1$s</string>
     <string name="visit_future">The date can’t be in the future.</string>
     <string name="visit_price">Price paid (€)</string>
     <string name="visit_price_help">Optional: the total of the bill.</string>

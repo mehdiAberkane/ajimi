@@ -13,7 +13,7 @@ data class RestaurantSummary(
     val visitCount: Int,
     /** Moyenne sur 10 des notes données aux visites, tous membres confondus ; `null` sans note. */
     override val averageScore: Double?,
-    /** La dernière visite datée ; une visite sans date (0, `VisitDate.UNKNOWN`) ne compte pas. */
+    /** La dernière visite, à la fin de son année si on n'a que l'année ; une visite sans date (`VisitDate.UNKNOWN`) ne compte pas. */
     val lastVisitEpochDay: Long?,
     /** La dernière photo de sa devanture ou de sa salle (AJI-160). */
     val coverSha256: String? = null,
@@ -39,7 +39,7 @@ interface RestaurantDao {
         SELECT r.*, COALESCE(v.visitCount, 0) AS visitCount, s.averageScore, v.lastVisitEpochDay, c.coverSha256
         FROM restaurant r
         LEFT JOIN (
-            SELECT restaurantId, COUNT(*) AS visitCount, MAX(NULLIF(dateEpochDay, 0)) AS lastVisitEpochDay
+            SELECT restaurantId, COUNT(*) AS visitCount, MAX($VISIT_LATEST_DAY) AS lastVisitEpochDay
             FROM visit WHERE deletedAt IS NULL GROUP BY restaurantId
         ) v ON v.restaurantId = r.id
         LEFT JOIN (

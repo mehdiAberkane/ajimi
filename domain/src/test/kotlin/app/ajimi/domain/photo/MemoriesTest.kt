@@ -48,4 +48,14 @@ class MemoriesTest {
         assertEquals(listOf(recent, sameVisit), Memories.together(all, sameVisit))
         assertEquals(listOf(front), Memories.together(all, front))
     }
+
+    /** AJI-175 */
+    @Test
+    fun `a visit with only its year comes after the months of that year`() {
+        val yearOnly = memory("f", "v4", "Zoé", null).copy(year = 2026)
+        val groups = Memories.group(all + yearOnly, MemoryOrder.MONTH)
+        assertEquals(listOf("2026-01", "2026", "2025-12", ""), groups.map { it.key })
+        assertEquals(2026 to listOf("f"), groups[1].year to groups[1].photos.map { it.id })
+        assertEquals(listOf("f", "a", "d"), Memories.group(all + yearOnly, MemoryOrder.RESTAURANT).last().photos.map { it.id })
+    }
 }

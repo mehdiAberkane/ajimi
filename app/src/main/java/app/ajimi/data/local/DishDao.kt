@@ -11,7 +11,7 @@ interface DishDao {
         """
         SELECT d.* FROM dish d JOIN visit v ON d.visitId = v.id
         WHERE v.restaurantId = :restaurantId AND v.deletedAt IS NULL AND d.deletedAt IS NULL
-        ORDER BY v.dateEpochDay DESC, v.createdAt DESC, d.createdAt
+        ORDER BY $VISIT_SORT_DAY DESC, v.createdAt DESC, d.createdAt
         """,
     )
     fun observeForRestaurant(restaurantId: String): Flow<List<DishEntity>>

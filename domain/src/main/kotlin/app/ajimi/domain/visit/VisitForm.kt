@@ -1,6 +1,8 @@
 package app.ajimi.domain.visit
 
+import app.ajimi.domain.journal.FieldBounds
 import app.ajimi.domain.restaurant.RestaurantForm
+import java.time.LocalDate
 
 /** Une note de membre : de 1 à 10, saisie d'un appui. */
 object Score {
@@ -44,12 +46,22 @@ object Money {
     fun input(cents: Long?): String = cents?.let { format(it).removeSuffix(" €") }.orEmpty()
 }
 
-/** Le jour d'une visite (epoch day). */
+/**
+ * Quand a eu lieu une visite : un jour (epoch day), une année seule, ou rien (AJI-175). L'année n'est lue que sans jour : un
+ * téléphone pas à jour, qui ne la connaît pas, voit « Date inconnue » et peut encore donner un jour.
+ */
 object VisitDate {
-    /** Date inconnue : une visite importée d'une liste « déjà visités », que l'on peut dater ensuite. */
+    /** Pas de jour : date oubliée, année seule, ou visite importée d'une liste « déjà visités ». */
     const val UNKNOWN = 0L
 
     fun isKnown(epochDay: Long) = epochDay != UNKNOWN
+
+    /** L'année de la visite, qu'on ait le jour ou l'année seule ; `null` si on ne sait rien. */
+    fun year(epochDay: Long, year: Int?): Int? = if (isKnown(epochDay)) FieldBounds.day(epochDay).year else year
+
+    /** Pour ranger les visites : une année seule va avec cette année-là, et [UNKNOWN] reste tel quel. */
+    fun sortDay(epochDay: Long, year: Int?): Long =
+        if (isKnown(epochDay) || year == null) epochDay else LocalDate.of(year, 1, 1).toEpochDay()
 }
 
 /** [comment] est commun à tous les membres ; [opinion] est l'avis de celui qui écrit (AJI-164). */
@@ -61,6 +73,8 @@ data class VisitDraft(
     /** La devise de [price] (AJI-161), vide pour l'euro, et combien d'unités font 1 €. */
     val currency: String = "",
     val rate: String = "",
+    /** L'année seule, quand le jour est inconnu. */
+    val year: Int? = null,
 )
 
 /** [pricePaidCents] : toujours en euros. [foreign] : ce qu'on a payé sur place (AJI-161). [partySize] : combien à table, [invitedBy] : l'id du membre ou de la personne qui a invité, vide si personne (AJI-102). */
@@ -72,6 +86,7 @@ data class VisitFields(
     val partySize: Int? = null,
     val invitedBy: String = "",
     val foreign: Foreign? = null,
+    val year: Int? = null,
 )
 
 /** De haut en bas de l'écran : le premier est celui qu'on montre. */
@@ -89,7 +104,8 @@ object VisitForm {
     /** @param today le jour courant (epoch day) : une visite ne peut pas être dans le futur (un jour de marge pour les fuseaux). */
     fun validate(draft: VisitDraft, today: Long): Result {
         val errors = mutableSetOf<VisitError>()
-        if (draft.dateEpochDay > today + 1) errors += VisitError.FUTURE_DATE
+        val year = draft.year.takeUnless { VisitDate.isKnown(draft.dateEpochDay) }
+        if (draft.dateEpochDay > today + 1 || (year ?: 0) > FieldBounds.day(today + 1).year) errors += VisitError.FUTURE_DATE
         val abroad = draft.currency.isNotEmpty() && draft.price.isNotBlank()
         val foreign = if (abroad) foreign(draft) else null
         val price = if (abroad) foreign?.let { Money.Parsed(it.euroCents) } else Money.parse(draft.price)
@@ -103,7 +119,7 @@ object VisitForm {
         val opinion = RestaurantForm.text(draft.opinion)
         if (opinion.length > OPINION_MAX) errors += VisitError.OPINION_TOO_LONG
         if (errors.isNotEmpty()) return Result.Invalid(errors)
-        return Result.Valid(VisitFields(draft.dateEpochDay, price!!.cents, comment, opinion, foreign = foreign))
+        return Result.Valid(VisitFields(draft.dateEpochDay, price!!.cents, comment, opinion, foreign = foreign, year = year))
     }
 
     private fun foreign(draft: VisitDraft): Foreign? =

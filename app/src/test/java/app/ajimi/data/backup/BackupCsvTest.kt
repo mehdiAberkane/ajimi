@@ -43,6 +43,7 @@ class BackupCsvTest {
                 perEuro = 160.0,
             ),
             VisitEntity("v2", restaurantId = "r1", dateEpochDay = 0),
+            VisitEntity("v4", restaurantId = "r1", visitYear = 2022),
             VisitEntity("v3", restaurantId = "supprimé"),
         ),
         dishes = listOf(DishEntity("d1", visitId = "v1", name = "Pad thaï")),
@@ -76,7 +77,8 @@ class BackupCsvTest {
         )
         assertEquals("Chez Lu;2026-12-01;\"23,50\";3;Zoé;8;;;\"Cuisine 8, Calme 6\";;Très bon;'=1+1;;r1;\"3760,00\";JPY", rows[1])
         assertEquals("Chez Lu;;;;;;;;;;;;;r1;;", rows[2])
-        assertEquals(3, rows.size)
+        assertEquals("Chez Lu;2022;;;;;;;;;;;;r1;;", rows[3])
+        assertEquals(4, rows.size)
     }
 
     /** AJI-142 */

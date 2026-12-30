@@ -89,7 +89,7 @@ fun PersonScreen(onOpenRestaurant: (String) -> Unit, onGone: () -> Unit, viewMod
             items(current.visits, key = { it.visitId }) { visit ->
                 ListItem(
                     headlineContent = { Text(visit.restaurantName) },
-                    supportingContent = { Text(visitDay(visit.dateEpochDay)) },
+                    supportingContent = { Text(visitDay(visit.dateEpochDay, visit.visitYear)) },
                     modifier = Modifier.clickable { onOpenRestaurant(visit.restaurantId) },
                 )
                 HorizontalDivider()

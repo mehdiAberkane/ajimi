@@ -20,6 +20,8 @@ data class StatVisit(
     val scores: Map<String, Int>,
     /** Combien à table (AJI-162) ; `null` si on ne sait pas. */
     val party: Int? = null,
+    /** L'année seule, quand le jour est inconnu (AJI-175). */
+    val year: Int? = null,
 )
 
 /** Le budget d'un mois : total payé et nombre de visites (dont celles avec un prix). */
@@ -92,7 +94,7 @@ object PersonalStatsCalculator {
     /**
      * @param me le membre de ce téléphone. Ses notes sont comparées à celles de tous les autres membres
      * réunis, qu'ils soient un ou quarante ; seul dans le carnet, pas de comparaison.
-     * Les visites sans date (importées) comptent partout sauf dans le budget du mois.
+     * Les visites sans jour (importées, année seule) comptent partout sauf dans le budget du mois.
      * [restaurants] : tous les restos du carnet, testés ou non ; un resto d'une visite absent de la
      * liste compte quand même.
      */

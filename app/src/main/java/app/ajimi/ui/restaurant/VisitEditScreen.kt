@@ -2,21 +2,12 @@ package app.ajimi.ui.restaurant
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -25,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
-import app.ajimi.domain.visit.VisitDate
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
 import app.ajimi.ui.components.ConfirmLeave
@@ -42,7 +32,6 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
     val wishes by viewModel.wishes.collectAsStateWithLifecycle()
     if (!state.loaded) return
     ConfirmLeave(viewModel.changed, onLeave = onSaved)
-    var pickingDate by rememberSaveable { mutableStateOf(false) }
 
     val focus = rememberFieldFocus<VisitError>()
 
@@ -54,10 +43,12 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
         spacing = 12.dp,
     ) {
         DishWishReminder(wishes)
-        Text(stringResource(R.string.visit_date), style = MaterialTheme.typography.labelLarge)
-        OutlinedButton(onClick = { pickingDate = true }, modifier = focus.on(VisitError.FUTURE_DATE).fillMaxWidth()) {
-            Text(visitDay(state.draft.dateEpochDay))
-        }
+        VisitDateField(
+            day = state.draft.dateEpochDay,
+            year = state.draft.year,
+            onChange = { day, year -> viewModel.edit { it.copy(dateEpochDay = day, year = year) } },
+            modifier = focus.on(VisitError.FUTURE_DATE),
+        )
         if (VisitError.FUTURE_DATE in state.errors) {
             Text(stringResource(R.string.visit_future), color = MaterialTheme.colorScheme.error)
         }
@@ -161,36 +152,4 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
             )
         }
     }
-
-    if (pickingDate) {
-        DateDialog(
-            initial = state.draft.dateEpochDay.takeIf(VisitDate::isKnown) ?: today(),
-            onPicked = { day ->
-                pickingDate = false
-                viewModel.edit { it.copy(dateEpochDay = day) }
-            },
-            onDismiss = { pickingDate = false },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DateDialog(initial: Long, onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
-    val maxMillis = epochDayToUtcMillis(today())
-    val pickerState = rememberDatePickerState(
-        initialSelectedDateMillis = epochDayToUtcMillis(initial),
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= maxMillis
-        },
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = { pickerState.selectedDateMillis?.let { onPicked(utcMillisToEpochDay(it)) } ?: onDismiss() }) {
-                Text(stringResource(R.string.ok))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    ) { DatePicker(pickerState) }
 }

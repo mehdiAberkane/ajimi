@@ -82,7 +82,7 @@ private fun TrashLine(item: TrashItem, onRestore: () -> Unit) {
     val row = item.row
     // Une visite ou une photo n'a pas de nom : c'est son resto qui la dit.
     val title = row.name.ifBlank { row.restaurantName }.ifBlank { stringResource(R.string.trash_unnamed) }
-    val day = row.epochDay?.let { visitDay(it) }
+    val day = row.epochDay?.let { visitDay(it, row.visitYear) }
     val place = row.restaurantName.takeIf { it.isNotBlank() && it != title }
     val left = pluralStringResource(R.plurals.trash_days_left, item.daysLeft, item.daysLeft)
     ListItem(

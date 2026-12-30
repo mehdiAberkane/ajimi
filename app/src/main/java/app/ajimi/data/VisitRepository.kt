@@ -101,6 +101,7 @@ class VisitRepository @Inject constructor(
         val base = before ?: VisitEntity(id = UuidV7.generate(now), restaurantId = restaurantId, createdAt = now)
         val after = base.copy(
             dateEpochDay = fields.dateEpochDay,
+            visitYear = fields.year,
             pricePaidCents = fields.pricePaidCents,
             comment = fields.comment,
             partySize = fields.partySize,

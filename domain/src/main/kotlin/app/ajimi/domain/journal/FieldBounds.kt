@@ -50,6 +50,8 @@ object FieldBounds {
     val FIRST_DAY: Long = LocalDate.of(1900, 1, 1).toEpochDay()
     val LAST_DAY: Long = LocalDate.of(2100, 12, 31).toEpochDay()
 
+    val YEARS: LongRange = 1900L..2100L
+
     /** Les horodatages (createdAt, deletedAt), en millisecondes. */
     val LAST_MILLIS: Long = LocalDate.of(2101, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
 
@@ -139,6 +141,7 @@ object FieldBounds {
             "restaurantId" to id,
             // 0 : date inconnue (visite importée d'une liste « déjà visités »).
             "dateEpochDay" to Whole(FIRST_DAY..LAST_DAY, also = setOf(VisitDate.UNKNOWN)),
+            "visitYear" to Whole(YEARS, nullable = true),
             "pricePaidCents" to Whole(0..Money.MAX_CENTS, nullable = true),
             "currency" to Text(3, Foreign.codePattern),
             "localPriceCents" to Whole(0..Foreign.MAX_LOCAL_CENTS, nullable = true),

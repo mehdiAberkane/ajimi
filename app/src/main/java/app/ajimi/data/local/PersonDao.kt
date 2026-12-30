@@ -14,7 +14,13 @@ data class VisitPersonName(val visitId: String, val personId: String, val name: 
 data class RestaurantPerson(val restaurantId: String, val personId: String)
 
 /** Une visite faite avec une personne, avec le resto. */
-data class PersonVisit(val visitId: String, val restaurantId: String, val restaurantName: String, val dateEpochDay: Long)
+data class PersonVisit(
+    val visitId: String,
+    val restaurantId: String,
+    val restaurantName: String,
+    val dateEpochDay: Long,
+    val visitYear: Int?,
+)
 
 /** Le nom d'une personne, sans ses chiffres. */
 data class PersonNameRow(val id: String, val name: String)
@@ -70,10 +76,10 @@ interface PersonDao {
 
     @Query(
         """
-        SELECT v.id AS visitId, r.id AS restaurantId, r.name AS restaurantName, v.dateEpochDay
+        SELECT v.id AS visitId, r.id AS restaurantId, r.name AS restaurantName, v.dateEpochDay, v.visitYear
         FROM visit_person vp JOIN visit v ON vp.visitId = v.id JOIN restaurant r ON v.restaurantId = r.id
         WHERE vp.personId = :personId AND vp.deletedAt IS NULL AND v.deletedAt IS NULL AND r.deletedAt IS NULL
-        ORDER BY v.dateEpochDay DESC
+        ORDER BY $VISIT_SORT_DAY DESC
         """,
     )
     fun observeVisits(personId: String): Flow<List<PersonVisit>>

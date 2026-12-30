@@ -68,7 +68,7 @@ internal fun VisitCard(
                     " · " + (visit.visit.foreign?.let { stringResource(R.string.visit_price_abroad, Shown.local(it), euros) } ?: euros)
                 }.orEmpty()
                 Text(
-                    visitDay(visit.visit.dateEpochDay) + price,
+                    visitDay(visit.visit.dateEpochDay, visit.visit.visitYear) + price,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
