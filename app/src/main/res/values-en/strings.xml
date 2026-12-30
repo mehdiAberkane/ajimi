@@ -295,6 +295,8 @@
         <item quantity="other">%1$d received changes were ignored because they are unreadable.</item>
     </plurals>
     <string name="restaurant_title">Restaurant</string>
+    <string name="restaurant_edit">Edit this place</string>
+    <string name="restaurant_delete">Delete this place</string>
     <string name="restaurant_edit_title">Restaurant</string>
     <string name="restaurant_add">Add a restaurant</string>
     <string name="restaurant_name">Name</string>

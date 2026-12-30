@@ -9,6 +9,10 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -17,11 +21,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.test.core.app.ApplicationProvider
@@ -113,6 +119,39 @@ class KeyJourneysTest {
             onNodeWithText("Testés").performClick()
             waitUntil(TIMEOUT_MS) { runCatching { onNodeWithText("Testés").assertIsNotSelected() }.isSuccess }
             waitUntilShown("Le Bistrot Inventé")
+        }
+    }
+
+    /** AJI-174 : le crayon reste en haut de la fiche, et seulement là. */
+    @Test
+    fun thePencilStaysAtTheTopOfAPlaceAndOpensItsForm() {
+        with(compose) {
+            waitUntilShown("Bienvenue dans Ajimi")
+            onNodeWithText("Ton prénom").performTextInput("Camille")
+            onNodeWithText("Créer le carnet").performClick()
+            waitUntilShown("Restaurants")
+            onNodeWithContentDescription(PENCIL).assertDoesNotExist()
+            onNodeWithContentDescription("Ajouter un resto").performClick()
+            waitUntilShown("Nom")
+            onNodeWithContentDescription(PENCIL).assertDoesNotExist()
+            onNodeWithText("Nom").performTextInput("Le Bistrot Inventé")
+            onNodeWithText("Enregistrer").performClick()
+
+            waitUntilShown("Le Bistrot Inventé")
+            waitUntil(TIMEOUT_MS) { runCatching { onNodeWithContentDescription(PENCIL).assertIsDisplayed() }.isSuccess }
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText(DELETE))
+            onNodeWithText(DELETE).assertIsDisplayed()
+            onNodeWithContentDescription(
+                PENCIL,
+            ).assertIsDisplayed().assertTouchHeightIsEqualTo(48.dp).assertTouchWidthIsEqualTo(48.dp).performClick()
+
+            waitUntilShown("Enregistrer")
+            onNodeWithContentDescription(PENCIL).assertDoesNotExist()
+            onNodeWithText("Nom").performTextReplacement("Le Bistrot Renommé")
+            onNodeWithText("Enregistrer").performClick()
+            waitUntil(TIMEOUT_MS) { runCatching { onNodeWithContentDescription(PENCIL).assertIsDisplayed() }.isSuccess }
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Le Bistrot Renommé"))
+            onNodeWithText("Le Bistrot Renommé").assertIsDisplayed()
         }
     }
 
@@ -210,7 +249,8 @@ class KeyJourneysTest {
             onNodeWithText("Enregistrer").performClick()
             waitUntilShown("Ajouter une visite")
 
-            onNodeWithText("Supprimer").performScrollTo().performClick()
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText(DELETE))
+            onNodeWithText(DELETE).performClick()
             waitUntilShown("Annuler")
             onAllNodesWithText("Supprimer").onLast().performClick()
             waitUntilGone("Ajouter une visite")
@@ -228,7 +268,8 @@ class KeyJourneysTest {
             // Supprimée à nouveau, elle attend dans la corbeille.
             onNodeWithText("Chez Personne").performClick()
             waitUntilShown("Ajouter une visite")
-            onNodeWithText("Supprimer").performScrollTo().performClick()
+            onNode(hasScrollToNodeAction()).performScrollToNode(hasText(DELETE))
+            onNodeWithText(DELETE).performClick()
             waitUntilShown("Supprimer ce resto ?")
             onAllNodesWithText("Supprimer").onLast().performClick()
             waitUntilShown("Restaurants")
@@ -373,6 +414,8 @@ class KeyJourneysTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
+        const val PENCIL = "Modifier la fiche"
+        const val DELETE = "Supprimer la fiche"
         const val LEAVE = "Abandonner les modifications ?"
         const val NAME_REQUIRED = "Le nom est obligatoire."
     }
