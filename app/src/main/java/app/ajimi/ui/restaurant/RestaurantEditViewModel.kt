@@ -17,7 +17,9 @@ import app.ajimi.data.toCandidate
 import app.ajimi.domain.cuisine.Cuisine
 import app.ajimi.domain.cuisine.Cuisines
 import app.ajimi.domain.geo.Nominatim
+import app.ajimi.domain.geo.NumberProposal
 import app.ajimi.domain.geo.Place
+import app.ajimi.domain.geo.StreetNumber
 import app.ajimi.domain.restaurant.DuplicateCandidate
 import app.ajimi.domain.restaurant.DuplicateReason
 import app.ajimi.domain.restaurant.Duplicates
@@ -50,12 +52,15 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private const val DUPLICATE_WAIT_MILLIS = 300L
+private const val MAX_REQUESTS = 3
 
 /** La recherche d'adresse en cours (Nominatim). */
 data class AddressSearchState(
     val query: String = "",
     val busy: Boolean = false,
     val results: List<Place>? = null,
+    /** Ce qui a été cherché, dans l'ordre : plus d'un texte quand le premier n'a rien donné. */
+    val searched: List<String> = emptyList(),
     val failed: Boolean = false,
     /** « Depuis Google Maps » : un lien ou un identifiant sont aussi compris (AJI-171). */
     val fromGoogle: Boolean = false,
@@ -80,6 +85,8 @@ data class RestaurantEditState(
     /** Non nul quand la fenêtre de recherche d'adresse est ouverte. */
     val search: AddressSearchState? = null,
     val location: LocationState = LocationState.IDLE,
+    /** Un numéro de rue à accepter ou non : jamais ajouté d'office. */
+    val number: NumberProposal? = null,
     /** Ce que Google dit du lieu donné, le temps de recopier son nom : jamais enregistré. */
     val google: GoogleInfo = GoogleInfo.Hidden,
 )
@@ -174,7 +181,13 @@ class RestaurantEditViewModel @Inject constructor(
         val after = change(it.draft)
         // L'identifiant est celui du lien : un autre lien, un autre lieu.
         val sameLink = it.draft.sourceUrl.isEmpty() || after.sourceUrl == it.draft.sourceUrl
-        it.copy(draft = if (sameLink) after else after.copy(placeId = ""), errors = emptySet(), invalid = emptyList())
+        it.copy(
+            draft = if (sameLink) after else after.copy(placeId = ""),
+            errors = emptySet(),
+            invalid = emptyList(),
+            // L'adresse a été reprise à la main : le numéro n'est plus pour elle.
+            number = it.number.takeIf { _ -> after.address == it.draft.address },
+        )
     }
 
     fun openSearch() = mutable.update { state ->
@@ -225,6 +238,7 @@ class RestaurantEditViewModel @Inject constructor(
                 errors = emptySet(),
                 invalid = emptyList(),
                 google = GoogleInfo.Hidden,
+                number = null,
             )
         }
         findPlace(place.url)
@@ -274,8 +288,8 @@ class RestaurantEditViewModel @Inject constructor(
                 val current = state.search ?: return@update state
                 state.copy(
                     search = when (result) {
-                        is AddressResult.Found -> current.copy(busy = false, results = result.places)
-                        AddressResult.InvalidQuery -> current.copy(busy = false, results = emptyList())
+                        is AddressResult.Found -> current.copy(busy = false, results = result.places, searched = result.searched)
+                        AddressResult.InvalidQuery -> current.copy(busy = false, results = emptyList(), searched = emptyList())
                         AddressResult.Unavailable -> current.copy(busy = false, failed = true)
                     },
                 )
@@ -284,9 +298,29 @@ class RestaurantEditViewModel @Inject constructor(
     }
 
     /** Reprend l'adresse, le quartier et la position du résultat choisi (et le nom s'il est vide). */
-    fun choose(place: Place) = mutable.update { state ->
+    fun choose(place: Place) {
+        val searched = mutable.value.search?.searched.orEmpty()
+        val typed = StreetNumber.typed(searched.firstOrNull().orEmpty(), place)
+        mutable.update { fill(it, place).copy(number = typed) }
+        // Trois demandes au plus par recherche, celle-ci comprise.
+        if (typed != null || !StreetNumber.isWorthAsking(place) || searched.size >= MAX_REQUESTS) return
+        viewModelScope.launch {
+            val proposal = addressSearch.nearest(place)?.let { StreetNumber.nearby(place, it) } ?: return@launch
+            // Entre-temps, l'adresse a pu être corrigée à la main.
+            mutable.update { if (it.draft.address == place.address) it.copy(number = proposal) else it }
+        }
+    }
+
+    fun acceptNumber() = mutable.update { state ->
+        val number = state.number ?: return@update state
+        state.copy(draft = state.draft.copy(address = StreetNumber.add(number.number, state.draft.address)), number = null)
+    }
+
+    fun refuseNumber() = mutable.update { it.copy(number = null) }
+
+    private fun fill(state: RestaurantEditState, place: Place): RestaurantEditState {
         val d = state.draft
-        state.copy(
+        return state.copy(
             draft = d.copy(
                 name = d.name.ifBlank { place.name },
                 address = place.address,

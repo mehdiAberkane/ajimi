@@ -57,7 +57,7 @@ Rien d'autre que ce qui suit. Chaque serveur voit aussi l'adresse IP du téléph
 |---|---|---|---|
 | Dossier partagé | aucune : fichiers écrits par Android | Synchro, dès qu'un dossier est choisi | Oui |
 | Firebase | `firestore.googleapis.com`, `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Synchro, dès que Firebase est réglé | Oui |
-| Recherche d'adresse | `nominatim.openstreetmap.org` | Appui sur « Chercher » | Oui |
+| Recherche d'adresse | `nominatim.openstreetmap.org` | Appui sur « Chercher », puis sur un résultat sans numéro de rue | Oui |
 | Google Places | `places.googleapis.com`, `mapstools.googleapis.com` | Essai de la clé, recherche des lieux, ouverture d'une fiche | Oui, sans clé rien ne part |
 | Mises à jour | `github.com`, qui renvoie vers son stockage de fichiers | Appui sur « Vérifier les mises à jour », puis sur « Télécharger et installer » | Oui |
 | Fond de carte | `tiles.openfreemap.org` | Onglet « Carte » ouvert | Oui |
@@ -71,10 +71,11 @@ de l'app et à son retour au premier plan, 15 secondes après une modification, 
 2. **Firebase** (AJI-72), sur le projet choisi par l'utilisateur, à la place du dossier : le journal et les photos, **chiffrés
    sur le téléphone** avant l'envoi, et un compte anonyme. Google voit les identifiants, les heures, les tailles et le
    nombre de photos, pas le contenu. Le détail est dans la partie « Firebase ».
-3. **La recherche d'adresse** (AJI-11) : le texte cherché seulement, envoyé à Nominatim, avec le
-   User-Agent générique `Ajimi-Android`, sans position, identifiant ni e-mail ; au plus une
-   requête par seconde, sur appui d'un bouton. Pas de géocodage inverse : la position de
-   « Je suis ici » reste sur le téléphone.
+3. **La recherche d'adresse** (AJI-11, AJI-173) : le texte cherché, envoyé à Nominatim avec le User-Agent générique
+   `Ajimi-Android`, sans identifiant ni e-mail ; sans résultat, le même texte sans le numéro de rue, puis l'adresse seule.
+   Quand le résultat choisi n'a pas de numéro de rue, sa position, celle donnée par OpenStreetMap, est envoyée pour
+   connaître l'adresse la plus proche. Une requête par seconde et trois par recherche au plus, sur appui d'un bouton.
+   La position du téléphone et celle de « Je suis ici » ne sont jamais envoyées.
 4. **Google Places** (AJI-104 à AJI-106, AJI-171), seulement si une clé est réglée sur ce téléphone :
    - à l'essai de la clé, un lien et un lieu d'exemple, sans rapport avec le carnet ;
    - à la recherche des lieux, sur appui d'un bouton, les liens Google Maps des fiches, par lots de 100 au plus ;

@@ -46,6 +46,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.places.GoogleInfo
+import app.ajimi.domain.geo.NumberProposal
 import app.ajimi.domain.geo.Place
 import app.ajimi.domain.hours.OpeningHours
 import app.ajimi.domain.person.Diets
@@ -130,6 +131,7 @@ fun RestaurantEditScreen(
             modifier = focus.on(RestaurantInput.ADDRESS),
             invalid = RestaurantInput.ADDRESS in state.invalid,
         )
+        state.number?.let { NumberNote(it, onAccept = viewModel::acceptNumber, onRefuse = viewModel::refuseNumber) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = viewModel::openSearch) { Text(stringResource(R.string.address_search)) }
             OutlinedButton(
@@ -302,6 +304,20 @@ private fun Hint(text: Int) {
 }
 
 @Composable
+private fun NumberNote(proposal: NumberProposal, onAccept: () -> Unit, onRefuse: () -> Unit) {
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Text(
+            stringResource(if (proposal.typed) R.string.number_typed else R.string.number_nearby, proposal.number),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = onAccept) { Text(stringResource(R.string.number_add, proposal.number)) }
+            TextButton(onClick = onRefuse) { Text(stringResource(R.string.number_refuse)) }
+        }
+    }
+}
+
+@Composable
 private fun AlreadyThereNote(there: AlreadyThere, onOpen: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         Text(
@@ -341,6 +357,13 @@ private fun AddressSearchDialog(
                     search.busy -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     search.failed -> Text(stringResource(R.string.address_search_failed), color = MaterialTheme.colorScheme.error)
                     search.results?.isEmpty() == true -> Text(stringResource(R.string.address_search_none))
+                }
+                // Le texte exact n'a rien donné : on dit ce qui a été cherché à la place.
+                if (!search.busy && !search.failed && search.searched.size > 1) {
+                    Text(
+                        stringResource(R.string.address_search_retried, search.searched.drop(1).joinToString("\n")),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     items(search.results.orEmpty()) { place ->

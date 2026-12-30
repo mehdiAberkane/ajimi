@@ -877,7 +877,12 @@
     <string name="address_search_go">Chercher</string>
     <string name="address_search_failed">Recherche impossible pour l\'instant. Réessaie plus tard.</string>
     <string name="address_search_none">Aucun résultat.</string>
-    <string name="address_search_attribution">Recherche Nominatim · © les contributeurs d\'OpenStreetMap. Seul le texte cherché est envoyé.</string>
+    <string name="address_search_retried">Rien pour le texte exact. Cherché ensuite :\n%1$s</string>
+    <string name="number_nearby">Numéro %1$s ? À vérifier : c\'est l\'adresse la plus proche dans cette rue, peut-être celle du voisin.</string>
+    <string name="number_typed">Numéro %1$s ? C\'est celui de ta recherche ; OpenStreetMap ne l\'a pas pour ce resto.</string>
+    <string name="number_add">Ajouter le %1$s</string>
+    <string name="number_refuse">Non merci</string>
+    <string name="address_search_attribution">Recherche Nominatim · © les contributeurs d\'OpenStreetMap. Sont envoyés le texte cherché et, s\'il manque son numéro de rue, la position du resto choisi. Jamais la tienne.</string>
     <string name="location_here">Je suis ici</string>
     <string name="location_locating">Localisation approximative…</string>
     <string name="location_found">Position approximative enregistrée sur la fiche.</string>

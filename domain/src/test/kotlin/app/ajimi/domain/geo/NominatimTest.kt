@@ -30,7 +30,16 @@ class NominatimTest {
         val places = Nominatim.parse(body)
         assertEquals(2, places.size)
         assertEquals(
-            Place("Chez Lu", "12 Rue Oberkampf, 75011 Paris", "Folie-Méricourt", 48.8651, 2.3772, "Chez Lu, 12, Rue Oberkampf, Paris"),
+            Place(
+                "Chez Lu",
+                "12 Rue Oberkampf, 75011 Paris",
+                "Folie-Méricourt",
+                48.8651,
+                2.3772,
+                "Chez Lu, 12, Rue Oberkampf, Paris",
+                road = "Rue Oberkampf",
+                houseNumber = "12",
+            ),
             places[0],
         )
         assertEquals("Lyon, France", places[1].address)
@@ -49,5 +58,15 @@ class NominatimTest {
         assertEquals("+33 1 99 00 00 00", Nominatim.parse(body).single().phone)
         assertEquals("Mo-Fr 12:00-14:30", Nominatim.parse(body).single().openingHours)
         assertEquals("", Nominatim.parse("""[{"lat":"1","lon":"1"}]""").single().openingHours)
+    }
+
+    @Test
+    fun `the nearest address is asked for a position, and may not exist`() {
+        val url = Nominatim.nearestUrl(LatLng(45.76, 4.84), "en")
+        assertTrue(url.startsWith("https://nominatim.openstreetmap.org/reverse?"))
+        assertTrue(listOf("lat=45.76", "lon=4.84", "layer=address", "zoom=18", "accept-language=en").all { it in url })
+        val body = """{"lat":"45.7601","lon":"4.84","address":{"house_number":"19","road":"Rue Inventée"}}"""
+        assertEquals("19" to "Rue Inventée", Nominatim.parseNearest(body)!!.let { it.houseNumber to it.road })
+        assertNull(Nominatim.parseNearest("""{"error":"Unable to geocode"}"""))
     }
 }
