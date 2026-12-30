@@ -823,7 +823,12 @@
     <string name="address_search_go">Search</string>
     <string name="address_search_failed">Can’t search right now. Try again later.</string>
     <string name="address_search_none">No results.</string>
-    <string name="address_search_attribution">Nominatim search · © OpenStreetMap contributors. Only the searched text is sent.</string>
+    <string name="address_search_retried">Nothing for the exact text. Then searched for:\n%1$s</string>
+    <string name="number_nearby">Number %1$s? To check: it is the nearest address in this street, maybe the neighbour’s.</string>
+    <string name="number_typed">Number %1$s? It comes from your search; OpenStreetMap does not have it for this place.</string>
+    <string name="number_add">Add %1$s</string>
+    <string name="number_refuse">No thanks</string>
+    <string name="address_search_attribution">Nominatim search · © OpenStreetMap contributors. What is sent: the searched text and, if its street number is missing, the position of the place you pick. Never yours.</string>
     <string name="location_here">I’m here</string>
     <string name="location_locating">Finding approximate location…</string>
     <string name="location_found">Approximate position saved on the restaurant.</string>

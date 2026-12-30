@@ -41,4 +41,27 @@ class AddressSearchTest {
         assertTrue(sentUrl.endsWith("q=Chez+Lu"))
         assertEquals("Ajimi-Android", sentAgent)
     }
+
+    /** AJI-173 */
+    @Test
+    fun `a full address without a result is tried again, a second apart, three times at most`() = runTest {
+        val times = mutableListOf<Long>()
+        val asked = mutableListOf<String>()
+        fun search(foundAt: Int) = AddressSearch({ url, _, _ ->
+            times += currentTime
+            asked += url.substringAfter("q=")
+            if (asked.size == foundAt) """[{"lat":"45.76","lon":"4.84","name":"Takara"}]""" else "[]"
+        }, { currentTime })
+
+        val none = assertIs<AddressResult.Found>(search(foundAt = 9).search("Takara 19 rue Inventée Lyon"))
+        assertEquals(listOf("Takara 19 rue Inventée Lyon", "Takara rue Inventée Lyon", "19 rue Inventée Lyon"), none.searched)
+        assertTrue(none.places.isEmpty())
+        assertEquals(3, asked.size)
+        assertTrue(times.zipWithNext().all { (a, b) -> b - a >= 1_100 })
+
+        asked.clear()
+        val found = assertIs<AddressResult.Found>(search(foundAt = 2).search("Takara 19 rue Inventée Lyon"))
+        assertEquals("Takara" to 2, found.places.single().name to found.searched.size)
+        assertEquals(2, asked.size, "trouvé : on s'arrête")
+    }
 }
