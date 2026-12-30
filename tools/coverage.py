@@ -8,12 +8,12 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 
-# Seuils de lignes couvertes, en % : le niveau mesuré le 2026-12-14, arrondi au point inférieur.
+# Seuils de lignes couvertes, en % : le niveau mesuré le 2026-12-29, arrondi au point inférieur.
 # À relever quand la couverture monte ; les baisser est un choix à expliquer dans la PR.
 MODULES = {
     "domain": ("domain/build/reports/jacoco/test/jacocoTestReport.xml", 98),
     "sync": ("sync/build/reports/jacoco/test/jacocoTestReport.xml", 95),
-    "app": ("app/build/reports/coverage/test/debug/report.xml", 39),
+    "app": ("app/build/reports/coverage/test/debug/report.xml", 57),
 }
 
 

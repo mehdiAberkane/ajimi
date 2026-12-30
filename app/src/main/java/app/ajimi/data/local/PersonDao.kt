@@ -5,7 +5,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /** Une personne et le nombre de visites faites avec elle. */
-data class PersonSummary(val id: String, val name: String, val visitCount: Int)
+data class PersonSummary(val id: String, val name: String, val visitCount: Int, val diets: List<String> = emptyList())
 
 /** Une personne présente à une visite. */
 data class VisitPersonName(val visitId: String, val personId: String, val name: String)
@@ -30,7 +30,7 @@ interface PersonDao {
 
     @Query(
         """
-        SELECT p.id, p.name,
+        SELECT p.id, p.name, p.diets,
             (SELECT COUNT(*) FROM visit_person vp JOIN visit v ON vp.visitId = v.id
                 JOIN restaurant r ON v.restaurantId = r.id
                 WHERE vp.personId = p.id AND vp.deletedAt IS NULL AND v.deletedAt IS NULL AND r.deletedAt IS NULL) AS visitCount

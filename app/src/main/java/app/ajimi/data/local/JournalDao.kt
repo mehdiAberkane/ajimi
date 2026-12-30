@@ -199,4 +199,9 @@ interface EntityDao {
     suspend fun visitOpinion(id: String): VisitOpinionEntity?
 
     @Upsert suspend fun upsert(entity: VisitOpinionEntity)
+
+    @Query("SELECT * FROM notebook_settings WHERE id = :id")
+    suspend fun notebookSettings(id: String): NotebookSettingsEntity?
+
+    @Upsert suspend fun upsert(entity: NotebookSettingsEntity)
 }

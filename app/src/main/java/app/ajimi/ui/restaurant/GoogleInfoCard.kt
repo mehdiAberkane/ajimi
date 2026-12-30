@@ -42,9 +42,10 @@ import app.ajimi.ui.components.spokenPrice
 /**
  * Le bloc « Selon Google » (AJI-106) : affiché tel que Google le donne, jamais enregistré, jamais sur la carte.
  * Sans clé ou sans Place ID, il n'apparaît pas.
+ * @param showName pour une fiche qui n'a pas encore de nom (AJI-171).
  */
 @Composable
-internal fun GoogleInfoCard(state: GoogleInfo) {
+internal fun GoogleInfoCard(state: GoogleInfo, showName: Boolean = false) {
     if (state == GoogleInfo.Hidden) return
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -60,7 +61,10 @@ internal fun GoogleInfoCard(state: GoogleInfo) {
                 GoogleInfo.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                 GoogleInfo.Gone -> Muted(stringResource(R.string.google_info_gone))
                 is GoogleInfo.Failed -> Muted(stringResource(state.reason.message()))
-                is GoogleInfo.Loaded -> PlaceDetails(state.info)
+                is GoogleInfo.Loaded -> {
+                    if (showName && state.info.name.isNotEmpty()) Text(state.info.name, style = MaterialTheme.typography.titleMedium)
+                    PlaceDetails(state.info)
+                }
                 GoogleInfo.Hidden -> Unit
             }
         }

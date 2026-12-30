@@ -9,15 +9,19 @@ import app.ajimi.domain.lists.ThemeLists
 import app.ajimi.domain.notebook.MemberName
 import app.ajimi.domain.outing.OutingForm
 import app.ajimi.domain.outing.OutingTime
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.person.PersonName
+import app.ajimi.domain.photo.PhotoKind
 import app.ajimi.domain.restaurant.GooglePlace
 import app.ajimi.domain.restaurant.PhoneNumber
 import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.restaurant.RestaurantForm
 import app.ajimi.domain.restaurant.SharedLink
 import app.ajimi.domain.restaurant.Tags
+import app.ajimi.domain.stats.MonthlyCap
 import app.ajimi.domain.tonight.TonightVotes
 import app.ajimi.domain.visit.Bill
+import app.ajimi.domain.visit.Foreign
 import app.ajimi.domain.visit.Money
 import app.ajimi.domain.visit.Score
 import app.ajimi.domain.visit.VisitDate
@@ -101,6 +105,9 @@ object FieldBounds {
     private val deletedAt = Whole(0..LAST_MILLIS, nullable = true)
     private val day = Whole(FIRST_DAY..LAST_DAY)
 
+    /** Pas de liste fermée : un régime ajouté plus tard ne doit pas faire refuser la fiche. */
+    private val diets = Texts(Diets.MAX_COUNT, Text(Diets.CODE_MAX, Diets.codePattern))
+
     private val common = mapOf("id" to id, "createdAt" to timestamp, "deletedAt" to deletedAt)
 
     private val rules: Map<EntityType, Map<String, Rule>> = mapOf(
@@ -124,6 +131,7 @@ object FieldBounds {
             "closures" to Texts(Closures.MAX_COUNT, Text(Closures.WIRE_LENGTH, Closures.wirePattern)),
             "priceLevel" to Whole(RestaurantForm.PRICE_MIN.toLong()..RestaurantForm.PRICE_MAX.toLong(), nullable = true),
             "tags" to Texts(Tags.MAX_COUNT, Text(Tags.MAX_LENGTH)),
+            "diets" to diets,
             "latitude" to Decimal(LatLng.LATITUDES),
             "longitude" to Decimal(LatLng.LONGITUDES),
         ),
@@ -132,6 +140,9 @@ object FieldBounds {
             // 0 : date inconnue (visite importée d'une liste « déjà visités »).
             "dateEpochDay" to Whole(FIRST_DAY..LAST_DAY, also = setOf(VisitDate.UNKNOWN)),
             "pricePaidCents" to Whole(0..Money.MAX_CENTS, nullable = true),
+            "currency" to Text(3, Foreign.codePattern),
+            "localPriceCents" to Whole(0..Foreign.MAX_LOCAL_CENTS, nullable = true),
+            "perEuro" to Decimal(Foreign.rates),
             "partySize" to Whole(1L..Bill.MAX_PARTY, nullable = true),
             "invitedBy" to id,
             "comment" to Text(VisitForm.COMMENT_MAX),
@@ -148,9 +159,12 @@ object FieldBounds {
             "memberId" to id,
             "score" to Whole(Score.MIN.toLong()..Score.MAX.toLong()),
         ),
-        EntityType.PERSON to mapOf("name" to Text(PersonName.MAX_LENGTH)),
+        EntityType.PERSON to mapOf("name" to Text(PersonName.MAX_LENGTH), "diets" to diets),
         EntityType.VISIT_PERSON to mapOf("visitId" to id, "personId" to id),
         EntityType.PHOTO to mapOf(
+            "restaurantId" to id,
+            // Pas de liste fermée : un genre ajouté plus tard ne doit pas faire refuser la photo.
+            "kind" to Text(PhotoKind.WIRE_MAX),
             "visitId" to id,
             "sha256" to Text(64, sha256),
             "width" to Whole(0..MAX_PHOTO_SIDE),
@@ -170,6 +184,7 @@ object FieldBounds {
         EntityType.DISH_WISH to mapOf("restaurantId" to id, "name" to Text(DishForm.NAME_MAX)),
         EntityType.RESTAURANT_VERDICT to mapOf("firstId" to id, "secondId" to id, "same" to Flag),
         EntityType.VISIT_OPINION to mapOf("visitId" to id, "memberId" to id, "text" to Text(VisitForm.OPINION_MAX)),
+        EntityType.NOTEBOOK_SETTINGS to mapOf("monthlyCapCents" to Whole(MonthlyCap.bounds, nullable = true)),
         EntityType.TONIGHT_VOTE to mapOf(
             "memberId" to id,
             "evening" to day,

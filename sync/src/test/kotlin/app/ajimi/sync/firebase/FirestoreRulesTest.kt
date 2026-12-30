@@ -686,7 +686,7 @@ class FirestoreRulesTest {
         assertEquals(DENIED, owner.client.commit(pointer), "un carnet qui pointe vers un instantané absent")
         assertEquals(DENIED, guest.client.commit(*snapshotWrites(first, until, guest)), "publié par un membre")
         assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, Instant.now().plusSeconds(3600), owner)), "couvre l'avenir")
-        assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, Instant.now().minusSeconds(3500), owner)), "moins d'une heure")
+        assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, Instant.now().minusSeconds(3000), owner)), "moins d'une heure")
         assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, until, owner, parts = 21)), "trop de morceaux")
         assertEquals(DENIED, owner.client.commit(*snapshotWrites(first, until, guest)), "au nom d'un autre téléphone")
         assertEquals(

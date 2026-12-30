@@ -44,6 +44,7 @@ import app.ajimi.ui.cuisine.CuisinesScreen
 import app.ajimi.ui.duplicate.DuplicatesScreen
 import app.ajimi.ui.lists.ThemeListsScreen
 import app.ajimi.ui.map.MapScreen
+import app.ajimi.ui.memories.MemoriesScreen
 import app.ajimi.ui.navigation.AchievementsRoute
 import app.ajimi.ui.navigation.AppearanceRoute
 import app.ajimi.ui.navigation.BackupRoute
@@ -53,21 +54,21 @@ import app.ajimi.ui.navigation.DevicesRoute
 import app.ajimi.ui.navigation.DishEditRoute
 import app.ajimi.ui.navigation.DuplicatesRoute
 import app.ajimi.ui.navigation.MapRoute
+import app.ajimi.ui.navigation.MemoriesRoute
 import app.ajimi.ui.navigation.NearbyRoute
 import app.ajimi.ui.navigation.OutingEditRoute
 import app.ajimi.ui.navigation.PeopleRoute
 import app.ajimi.ui.navigation.PersonRoute
 import app.ajimi.ui.navigation.RestaurantEditRoute
 import app.ajimi.ui.navigation.RestaurantRoute
+import app.ajimi.ui.navigation.RestaurantsRoute
 import app.ajimi.ui.navigation.SettingsRoute
 import app.ajimi.ui.navigation.StatsRoute
 import app.ajimi.ui.navigation.TakeoutImportRoute
 import app.ajimi.ui.navigation.ThemeListsRoute
-import app.ajimi.ui.navigation.ToTryRoute
 import app.ajimi.ui.navigation.TonightRoute
 import app.ajimi.ui.navigation.TopLevelTab
 import app.ajimi.ui.navigation.TrashRoute
-import app.ajimi.ui.navigation.TriedRoute
 import app.ajimi.ui.navigation.VisitEditRoute
 import app.ajimi.ui.navigation.VisitPlaceRoute
 import app.ajimi.ui.nearby.NearbyScreen
@@ -129,6 +130,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         destination.has(TrashRoute::class) -> R.string.trash_title
         destination.has(DevicesRoute::class) -> R.string.devices_title
         destination.has(TakeoutImportRoute::class) -> R.string.takeout_title
+        destination.has(MemoriesRoute::class) -> R.string.memories_title
         destination.has(StatsRoute::class) -> R.string.stats_title
         destination.has(NearbyRoute::class) -> R.string.nearby_title
         destination.has(AchievementsRoute::class) -> R.string.achievements_title
@@ -181,7 +183,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
         },
         snackbarHost = { UndoSnackbar() },
         floatingActionButton = {
-            if (currentTab == TopLevelTab.TO_TRY || currentTab == TopLevelTab.TRIED) {
+            if (currentTab == TopLevelTab.RESTAURANTS) {
                 FloatingActionButton(onClick = { navController.go(backStackEntry, RestaurantEditRoute()) }) {
                     Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.restaurant_add))
                 }
@@ -190,7 +192,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = ToTryRoute,
+            startDestination = RestaurantsRoute,
             // Les marges du cadre sont consommées, pour que le clavier ne les ajoute pas une seconde fois.
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
@@ -198,11 +200,10 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             fun NavBackStackEntry.go(route: Any) = navController.go(this, route)
             fun NavBackStackEntry.leave() = navController.leave(this)
             fun NavBackStackEntry.openRestaurant(id: String) = go(RestaurantRoute(id))
-            composable<ToTryRoute> { entry ->
-                RestaurantListScreen(tried = false, onOpen = entry::openRestaurant, onNearby = { entry.go(NearbyRoute) })
+            composable<RestaurantsRoute> { entry ->
+                RestaurantListScreen(onOpen = entry::openRestaurant, onNearby = { entry.go(NearbyRoute) })
             }
             composable<NearbyRoute> { entry -> NearbyScreen(onOpen = entry::openRestaurant) }
-            composable<TriedRoute> { entry -> RestaurantListScreen(tried = true, onOpen = entry::openRestaurant) }
             composable<TonightRoute> { entry -> TonightScreen(onOpen = entry::openRestaurant) }
             composable<MapRoute> { entry -> MapScreen(onOpen = entry::openRestaurant) }
             composable<CalendarRoute> { entry ->
@@ -220,6 +221,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                     onDuplicates = { entry.go(DuplicatesRoute) },
                     onTrash = { entry.go(TrashRoute) },
                     onImport = { entry.go(TakeoutImportRoute) },
+                    onMemories = { entry.go(MemoriesRoute) },
                     onStats = { entry.go(StatsRoute) },
                     onAchievements = { entry.go(AchievementsRoute) },
                     onBackup = { entry.go(BackupRoute) },
@@ -228,6 +230,9 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                 )
             }
             composable<AchievementsRoute> { AchievementsScreen() }
+            composable<MemoriesRoute> { entry ->
+                MemoriesScreen(onOpen = { id, visitId -> entry.go(RestaurantRoute(id, visitId)) })
+            }
             composable<StatsRoute> { entry -> StatsScreen(onOpen = entry::openRestaurant) }
             composable<TakeoutImportRoute> { entry ->
                 TakeoutImportScreen(onDuplicates = { entry.go(DuplicatesRoute) })
@@ -268,6 +273,7 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             composable<RestaurantEditRoute> { entry ->
                 val editing = entry.toRoute<RestaurantEditRoute>().id != null
                 RestaurantEditScreen(
+                    onOpen = entry::openRestaurant,
                     onLeave = entry::leave,
                     onSaved = { id ->
                         // Après une création, on arrive sur la fiche ; après une modification, on y revient.

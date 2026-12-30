@@ -74,7 +74,10 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
         OutlinedTextField(
             value = state.draft.price,
             onValueChange = { v -> viewModel.edit { it.copy(price = v.take(20)) } },
-            label = { Text(stringResource(R.string.visit_price)) },
+            label = {
+                val currency = state.draft.currency
+                Text(if (currency.isEmpty()) stringResource(R.string.visit_price) else stringResource(R.string.visit_price_in, currency))
+            },
             supportingText = {
                 Text(
                     stringResource(
@@ -92,6 +95,13 @@ fun VisitEditScreen(onSaved: () -> Unit, viewModel: VisitEditViewModel = hiltVie
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = focus.on(VisitError.INVALID_PRICE).fillMaxWidth(),
+        )
+        VisitCurrency(
+            state.draft,
+            rateError = VisitError.INVALID_RATE in state.errors,
+            onCurrency = viewModel::currency,
+            onRate = { v -> viewModel.edit { it.copy(rate = v) } },
+            modifier = focus.on(VisitError.INVALID_RATE),
         )
         ReceiptPrice(state.receipt, onPhoto = viewModel::readReceipt, onAmount = viewModel::price)
         VisitBill(state, onInviter = viewModel::inviter, onParty = viewModel::party)

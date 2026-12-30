@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_call:
   # Chaque jeudi : une vulnérabilité publiée pendant une période sans développement est signalée.
-  # Seul le job « Vulnérabilités des dépendances » tourne alors.
+  # Seuls tournent alors « Vulnérabilités des dépendances » et « Défauts de sécurité Android ».
   schedule:
     - cron: "0 6 * * 4"
 
@@ -27,6 +27,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Le commit d'avant aussi : main, pour une PR.
+          fetch-depth: 2
+
+      # Avant Gradle, donc avant tout code d'une dépendance ; dans ce job, le seul que le ruleset de main exige (AJI-150).
+      - name: Empreintes des dépendances déjà notées
+        run: |
+          set -euo pipefail
+          git show HEAD^1:gradle/verification-metadata.xml > "$RUNNER_TEMP/verification-metadata.xml"
+          python3 tools/verification-diff.py "$RUNNER_TEMP/verification-metadata.xml" gradle/verification-metadata.xml
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -38,12 +47,16 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
+      # gradle-retry.sh rejoue une panne de téléchargement, et rien d'autre (AJI-152).
       # Formatage du Kotlin (AJI-63) : ktlint, réglé par .editorconfig. Échec : lancer ./gradlew ktlintFormat.
       - name: Formatage du code Kotlin
-        run: ./gradlew ktlintCheck --console=plain
+        run: tools/gradle-retry.sh ktlintCheck --console=plain
 
       - name: Tests, lint et build
-        run: ./gradlew test lint assembleDebug assembleRelease --console=plain
+        run: tools/gradle-retry.sh test lint assembleDebug assembleRelease --console=plain
+
+      - name: Taille de l'APK
+        run: python3 tools/apk-size.py app/build/outputs/apk/release/app-release-unsigned.apk
 
       # Pour le job « smoke ». Une release essaie son propre APK, signé (release.yml).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -56,9 +69,10 @@ jobs:
 
       # Émulateur local, sans compte ni projet Firebase (AJI-70).
       - name: Règles d'accès et synchro Firebase
-        run: tools/firestore-emulator.sh ./gradlew :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest' --console=plain
+        run: tools/firestore-emulator.sh tools/gradle-retry.sh :sync:firestoreTest :app:testDebugUnitTest --tests '*FirebaseSwitchTest' --console=plain
 
-      # Après l'émulateur, dont les tests comptent aussi (AJI-71). Tableau sur la page du job ; échoue si un module passe sous son seuil (AJI-63, voir le script).
+      # Après l'émulateur : les tests de sync qui en dépendent comptent (AJI-71). FirebaseSwitchTest, lui, a tourné à l'étape
+      # d'avant mais ne compte pas : les tests d'app sont repris du cache, tels que joués sans l'émulateur. Tableau sur la page du job ; échoue si un module passe sous son seuil (AJI-63, voir le script).
       - name: Couverture des tests
         run: ./gradlew coverage --console=plain && python3 tools/coverage.py
 
@@ -126,7 +140,7 @@ jobs:
       - name: Installer gitleaks 8.30.1
         run: |
           cd "$RUNNER_TEMP"
-          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl -sSfL --retry 4 --retry-all-errors -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks
 
@@ -154,7 +168,7 @@ jobs:
       # Les versions exactes livrées dans l'app, notées dans un verrou Gradle non commité.
       - name: Noter les dépendances livrées
         run: >-
-          ./gradlew --console=plain -Pajimi.lock --write-locks
+          tools/gradle-retry.sh --console=plain -Pajimi.lock --write-locks
           :app:dependencies --configuration releaseRuntimeClasspath
 
       - name: Installer OSV-Scanner

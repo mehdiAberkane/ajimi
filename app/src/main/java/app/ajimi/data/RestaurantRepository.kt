@@ -17,9 +17,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -54,11 +56,12 @@ internal fun RestaurantEntity.with(fields: RestaurantFields) = copy(
     phone = fields.phone,
     bookingUrl = fields.bookingUrl,
     closures = fields.closures,
+    diets = fields.diets,
 )
 
 internal fun RestaurantEntity.fields() = RestaurantFields(
     name, address, district, cuisine, priceLevel, tags, recommendedBy, note,
-    sourceUrl, latitude, longitude, openingHours, status, phone, bookingUrl, closures,
+    sourceUrl, latitude, longitude, openingHours, status, phone, bookingUrl, closures, diets,
 )
 
 @Singleton
@@ -67,15 +70,19 @@ class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, p
 
     /**
      * Une seule lecture partagée par les écrans ouverts en même temps (listes, carte, « Ce soir ? »), triée hors du fil
-     * principal (AJI-94). Sans personne à l'écoute, elle s'arrête et oublie sa dernière valeur : une lecture ponctuelle
-     * (`first()`) repart toujours de la base.
+     * principal (AJI-94). Sa première valeur peut dater d'avant une écriture toute récente : pour lire une seule fois, [lists].
      */
-    private val lists: Flow<RestaurantLists> = dao.observeSummaries()
+    private val shared: Flow<RestaurantLists> = dao.observeSummaries()
         .map(RestaurantLists::from)
         .flowOn(Dispatchers.Default)
         .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0), replay = 1)
 
-    fun observeLists(): Flow<RestaurantLists> = lists
+    fun observeLists(): Flow<RestaurantLists> = shared
+
+    /** Les listes telles que la base les a maintenant, écritures toutes récentes comprises. */
+    suspend fun lists(): RestaurantLists = dao.observeSummaries().first().let {
+        withContext(Dispatchers.Default) { RestaurantLists.from(it) }
+    }
 
     /** Plats et commentaires, pour la recherche. */
     fun observeSearchTexts(): Flow<List<SearchTextRow>> = dao.observeSearchTexts()
@@ -89,10 +96,10 @@ class RestaurantRepository @Inject constructor(private val dao: RestaurantDao, p
     /** Les liens des fiches supprimées, fusions comprises. */
     suspend fun deletedLinks(): List<DeletedLinkRow> = dao.deletedLinks()
 
-    /** Crée un resto ([id] nul) ou modifie le sien. @return son id. @throws DeletedMeanwhileException s'il a été supprimé. */
-    suspend fun save(id: String?, fields: RestaurantFields, now: Long = System.currentTimeMillis()): String {
+    /** Crée un resto ([id] nul, avec son [placeId] s'il est connu) ou modifie le sien. @return son id. @throws DeletedMeanwhileException s'il a été supprimé. */
+    suspend fun save(id: String?, fields: RestaurantFields, now: Long = System.currentTimeMillis(), placeId: String = ""): String {
         val before = toEdit(id, id?.let { dao.get(it) })
-        val base = before ?: RestaurantEntity(id = UuidV7.generate(now), createdAt = now)
+        val base = before ?: RestaurantEntity(id = UuidV7.generate(now), createdAt = now, placeId = placeId)
         val after = base.with(fields)
         session.save(EntityType.RESTAURANT, after.id, before, after, RestaurantEntity.serializer())
         return after.id

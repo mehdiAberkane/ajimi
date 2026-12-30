@@ -9,6 +9,7 @@ import app.ajimi.data.local.VisitEntity
 import app.ajimi.data.local.VisitOpinionEntity
 import app.ajimi.domain.backup.CsvWriter
 import app.ajimi.domain.journal.FieldBounds
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.restaurant.PlaceStatus
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.VisitDate
@@ -46,14 +47,14 @@ internal class BackupCsv(
         listOf(
             "Nom", "Adresse", "Quartier", "Cuisine", "Prix",
             "Tags", "Recommandé par", "Note", "Horaires", "Fermetures", "Lien",
-            "Latitude", "Longitude", "État", "Téléphone", "Réservation", "Identifiant",
+            "Latitude", "Longitude", "État", "Téléphone", "Réservation", "Régimes", "Identifiant",
         ),
         restaurants.map {
             listOf(
                 it.name, it.address, it.district, it.cuisine, it.priceLevel?.let { level -> "€".repeat(level) }.orEmpty(),
                 it.tags.joinToString(", "), it.recommendedBy, it.note, it.openingHours, it.closures.joinToString(", "), it.sourceUrl,
                 it.latitude?.toString().orEmpty(), it.longitude?.toString().orEmpty(),
-                statusName(it.status), it.phone, it.bookingUrl, it.id,
+                statusName(it.status), it.phone, it.bookingUrl, Diets.format(it.diets), it.id,
             )
         },
     )
@@ -61,7 +62,7 @@ internal class BackupCsv(
     fun visits(): String = CsvWriter.table(
         listOf("Restaurant", "Date", "Prix payé (€)", "Personnes", "Invité par") + raterNames.map { "Note $it" } +
             raterNames.map { "Critères $it" } +
-            raterNames.map { "Avis $it" } + "Commentaire" + PLACE,
+            raterNames.map { "Avis $it" } + "Commentaire" + PLACE + listOf("Prix sur place", "Devise"),
         visits.filter { it.restaurantId in restaurantsById }.map {
             val restaurant = restaurantsById.getValue(it.restaurantId)
             listOf(
@@ -72,7 +73,8 @@ internal class BackupCsv(
                 inviters[it.invitedBy].orEmpty(),
             ) +
                 notes(RatingEntity.TARGET_VISIT, it.id) + criteria(it.id) +
-                raters.map { member -> opinionTexts[it.id to member.id].orEmpty() } + it.comment + place(restaurant)
+                raters.map { member -> opinionTexts[it.id to member.id].orEmpty() } + it.comment + place(restaurant) +
+                listOf(euros(it.foreign?.localCents), it.foreign?.currency.orEmpty())
         },
     )
 

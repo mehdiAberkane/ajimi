@@ -11,10 +11,17 @@ import app.ajimi.data.geo.AddressResult
 import app.ajimi.data.geo.AddressSearch
 import app.ajimi.data.geo.CurrentLocation
 import app.ajimi.data.local.RestaurantEntity
+import app.ajimi.data.places.GoogleInfo
+import app.ajimi.data.places.GooglePlaceLoader
+import app.ajimi.data.toCandidate
 import app.ajimi.domain.cuisine.Cuisine
 import app.ajimi.domain.cuisine.Cuisines
 import app.ajimi.domain.geo.Nominatim
 import app.ajimi.domain.geo.Place
+import app.ajimi.domain.restaurant.DuplicateCandidate
+import app.ajimi.domain.restaurant.DuplicateReason
+import app.ajimi.domain.restaurant.Duplicates
+import app.ajimi.domain.restaurant.PlaceEntry
 import app.ajimi.domain.restaurant.RestaurantDraft
 import app.ajimi.domain.restaurant.RestaurantError
 import app.ajimi.domain.restaurant.RestaurantForm
@@ -26,14 +33,23 @@ import app.ajimi.ui.components.SaveFailure
 import app.ajimi.ui.components.launchSave
 import app.ajimi.ui.navigation.RestaurantEditRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private const val DUPLICATE_WAIT_MILLIS = 300L
 
 /** La recherche d'adresse en cours (Nominatim). */
 data class AddressSearchState(
@@ -41,7 +57,14 @@ data class AddressSearchState(
     val busy: Boolean = false,
     val results: List<Place>? = null,
     val failed: Boolean = false,
+    /** « Depuis Google Maps » : un lien ou un identifiant sont aussi compris (AJI-171). */
+    val fromGoogle: Boolean = false,
+    /** Un identifiant ne dit rien sans clé Google. */
+    val needsKey: Boolean = false,
 )
+
+/** Un resto du carnet qui ressemble à celui que l'on ajoute. [sure] : le même lien ou le même identifiant Google. */
+data class AlreadyThere(val id: String, val name: String, val sure: Boolean)
 
 enum class LocationState { IDLE, LOCATING, FOUND, UNAVAILABLE }
 
@@ -57,6 +80,8 @@ data class RestaurantEditState(
     /** Non nul quand la fenêtre de recherche d'adresse est ouverte. */
     val search: AddressSearchState? = null,
     val location: LocationState = LocationState.IDLE,
+    /** Ce que Google dit du lieu donné, le temps de recopier son nom : jamais enregistré. */
+    val google: GoogleInfo = GoogleInfo.Hidden,
 )
 
 internal fun RestaurantEntity.toDraft() = RestaurantDraft(
@@ -76,6 +101,7 @@ internal fun RestaurantEntity.toDraft() = RestaurantDraft(
     phone = phone,
     bookingUrl = bookingUrl,
     closures = closures,
+    diets = diets,
 )
 
 internal fun SharedPlace.toDraft() =
@@ -89,6 +115,7 @@ class RestaurantEditViewModel @Inject constructor(
     shareInbox: ShareInbox,
     private val addressSearch: AddressSearch,
     private val currentLocation: CurrentLocation,
+    private val google: GooglePlaceLoader,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<RestaurantEditRoute>()
     private val id = route.id
@@ -106,6 +133,23 @@ class RestaurantEditViewModel @Inject constructor(
     val cuisines: StateFlow<List<Cuisine>> = cuisineRepository.observe()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Prévient d'un doublon avant de l'enregistrer. */
+    @OptIn(FlowPreview::class)
+    val alreadyThere: StateFlow<AlreadyThere?> = if (!isNew) {
+        MutableStateFlow(null)
+    } else {
+        combine(
+            repository.observeLists().map { lists -> (lists.toTry + lists.tried).map { it.restaurant.toCandidate() } },
+            mutable.map { with(it.draft) { DuplicateCandidate("", name, sourceUrl, placeId, latitude, longitude) } }
+                .distinctUntilChanged()
+                .debounce(DUPLICATE_WAIT_MILLIS),
+        ) { others, new ->
+            Duplicates.like(new, others)?.let { (other, why) -> AlreadyThere(other.id, other.name, why == DuplicateReason.SAME_PLACE) }
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }
+
     init {
         // Un lien partagé depuis une autre appli préremplit la fiche, à valider avant enregistrement. Il n'est là qu'une fois :
         // si Android a fermé l'app entre-temps, c'est la saisie gardée qui le rend.
@@ -113,7 +157,10 @@ class RestaurantEditViewModel @Inject constructor(
         val restored = form.restored
         when {
             restored != null -> mutable.value = RestaurantEditState(loaded = true, draft = restored)
-            id == null -> open(shared?.toDraft() ?: RestaurantDraft())
+            id == null -> {
+                open(shared?.toDraft() ?: RestaurantDraft())
+                shared?.let { findPlace(it.url) }
+            }
             else -> viewModelScope.launch { open(repository.get(id)?.toDraft() ?: RestaurantDraft()) }
         }
     }
@@ -124,7 +171,10 @@ class RestaurantEditViewModel @Inject constructor(
     }
 
     fun edit(change: (RestaurantDraft) -> RestaurantDraft) = mutable.update {
-        it.copy(draft = change(it.draft), errors = emptySet(), invalid = emptyList())
+        val after = change(it.draft)
+        // L'identifiant est celui du lien : un autre lien, un autre lieu.
+        val sameLink = it.draft.sourceUrl.isEmpty() || after.sourceUrl == it.draft.sourceUrl
+        it.copy(draft = if (sameLink) after else after.copy(placeId = ""), errors = emptySet(), invalid = emptyList())
     }
 
     fun openSearch() = mutable.update { state ->
@@ -134,19 +184,92 @@ class RestaurantEditViewModel @Inject constructor(
         state.copy(search = AddressSearchState(query = query))
     }
 
+    /** « Depuis Google Maps » : un seul champ, pour un lien, un identifiant ou un nom. */
+    fun openGoogle() = mutable.update { it.copy(search = AddressSearchState(fromGoogle = true)) }
+
     fun closeSearch() = mutable.update { it.copy(search = null) }
 
     fun searchQuery(query: String) = mutable.update { state ->
-        state.copy(search = state.search?.copy(query = query.take(Nominatim.QUERY_MAX)))
+        val search = state.search ?: return@update state
+        val max = if (search.fromGoogle) PlaceEntry.MAX else Nominatim.QUERY_MAX
+        state.copy(search = search.copy(query = query.take(max), needsKey = false))
     }
 
     /** Lance la recherche : seulement sur action de l'utilisateur, jamais à chaque lettre. */
     fun search() {
         val search = mutable.value.search ?: return
         if (search.busy) return
-        mutable.update { it.copy(search = search.copy(busy = true, failed = false)) }
+        if (!search.fromGoogle) return search(search, search.query)
+        when (val entry = PlaceEntry.read(search.query)) {
+            PlaceEntry.Empty -> Unit
+            is PlaceEntry.Link -> import(entry.place)
+            is PlaceEntry.Id -> import(search, entry.placeId)
+            is PlaceEntry.Search -> search(search, entry.query.take(Nominatim.QUERY_MAX))
+        }
+    }
+
+    /** Comme un partage reçu de Google Maps, sans effacer ce qui est déjà saisi. */
+    private fun import(place: SharedPlace) {
+        mutable.update { state ->
+            val d = state.draft
+            state.copy(
+                draft = d.copy(
+                    name = d.name.ifBlank { place.name },
+                    address = d.address.ifBlank { place.address },
+                    sourceUrl = place.url,
+                    latitude = place.latitude ?: d.latitude,
+                    longitude = place.longitude ?: d.longitude,
+                    placeId = "",
+                ),
+                search = null,
+                errors = emptySet(),
+                invalid = emptyList(),
+                google = GoogleInfo.Hidden,
+            )
+        }
+        findPlace(place.url)
+    }
+
+    private fun import(search: AddressSearchState, placeId: String) {
+        mutable.update { it.copy(search = search.copy(busy = true, needsKey = false)) }
         viewModelScope.launch {
-            val result = addressSearch.search(search.query)
+            val hasKey = google.hasKey()
+            mutable.update { state ->
+                val current = state.search ?: return@update state
+                if (hasKey) {
+                    state.copy(draft = state.draft.copy(placeId = placeId), search = null)
+                } else {
+                    state.copy(search = current.copy(busy = false, needsKey = true))
+                }
+            }
+            if (mutable.value.draft.placeId == placeId) showGoogle(placeId)
+        }
+    }
+
+    /** Avec une clé, l'identifiant Google du lien, et ce que Google dit du lieu si le lien n'en donnait pas le nom. */
+    private fun findPlace(url: String) {
+        viewModelScope.launch {
+            val placeId = google.idOf(url)
+            if (placeId.isEmpty()) return@launch
+            val untouched = !form.changed
+            mutable.update { if (it.draft.sourceUrl == url) it.copy(draft = it.draft.copy(placeId = placeId)) else it }
+            if (untouched) form.initial = mutable.value.draft
+            if (mutable.value.draft.placeId == placeId) showGoogle(placeId)
+        }
+    }
+
+    /** Un appel compté par Google : seulement quand il faut son nom pour remplir la fiche. */
+    private suspend fun showGoogle(placeId: String) {
+        if (mutable.value.draft.name.isNotBlank()) return
+        mutable.update { it.copy(google = GoogleInfo.Loading) }
+        val info = google.load(placeId)
+        mutable.update { it.copy(google = if (it.draft.placeId == placeId) info else GoogleInfo.Hidden) }
+    }
+
+    private fun search(search: AddressSearchState, query: String) {
+        mutable.update { it.copy(search = search.copy(busy = true, failed = false, needsKey = false)) }
+        viewModelScope.launch {
+            val result = addressSearch.search(query)
             mutable.update { state ->
                 val current = state.search ?: return@update state
                 state.copy(
@@ -215,7 +338,7 @@ class RestaurantEditViewModel @Inject constructor(
                     val cuisine = result.fields.cuisine
                     // Le type de la fiche à l'ouverture : seul un type choisi ici peut rejoindre la liste.
                     if (Cuisines.key(cuisine) != Cuisines.key(form.initial?.cuisine.orEmpty())) cuisineRepository.add(cuisine)
-                    val savedId = repository.save(id, result.fields)
+                    val savedId = repository.save(id, result.fields, placeId = current.draft.placeId)
                     onSaved(savedId)
                 }
             }

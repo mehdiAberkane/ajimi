@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,25 +36,36 @@ import app.ajimi.domain.stats.PersonalStats
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.components.Shown
 import app.ajimi.ui.components.touchRow
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 @Composable
 fun StatsScreen(onOpen: (String) -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val cap by viewModel.cap.collectAsStateWithLifecycle()
     val year by viewModel.year.collectAsStateWithLifecycle()
     val stats = state.stats ?: return
     if (stats.isEmpty) {
         EmptyState(stringResource(R.string.stats_title), stringResource(R.string.stats_empty))
         return
     }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         YearReviewCard(year, viewModel::selectYear, onOpen)
+        YearsCard(year.comparison, LocalDate.now().year) { chosen ->
+            viewModel.selectYear(chosen)
+            // Le bilan est juste au-dessus : on y remonte.
+            scope.launch { scroll.animateScrollTo(0) }
+        }
         Overview(stats.overview)
         Section(R.string.stats_budget) {
+            MonthlyCapLine(cap, viewModel::setCap)
             BudgetLine(R.string.stats_this_month, stats.thisMonth)
             BudgetLine(R.string.stats_last_month, stats.lastMonth)
         }
@@ -120,6 +132,14 @@ private fun Overview(o: Overview) {
         }
         o.myAverageScore?.let { Figure(R.string.stats_my_average_score, stringResource(R.string.average_out_of_ten, Shown.score(it))) }
         o.averageSpendCents?.let { Figure(R.string.stats_average_spend, Shown.money(it)) }
+        o.averagePerPersonCents?.let {
+            Figure(R.string.stats_per_person, Shown.money(it))
+            Text(
+                stringResource(R.string.stats_per_person_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (o.pricedVisits > 0) {
             Figure(R.string.stats_total_spent, Shown.money(o.totalSpentCents))
             if (o.pricedVisits < o.visits) {

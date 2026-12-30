@@ -14,6 +14,7 @@ import app.ajimi.data.receipt.ReceiptReader
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.restaurant.RestaurantFields
+import app.ajimi.domain.visit.Foreign
 import app.ajimi.domain.visit.InvitationCount
 import app.ajimi.domain.visit.VisitFields
 import app.ajimi.ui.stats.statsState
@@ -138,5 +139,27 @@ class VisitBillTest {
         val choices = inviterChoices(form.state.value.members, form.state.value.people, form.state.value.inviter)
         assertEquals(InviterChoice(Inviter(id = "ancien-membre"), ""), choices.last())
         assertEquals("ancien-membre", saved(form, resto).invitedBy)
+    }
+
+    @Test
+    fun `a dinner in yen is shown in yen and counted in euros, and its rate comes back next time`() = runTest {
+        val resto = resto()
+        val first = form(resto)
+        first.edit { it.copy(price = "12000") }
+        first.currency("JPY")
+        first.edit { it.copy(rate = "160") }
+        val visit = saved(first, resto)
+        assertEquals(7500L, visit.pricePaidCents)
+        assertEquals(Foreign("JPY", 12_000_00, 160.0), visit.foreign)
+
+        val again = form(resto, visit.id)
+        assertEquals(listOf("12000", "JPY", "160"), again.state.value.draft.run { listOf(price, currency, rate) })
+        val next = form(resto)
+        next.currency("JPY")
+        assertEquals("160", next.state.first { it.draft.rate.isNotEmpty() }.draft.rate)
+
+        again.currency("")
+        again.edit { it.copy(price = "75") }
+        assertNull(saved(again, resto).foreign, "revenue en euros")
     }
 }

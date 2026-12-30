@@ -26,6 +26,7 @@ class BackupCsvTest {
                 placeStatus = "closed",
                 phone = "01 99 00 00 00",
                 closures = listOf("2027-08-01/2027-08-15"),
+                diets = listOf("gluten_free", "vegan"),
             ),
         ),
         visits = listOf(
@@ -37,6 +38,9 @@ class BackupCsvTest {
                 comment = "=1+1",
                 partySize = 3,
                 invitedBy = "person:zoe",
+                currency = "JPY",
+                localPriceCents = 3760_00,
+                perEuro = 160.0,
             ),
             VisitEntity("v2", restaurantId = "r1", dateEpochDay = 0),
             VisitEntity("v3", restaurantId = "supprimé"),
@@ -57,7 +61,7 @@ class BackupCsvTest {
     @Test
     fun `restaurants are one row each`() {
         assertEquals(
-            "Chez Lu;;;Thaï;€€;\"terrasse, calme\";;;;2027-08-01/2027-08-15;;;;Fermé définitivement;01 99 00 00 00;;r1",
+            "Chez Lu;;;Thaï;€€;\"terrasse, calme\";;;;2027-08-01/2027-08-15;;;;Fermé définitivement;01 99 00 00 00;;\"Sans gluten, Végan\";r1",
             lines(csv.restaurants())[1],
         )
     }
@@ -67,11 +71,11 @@ class BackupCsvTest {
         val rows = lines(csv.visits())
         assertEquals(
             "Restaurant;Date;Prix payé (€);Personnes;Invité par;Note Alex;Note Sam;Critères Alex;Critères Sam;" +
-                "Avis Alex;Avis Sam;Commentaire;Quartier;Identifiant du resto",
+                "Avis Alex;Avis Sam;Commentaire;Quartier;Identifiant du resto;Prix sur place;Devise",
             rows[0],
         )
-        assertEquals("Chez Lu;2026-12-01;\"23,50\";3;Zoé;8;;;\"Cuisine 8, Calme 6\";;Très bon;'=1+1;;r1", rows[1])
-        assertEquals("Chez Lu;;;;;;;;;;;;;r1", rows[2])
+        assertEquals("Chez Lu;2026-12-01;\"23,50\";3;Zoé;8;;;\"Cuisine 8, Calme 6\";;Très bon;'=1+1;;r1;\"3760,00\";JPY", rows[1])
+        assertEquals("Chez Lu;;;;;;;;;;;;;r1;;", rows[2])
         assertEquals(3, rows.size)
     }
 
@@ -97,8 +101,8 @@ class BackupCsvTest {
             "Restaurant;Date;Prix payé (€);Personnes;Invité par;Note Julie (1);Note Julie (2)",
             rows[0].substringBefore(";Critères"),
         )
-        assertEquals("Big Fernand;;;;;;;;;;;;Nantes;r1", rows[1])
-        assertEquals("Big Fernand;;;;;;7;;;;;;Lille;r2", rows[2])
+        assertEquals("Big Fernand;;;;;;;;;;;;Nantes;r1;;", rows[1])
+        assertEquals("Big Fernand;;;;;;7;;;;;;Lille;r2;;", rows[2])
         assertEquals("47.2184;-1.5536", lines(csv.restaurants())[1].split(';').slice(11..12).joinToString(";"))
     }
 

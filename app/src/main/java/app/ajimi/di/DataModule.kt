@@ -7,6 +7,7 @@ import app.ajimi.data.local.AchievementDao
 import app.ajimi.data.local.AjimiDatabase
 import app.ajimi.data.local.AppMetaDao
 import app.ajimi.data.local.BackupDao
+import app.ajimi.data.local.BudgetDao
 import app.ajimi.data.local.CuisineDao
 import app.ajimi.data.local.DishDao
 import app.ajimi.data.local.DishWishDao
@@ -21,6 +22,8 @@ import app.ajimi.data.local.TonightVoteDao
 import app.ajimi.data.local.TrashDao
 import app.ajimi.data.local.VisitDao
 import app.ajimi.data.photo.LocalPhotoFiles
+import app.ajimi.data.places.GooglePlaceLoader
+import app.ajimi.data.places.PlacesAccess
 import app.ajimi.data.sync.ConfiguredSyncTransports
 import app.ajimi.data.sync.SyncTransports
 import app.ajimi.data.sync.SyncTrigger
@@ -46,6 +49,9 @@ object DatabaseModule {
 
     @Provides
     fun appMetaDao(db: AjimiDatabase): AppMetaDao = db.appMetaDao()
+
+    @Provides
+    fun googlePlaceLoader(access: PlacesAccess): GooglePlaceLoader = access.loader
 
     @Provides
     fun memberDao(db: AjimiDatabase): MemberDao = db.memberDao()
@@ -79,6 +85,9 @@ object DatabaseModule {
 
     @Provides
     fun themeListDao(db: AjimiDatabase): ThemeListDao = db.themeListDao()
+
+    @Provides
+    fun budgetDao(db: AjimiDatabase): BudgetDao = db.budgetDao()
 
     @Provides
     fun tonightVoteDao(db: AjimiDatabase): TonightVoteDao = db.tonightVoteDao()

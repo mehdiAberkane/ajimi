@@ -18,7 +18,6 @@ import app.ajimi.domain.takeout.SavedList
 import app.ajimi.domain.takeout.SavedPlace
 import app.ajimi.domain.takeout.TakeoutImportPlan
 import app.ajimi.domain.takeout.TakeoutImportPlanner
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -51,7 +50,7 @@ class TakeoutImporterTest {
         importer.apply(plan) { done, total -> progress += done to total }
 
         assertEquals(listOf(100 to 230, 200 to 230, 230 to 230), progress)
-        val lists = restaurants.observeLists().first()
+        val lists = restaurants.lists()
         assertEquals(115, lists.tried.size)
         assertEquals(115, lists.toTry.size)
         assertEquals(requests + 1, phone.syncRequests)
@@ -68,7 +67,7 @@ class TakeoutImporterTest {
         phone.start()
         val places = listOf(saved("Resto", 1), saved("Hôtel", 2), saved("Musée", 3))
         importer.apply(plan(places)) { _, _ -> }
-        restaurants.observeLists().first().toTry.map { it.restaurant }.filter { it.name != "Resto" }.forEach { restaurants.delete(it.id) }
+        restaurants.lists().toTry.map { it.restaurant }.filter { it.name != "Resto" }.forEach { restaurants.delete(it.id) }
 
         val again = plan(places + saved("Nouveau", 4))
         assertEquals(listOf("Nouveau"), again.toCreate.map { it.place.name })
@@ -81,7 +80,7 @@ class TakeoutImporterTest {
         phone.start()
         val places = listOf(saved("Takara", 1), saved("Restaurant Takara", 2), saved("Takara Paris", 3))
         importer.apply(plan(places)) { _, _ -> }
-        val ids = restaurants.observeLists().first().toTry.associate { it.restaurant.name to it.restaurant.id }
+        val ids = restaurants.lists().toTry.associate { it.restaurant.name to it.restaurant.id }
         val duplicates = DuplicateRepository(phone.db.duplicateDao(), phone.db.restaurantDao(), phone.session)
         duplicates.merge(ids.getValue("Restaurant Takara"), ids.getValue("Takara"))
         duplicates.merge(ids.getValue("Takara Paris"), ids.getValue("Restaurant Takara"))
@@ -108,6 +107,7 @@ class TakeoutImporterTest {
                 openingHours = "Mo-Fr 12:00-14:30", status = PlaceStatus.WORKS,
                 phone = "+33 4 00 00 00 00", bookingUrl = "https://exemple.test/r",
                 closures = listOf("2027-08-01/2027-08-15", "2027-12-24/2027-12-24"),
+                diets = listOf("gluten_free", "vegan"),
             ),
             RestaurantFields("=Pizza", "1 rue B", "", "", null, emptyList(), "", ""),
             RestaurantFields("=Pizza", "2 rue C", "", "", null, emptyList(), "", ""),

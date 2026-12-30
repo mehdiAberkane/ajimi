@@ -1,6 +1,9 @@
 package app.ajimi.ui.tonight
 
+import android.Manifest
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,17 +39,24 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.tonight.Candidate
 import app.ajimi.domain.tonight.Status
+import app.ajimi.domain.tonight.Tonight
 import app.ajimi.domain.tonight.TonightFilter
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.ui.components.EmptyState
 import app.ajimi.ui.components.Shown
 import app.ajimi.ui.components.SpokenText
+import app.ajimi.ui.components.dietNames
 import app.ajimi.ui.components.spokenPrice
+import app.ajimi.ui.nearby.Locating
 import app.ajimi.ui.restaurant.priceLabel
+import app.ajimi.ui.stats.capText
 
 /** « Où on mange ce soir ? » : des filtres, les restos qui conviennent, et un tirage au sort. */
 @Composable
@@ -60,8 +71,28 @@ fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltVi
         return
     }
 
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.locate() else viewModel.denied()
+    }
+    // À chaque retour aussi : l'accès a pu être donné dans les réglages d'Android.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (viewModel.shouldAsk()) ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) else viewModel.locateIfNeeded()
+    }
+    val onLocate = { if (viewModel.hasPermission()) viewModel.locate() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Filters(state, viewModel) }
+        item {
+            Filters(state, viewModel) {
+                Radius(
+                    state.reach,
+                    onRadius = { km ->
+                        viewModel.setRadius(km)
+                        viewModel.locateIfNeeded()
+                    },
+                    onLocate = onLocate,
+                )
+            }
+        }
         item { Votes(votes, onOpen, onVote) }
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -94,14 +125,34 @@ fun TonightScreen(onOpen: (String) -> Unit, viewModel: TonightViewModel = hiltVi
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Filters(state: TonightState, viewModel: TonightViewModel) {
+private fun Filters(state: TonightState, viewModel: TonightViewModel, radius: @Composable () -> Unit) {
     val f = state.filter
+    val cap by viewModel.cap.collectAsStateWithLifecycle()
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tonight_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             if (f != TonightFilter()) {
                 TextButton(onClick = viewModel::reset) { Text(stringResource(R.string.tonight_reset)) }
             }
+        }
+
+        radius()
+
+        if (state.guests.isNotEmpty()) {
+            Label(R.string.tonight_guests)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.guests.forEach { p ->
+                    val label = stringResource(R.string.tonight_guest, p.name, dietNames(p.diets)).takeIf {
+                        Diets.known(p.diets).isNotEmpty()
+                    }
+                    FilterChip(
+                        selected = p.id in f.guests,
+                        onClick = { viewModel.toggleGuest(p.id) },
+                        label = { Text(label ?: p.name) },
+                    )
+                }
+            }
+            if (state.unmarked > 0) Note(pluralStringResource(R.plurals.tonight_unmarked, state.unmarked, state.unmarked))
         }
 
         Label(R.string.tonight_status)
@@ -144,6 +195,7 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
         }
 
         Label(R.string.tonight_budget)
+        cap?.let { Note(capText(LocalContext.current, it)) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = f.maxPrice == null, onClick = {
                 viewModel.maxPrice(null)
@@ -187,7 +239,7 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
             }
         }
         if (state.people.isNotEmpty()) {
-            Label(R.string.visit_people)
+            Label(R.string.tonight_been_with)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.people.forEach { p ->
                     FilterChip(
@@ -199,6 +251,51 @@ private fun Filters(state: TonightState, viewModel: TonightViewModel) {
             }
         }
     }
+}
+
+/** Jusqu'où chercher (AJI-172), et ce qui manque pour le faire : la position du téléphone, ou celle de certains restos. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Radius(reach: ReachState, onRadius: (Int?) -> Unit, onLocate: () -> Unit) {
+    val around = reach.around
+    Label(R.string.tonight_radius)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Tonight.RADII_KM.forEach { km ->
+            FilterChip(
+                selected = around.radiusKm == km,
+                onClick = { onRadius(km) },
+                label = { Text(stringResource(R.string.nearby_radius, km)) },
+            )
+        }
+        FilterChip(
+            selected = around.radiusKm == null,
+            onClick = { onRadius(null) },
+            label = { Text(stringResource(R.string.tonight_everywhere)) },
+        )
+    }
+    if (around.radiusKm == null) return
+    if (around.searching) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Note(stringResource(R.string.nearby_locating))
+    }
+    val problem = when (around.locating) {
+        Locating.DENIED -> R.string.tonight_denied
+        Locating.UNAVAILABLE -> if (around.here == null) R.string.tonight_unavailable else R.string.tonight_last_position
+        else -> null
+    }
+    if (problem != null) {
+        Note(stringResource(problem))
+        TextButton(onClick = onLocate) { Text(stringResource(R.string.tonight_locate)) }
+    }
+    if (reach.farther > 0) Note(pluralStringResource(R.plurals.tonight_farther, reach.farther, reach.farther))
+    if (reach.withoutPosition > 0) {
+        Note(pluralStringResource(R.plurals.tonight_without_position, reach.withoutPosition, reach.withoutPosition))
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private fun wish(criterion: Criterion): Int = when (criterion) {
@@ -290,4 +387,5 @@ private fun details(c: Candidate) = listOfNotNull(
     c.cuisine.takeIf { it.isNotEmpty() },
     c.district.takeIf { it.isNotEmpty() },
     c.priceLevel?.let(::priceLabel),
+    c.distanceKm?.let { Shown.distance(it, c.position?.approximate == true) },
 ).joinToString(" · ")

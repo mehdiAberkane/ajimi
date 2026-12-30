@@ -4,7 +4,6 @@ import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.TestNotebook
 import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.restaurant.RestaurantFields
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -24,7 +23,7 @@ class NotebookSessionTogetherTest {
 
     private fun fields(name: String) = RestaurantFields(name, "", "", "", null, emptyList(), "", "")
 
-    private suspend fun count() = restaurants.observeLists().first().toTry.size
+    private suspend fun count() = restaurants.lists().toTry.size
 
     private suspend fun journal() = phone.db.backupDao().journalAfter("", "", 10_000).size
 

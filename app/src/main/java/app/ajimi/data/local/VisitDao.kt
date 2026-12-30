@@ -13,6 +13,10 @@ data class StatVisitRow(
     val dateEpochDay: Long,
     val pricePaidCents: Long?,
     val invitedBy: String,
+    /** Combien à table, si on l'a dit. */
+    val partySize: Int? = null,
+    /** Combien de personnes « avec qui ». */
+    val people: Int = 0,
 )
 
 /** Un plat d'une visite active d'un resto actif, pour « Notre année ». */
@@ -25,7 +29,9 @@ data class CriterionAverageRow(val restaurantId: String, val targetType: String,
 interface VisitDao {
     @Query(
         """
-        SELECT v.id AS visitId, v.restaurantId, r.name AS restaurantName, r.cuisine, v.dateEpochDay, v.pricePaidCents, v.invitedBy
+        SELECT v.id AS visitId, v.restaurantId, r.name AS restaurantName, r.cuisine, v.dateEpochDay, v.pricePaidCents, v.invitedBy, v.partySize,
+            (SELECT COUNT(*) FROM visit_person vp JOIN person p ON p.id = vp.personId
+                WHERE vp.visitId = v.id AND vp.deletedAt IS NULL AND p.deletedAt IS NULL) AS people
         FROM visit v JOIN restaurant r ON r.id = v.restaurantId
         WHERE v.deletedAt IS NULL AND r.deletedAt IS NULL
         """,
@@ -99,6 +105,12 @@ interface VisitDao {
     /** Le jour de la dernière visite datée d'un resto ; `null` s'il n'y en a pas. */
     @Query("SELECT MAX(NULLIF(dateEpochDay, 0)) FROM visit WHERE restaurantId = :restaurantId AND deletedAt IS NULL")
     suspend fun lastVisitDay(restaurantId: String): Long?
+
+    /** Le taux de la dernière visite payée dans cette devise. */
+    @Query(
+        "SELECT perEuro FROM visit WHERE currency = :currency AND perEuro IS NOT NULL AND deletedAt IS NULL ORDER BY createdAt DESC LIMIT 1",
+    )
+    suspend fun lastRate(currency: String): Double?
 
     @Query("SELECT * FROM visit WHERE id = :id AND deletedAt IS NULL")
     suspend fun get(id: String): VisitEntity?

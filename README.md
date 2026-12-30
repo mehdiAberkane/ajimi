@@ -10,13 +10,14 @@ nos plats, nos photos et nos sorties.
 
 ## Ce que fait l'appli
 
-- Deux listes, « À tester » et « Testés », avec recherche dans tout le carnet, tri et filtres.
+- Tous les restos dans une liste, avec recherche, tri et filtres : « À tester », « Testés », cuisine, quartier…
 - Une fiche par resto : visites, notes et avis de chaque membre, plats, photos, horaires, appel et réservation.
 - Une carte des restos, avec recherche, filtres, « Me localiser » et les restos proches d'une trace GPX.
 - « Autour de moi » : les restos à tester dans un rayon choisi.
 - « Ce soir ? », pour choisir où aller ; un agenda des sorties prévues ; des statistiques et des succès.
 - Sur l'écran d'accueil : un widget « Ce soir ? », un widget « Prochaine sortie », et des raccourcis sur l'icône.
 - L'import des listes enregistrées de Google Maps (Google Takeout) ou d'un tableur CSV, et une sauvegarde chiffrée du carnet.
+- « Souvenirs » : toutes les photos, par mois, par resto ou par liste.
 - Un livret PDF d'une liste ou d'une année, avec notes, plats et photos.
 - Les fiches en double repérées, et fusionnées si on le demande, sans perdre visites, plats ni photos.
 - En option, avec une clé personnelle : les infos Google Places d'un resto, affichées sans être gardées
@@ -39,7 +40,7 @@ gagne, champ par champ). Deux transports au choix, dans les Réglages :
 | `domain/` | Kotlin pur : modèles, règles et cas d'usage. Ne dépend ni d'Android ni de Room. |
 | `sync/` | Kotlin pur : journal, chiffrement, transports (dossier, Firebase). |
 | `firebase/` | Règles d'accès Firestore. |
-| `tools/` | Scripts de CI : émulateur Firestore, couverture, inventaire des dépendances. |
+| `tools/` | Scripts de CI : émulateur Firestore, couverture, taille de l'APK, inventaire des dépendances. |
 
 Les schémas Room sont versionnés dans `app/schemas/`. Les règles de travail sont dans [AGENTS.md](AGENTS.md).
 

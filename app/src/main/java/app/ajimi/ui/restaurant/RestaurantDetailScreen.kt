@@ -1,5 +1,6 @@
 package app.ajimi.ui.restaurant
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -37,9 +40,11 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
+import app.ajimi.domain.photo.PhotoKind
 import app.ajimi.domain.restaurant.RestaurantShare
 import app.ajimi.ui.components.CameraCapture
 import app.ajimi.ui.lists.RestaurantThemeLists
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -57,30 +62,44 @@ fun RestaurantDetailScreen(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var viewing by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // La visite pour laquelle on a ouvert la galerie ou l'appareil photo, et le fichier de la prise de vue.
+    // La visite pour laquelle on a ouvert la galerie ou l'appareil photo (aucune : la fiche), et le fichier de la prise de vue.
     var photoVisit by rememberSaveable { mutableStateOf<String?>(null) }
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoKind by rememberSaveable { mutableStateOf(PhotoKind.PLACE) }
+    var addingPhoto by rememberSaveable { mutableStateOf(false) }
     val onPhotoDone: (Boolean) -> Unit = { ok ->
         CameraCapture.clear(context)
         if (!ok) Toast.makeText(context, R.string.photo_unreadable, Toast.LENGTH_SHORT).show()
     }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val addPhoto: (Uri) -> Unit = { uri ->
         val visitId = photoVisit
-        if (uri != null && visitId != null) viewModel.addPhoto(visitId, uri, onPhotoDone)
+        if (visitId != null) viewModel.addPhoto(visitId, uri, onPhotoDone) else viewModel.addPlacePhoto(photoKind, uri, onPhotoDone)
+    }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) addPhoto(uri)
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        val visitId = photoVisit
         val uri = cameraUri
-        if (taken && visitId != null && uri != null) viewModel.addPhoto(visitId, uri.toUri(), onPhotoDone) else CameraCapture.clear(context)
+        if (taken && uri != null) addPhoto(uri.toUri()) else CameraCapture.clear(context)
+    }
+    val openGallery: (String?) -> Unit = { visitId ->
+        photoVisit = visitId
+        gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    val openCamera: (String?) -> Unit = { visitId ->
+        photoVisit = visitId
+        val uri = CameraCapture.newUri(context)
+        cameraUri = uri.toString()
+        camera.launch(uri)
     }
     var visitToDelete by rememberSaveable { mutableStateOf<String?>(null) }
-    var removingPhoto by rememberSaveable { mutableStateOf(false) }
     var sharing by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
 
     val google by viewModel.google.collectAsStateWithLifecycle()
     val lists by viewModel.lists.collectAsStateWithLifecycle()
+    val placePhotos by viewModel.placePhotos.collectAsStateWithLifecycle()
     val wishes by viewModel.wishes.collectAsStateWithLifecycle()
     when (val current = state) {
         RestaurantDetailState.Loading -> Unit
@@ -88,12 +107,24 @@ fun RestaurantDetailScreen(
         is RestaurantDetailState.Loaded -> {
             val id = current.restaurant.id
             // Liste paresseuse : seules les visites à l'écran sont composées, même sur une fiche de 100 visites.
+            val list = rememberLazyListState()
+            var opened by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                val visit = current.visits.indexOfFirst { it.visit.id == viewModel.openOn }
+                if (opened || visit < 0) return@LaunchedEffect
+                // Les visites ferment la liste : on compte depuis la fin.
+                val count = snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > current.visits.size }
+                list.scrollToItem(count - current.visits.size + visit)
+                opened = true
+            }
             LazyColumn(
+                state = list,
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "info") { RestaurantInfo(current.restaurant, current.average, current.criteria) }
                 item(key = "lists") { RestaurantThemeLists(lists.all, lists.mine, viewModel::setLists, viewModel::createList) }
+                if (placePhotos.isNotEmpty()) item(key = "photos") { PlacePhotos(placePhotos, onPhoto = { viewing = it }) }
                 item(key = "google") { GoogleInfoCard(google) }
                 if (current.recommended.isNotEmpty()) item(key = "recommended") { RecommendedSection(current.recommended) }
                 if (current.tastedDishes.isNotEmpty()) item(key = "tasted") { TastedDishesSection(current.tastedDishes) }
@@ -113,6 +144,9 @@ fun RestaurantDetailScreen(
                             OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) {
                                 Text(stringResource(R.string.delete))
                             }
+                        }
+                        OutlinedButton(onClick = { addingPhoto = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.place_photo_add))
                         }
                         HorizontalDivider()
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -136,16 +170,8 @@ fun RestaurantDetailScreen(
                         onCriterion = { criterion, score -> viewModel.rate(visit.visit.id, criterion, score) },
                         onEdit = { onEditVisit(id, visit.visit.id) },
                         onDish = { dishId -> onDish(visit.visit.id, dishId) },
-                        onGallery = {
-                            photoVisit = visit.visit.id
-                            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                        onCamera = {
-                            photoVisit = visit.visit.id
-                            val uri = CameraCapture.newUri(context)
-                            cameraUri = uri.toString()
-                            camera.launch(uri)
-                        },
+                        onGallery = { openGallery(visit.visit.id) },
+                        onCamera = { openCamera(visit.visit.id) },
                         onPhoto = { viewing = it },
                         onDelete = { visitToDelete = visit.visit.id },
                     )
@@ -155,25 +181,46 @@ fun RestaurantDetailScreen(
     }
 
     val loaded = state as? RestaurantDetailState.Loaded
-    val viewed = viewing?.let { id -> loaded?.visits?.flatMap { it.photos }?.firstOrNull { it.id == id } }
-    if (viewed != null) {
+    // Les photos de la même visite, ou celles de la fiche : on passe de l'une à l'autre du doigt.
+    val album = (loaded?.visits.orEmpty().map { it.photos } + listOf(placePhotos)).firstOrNull { of -> of.any { it.id == viewing } }
+    var removed by rememberSaveable { mutableStateOf<String?>(null) }
+    viewing?.takeIf { album != null }?.let { first ->
         PhotoViewer(
-            sha256 = viewed.sha256,
-            onDelete = { removingPhoto = true },
+            album.orEmpty().map { ViewedPhoto(it.id, it.sha256) },
+            first = first,
+            title = null,
+            actionLabel = stringResource(R.string.photo_remove),
+            onAction = { removed = it },
             onDismiss = { viewing = null },
         )
-        if (removingPhoto) {
+        removed?.let { photoId ->
             ConfirmDialog(
                 title = R.string.photo_remove_title,
                 body = R.string.photo_remove_body,
                 onConfirm = {
-                    removingPhoto = false
+                    removed = null
                     viewing = null
-                    viewModel.deletePhoto(viewed.id)
+                    viewModel.deletePhoto(photoId)
                 },
-                onDismiss = { removingPhoto = false },
+                onDismiss = { removed = null },
             )
         }
+    }
+
+    if (addingPhoto) {
+        AddPlacePhotoDialog(
+            photoKind,
+            onKind = { photoKind = it },
+            onGallery = {
+                addingPhoto = false
+                openGallery(null)
+            },
+            onCamera = {
+                addingPhoto = false
+                openCamera(null)
+            },
+            onDismiss = { addingPhoto = false },
+        )
     }
 
     if (sharing && loaded != null) {

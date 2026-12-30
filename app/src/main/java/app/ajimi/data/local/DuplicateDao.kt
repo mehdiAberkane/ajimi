@@ -23,6 +23,10 @@ interface DuplicateDao {
     @Query("SELECT id FROM outing WHERE restaurantId = :restaurantId AND deletedAt IS NULL")
     suspend fun outings(restaurantId: String): List<String>
 
+    /** Les photos de la fiche elle-même : celles d'une visite la suivent. */
+    @Query("SELECT id FROM photo WHERE restaurantId = :restaurantId AND deletedAt IS NULL")
+    suspend fun photos(restaurantId: String): List<String>
+
     @Query("SELECT * FROM dish_wish WHERE restaurantId = :restaurantId AND deletedAt IS NULL")
     suspend fun wishes(restaurantId: String): List<DishWishEntity>
 

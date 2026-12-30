@@ -1,7 +1,11 @@
 package app.ajimi.domain.tonight
 
+import app.ajimi.domain.geo.Distance
+import app.ajimi.domain.geo.LatLng
+import app.ajimi.domain.geo.PlacePosition
 import app.ajimi.domain.hours.Closure
 import app.ajimi.domain.hours.OpeningHours
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.text.TextKey
 import app.ajimi.domain.visit.Criterion
 import java.time.LocalDate
@@ -29,7 +33,16 @@ data class Candidate(
     val listIds: Set<String> = emptySet(),
     /** Ses jours de fermeture, en cours ou à venir (AJI-97). */
     val closures: List<Closure> = emptyList(),
+    /** Les régimes auxquels il est marqué compatible (AJI-163). */
+    val diets: List<String> = emptyList(),
+    /** Où il est ; `null` si on ne sait pas le placer. */
+    val position: PlacePosition? = null,
+    /** À quelle distance du téléphone, une fois [Tonight.reach] passé. */
+    val distanceKm: Double? = null,
 )
+
+/** Les restos assez proches pour ce soir ([near]), et combien sont écartés : trop loin, ou impossibles à placer. */
+data class TonightReach(val near: List<Candidate>, val farther: Int = 0, val withoutPosition: Int = 0)
 
 enum class Status {
     ALL,
@@ -54,6 +67,8 @@ data class TonightFilter(
     val criteria: Set<Criterion> = emptySet(),
     /** Seulement les restos d'une de ces listes thématiques (AJI-100). */
     val lists: Set<String> = emptySet(),
+    /** Qui vient, parmi les personnes qui ont un régime (AJI-163) : voir [Tonight.suitable]. */
+    val guests: Set<String> = emptySet(),
 )
 
 object Tonight {
@@ -62,6 +77,27 @@ object Tonight {
 
     /** Un critère est un point fort à partir de cette moyenne sur 10. */
     const val GOOD_CRITERION_AVERAGE = 7.0
+
+    /** Les rayons proposés, en kilomètres (AJI-172). */
+    val RADII_KM = listOf(5, 10, 20, 40)
+    const val DEFAULT_RADIUS_KM = 40
+
+    /**
+     * Les restos à [radiusKm] au plus de [here]. Un resto qu'on ne sait pas placer est écarté : il pourrait être au bout du monde.
+     * Sans rayon (« Partout ») ou sans position du téléphone, tous restent.
+     */
+    fun reach(candidates: List<Candidate>, here: LatLng?, radiusKm: Int?): TonightReach {
+        if (here == null) return TonightReach(candidates)
+        val placed = candidates.map { c -> c.copy(distanceKm = c.position?.let { Distance.km(here, it.at) }) }
+        if (radiusKm == null) return TonightReach(placed)
+        val near = placed.filter { c -> c.distanceKm?.let { it <= radiusKm } == true }
+        val withoutPosition = placed.count { it.distanceKm == null }
+        return TonightReach(near, farther = placed.size - near.size - withoutPosition, withoutPosition = withoutPosition)
+    }
+
+    /** Les restos marqués compatibles avec tous les régimes de [needs] (AJI-163). */
+    fun suitable(candidates: List<Candidate>, needs: Set<String>): List<Candidate> =
+        if (needs.isEmpty()) candidates else candidates.filter { Diets.suits(needs, it.diets) }
 
     fun matches(c: Candidate, f: TonightFilter, now: LocalDateTime = LocalDateTime.now()): Boolean =
         matches(c, f, now, keys(f.districts), keys(f.cuisines))

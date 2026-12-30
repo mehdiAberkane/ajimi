@@ -6,6 +6,7 @@
     <string name="someone">Someone</string>
     <string name="restaurant_price_unknown">Unknown price</string>
     <string name="not_rated">Not scored yet</string>
+    <string name="tab_restaurants">Restaurants</string>
     <string name="tab_to_try">To try</string>
     <string name="tab_tried">Tried</string>
     <string name="tab_tonight">Tonight?</string>
@@ -47,6 +48,13 @@
     <plurals name="long_time_years">
         <item quantity="one">You haven’t been back to %2$s (%3$s/10) for more than a year.</item>
         <item quantity="other">You haven’t been back to %2$s (%3$s/10) for more than %1$d years.</item>
+    </plurals>
+    <string name="years_ago_setting">Memories of the day</string>
+    <string name="years_ago_explain">At most once a day, a restaurant where you were on this same day in another year.</string>
+    <string name="years_ago_title">A memory</string>
+    <plurals name="years_ago">
+        <item quantity="one">A year ago, you were at %2$s.</item>
+        <item quantity="other">%1$d years ago, you were at %2$s.</item>
     </plurals>
     <string name="notify_channel">Notebook changes</string>
     <string name="notify_channel_description">Entries added or changed by the other members.</string>
@@ -107,6 +115,7 @@
     <string name="map_hit_approximate">%1$s · approximate position</string>
     <string name="map_focus_approximate">Approximate position, read from its Google Maps link</string>
     <string name="map_approximate">Approximate position (Google Maps link)</string>
+    <string name="map_group">Several restaurants: tap to zoom in</string>
     <string name="map_open">Open the entry</string>
     <string name="map_tried">Tried</string>
     <string name="map_here">You, roughly</string>
@@ -269,6 +278,10 @@
     <string name="firebase_space">Space used online: %1$s of 1 GB free.</string>
     <string name="firebase_almost_full">Space used online: %1$s of 1 GB free. It’s almost full: once the limit is reached, nothing more will be sent. Remove photos (the space is freed after 30 days), or move the Firebase project to the paid plan.</string>
     <string name="firebase_error_config">The project ID or the API key doesn’t have the right format.</string>
+    <plurals name="map_stack">
+        <item quantity="one">%1$d restaurant here</item>
+        <item quantity="other">%1$d restaurants here</item>
+    </plurals>
     <plurals name="map_without_position">
         <item quantity="one">%d restaurant without a position, not on the map</item>
         <item quantity="other">%d restaurants without a position, not on the map</item>
@@ -324,6 +337,7 @@
     <string name="widget_preview_details">Bistro · Lyon 1er · 8.5/10</string>
     <string name="widget_empty">Nothing for now</string>
     <string name="widget_empty_details">Add restaurants in Ajimi</string>
+    <string name="widget_none_near">No open restaurant close enough</string>
     <string name="share">Share</string>
     <string name="share_title">Share the restaurant</string>
     <string name="share_explain">With a friend, through the app of your choice. Only the name, address, notebook score and dishes to order are sent: not your comments or who you went with.</string>
@@ -344,6 +358,13 @@
     <string name="visit_price">Price paid (€)</string>
     <string name="visit_price_help">Optional: the total of the bill.</string>
     <string name="visit_price_error">Invalid amount. Write it as 42 or 38.50.</string>
+    <string name="visit_price_in">Price paid (%1$s)</string>
+    <string name="visit_price_abroad">%1$s (%2$s)</string>
+    <string name="currency_other">In euros · change currency</string>
+    <string name="currency_rate">1 € = … %1$s</string>
+    <string name="currency_rate_help">Today’s rate, typed by hand. Budget and statistics count in euros.</string>
+    <string name="currency_rate_error">A rate is needed: how much for 1 €? For example 160 or 0.94.</string>
+    <string name="currency_euros">That is %1$s</string>
     <string name="receipt_camera">Photograph the receipt</string>
     <string name="receipt_gallery">Receipt from the gallery</string>
     <string name="receipt_reading">Reading the receipt…</string>
@@ -667,7 +688,27 @@
         <item quantity="one">%1$d photo isn’t in it: not received on this phone yet, or beyond the %2$d a booklet can hold.</item>
         <item quantity="other">%1$d photos aren’t in it: not received on this phone yet, or beyond the %2$d a booklet can hold.</item>
     </plurals>
+    <string name="years_title">Year by year</string>
+    <string name="years_current">%1$d · so far</string>
+    <string name="years_no_visit">No visits</string>
+    <string name="years_score">Average score: %1$s/10</string>
+    <string name="years_budget">Budget</string>
+    <string name="years_budget_note">The budget only counts visits with a price.</string>
+    <plurals name="years_undated">
+        <item quantity="one">%1$d undated visit isn’t in any year.</item>
+        <item quantity="other">%1$d undated visits aren’t in any year.</item>
+    </plurals>
     <string name="year_share">Share as an image</string>
+    <string name="memories_title">Memories</string>
+    <string name="memories_explain">All the photos of the notebook, by month, by restaurant or by list.</string>
+    <string name="memories_empty">The photos added to visits and restaurants will show up here.</string>
+    <string name="memories_by_month">By month</string>
+    <string name="memories_by_place">By place</string>
+    <string name="memories_by_list">By list</string>
+    <string name="memories_no_list">In no list</string>
+    <string name="memories_open_visit">See the visit</string>
+    <string name="memories_open_place">See the place</string>
+    <string name="photo_position">%1$d of %2$d</string>
     <string name="stats_title">Statistics</string>
     <string name="stats_explain">The notebook in figures: restaurants, scores, budget, cuisines, top 10.</string>
     <string name="stats_empty">No visit yet: statistics will come with the first ones.</string>
@@ -688,6 +729,16 @@
     <string name="stats_last_month">Last month</string>
     <string name="stats_budget_line">%1$s · %2$s</string>
     <string name="stats_budget_unpriced">Visits with a price: %1$d / %2$d</string>
+    <string name="cap_left">%1$s left in %2$s</string>
+    <string name="cap_over">%2$s limit exceeded by %1$s</string>
+    <string name="cap_of">%1$s spent out of %2$s</string>
+    <string name="cap_set">Set a monthly limit</string>
+    <string name="cap_change">Change the limit</string>
+    <string name="cap_title">Monthly limit</string>
+    <string name="cap_label">Amount (€)</string>
+    <string name="cap_help">The same for every member of the notebook. Empty: no limit.</string>
+    <string name="stats_per_person">Average per person</string>
+    <string name="stats_per_person_help">The number at the table comes from the visit, or else from the members and “who with”.</string>
     <string name="stats_invitations">Whose treat</string>
     <string name="stats_cuisines">Restaurants by cuisine</string>
     <string name="stats_cuisine_line">notebook: %1$d · tried: %2$d</string>
@@ -710,6 +761,12 @@
     <string name="dish_delete_title">Delete this dish?</string>
     <string name="dish_delete_body">It will disappear from the notebook, with its scores, on all phones. You can restore it for 30 days (Settings → Bin).</string>
     <string name="photo">Photo</string>
+    <string name="place_photo_add">Photo of the place</string>
+    <string name="place_photo_help">No visit needed: the storefront or the room stands for the place in the lists.</string>
+    <string name="place_photo_gallery">From the gallery</string>
+    <string name="photo_kind_place">Place</string>
+    <string name="photo_kind_menu">Menu</string>
+    <string name="photo_kind_dish">Dish</string>
     <string name="photo_pending">Photo not here yet: it will come with the next sync.</string>
     <string name="photo_gallery">Add a photo</string>
     <string name="photo_camera">Take a photo</string>
@@ -742,6 +799,16 @@
     <string name="restaurant_link_maps">Open in Maps</string>
     <string name="restaurant_link_no_app">No app to open this link.</string>
     <string name="restaurant_position_known">Position known: it will be used for the map.</string>
+    <string name="google_add">From Google Maps</string>
+    <string name="google_add_hint">Link, ID or name</string>
+    <string name="google_add_go">Continue</string>
+    <string name="google_add_shortest">The quickest way: in Google Maps, “Share”, then Ajimi. Paste a link or an ID (Place ID) here; a name is looked up in OpenStreetMap.</string>
+    <string name="google_add_needs_key">An ID needs a Google Places key (Settings). Without one, paste the restaurant’s link or search for its name.</string>
+    <string name="google_add_link_kept">Link saved at the bottom of the page. It doesn’t give the restaurant’s name: fill it in, or use “Search for the address”.</string>
+    <string name="google_add_copy_name">Google doesn’t allow keeping its text: type the name yourself, or use “Search for the address”.</string>
+    <string name="restaurant_already_there">Already in the notebook: %1$s</string>
+    <string name="restaurant_maybe_there">Maybe already in the notebook: %1$s</string>
+    <string name="restaurant_already_open">See it</string>
     <string name="address_search">Search for the address</string>
     <string name="address_search_hint">Name, address, city</string>
     <string name="address_search_go">Search</string>
@@ -754,6 +821,39 @@
     <string name="location_unavailable">Position unavailable (location turned off or denied).</string>
     <string name="tonight_title">Where are we eating tonight?</string>
     <string name="tonight_reset">Clear</string>
+    <string name="tonight_radius">How far</string>
+    <string name="tonight_everywhere">Anywhere</string>
+    <string name="tonight_locate">Locate me</string>
+    <string name="tonight_denied">Position denied: the whole notebook is suggested, even far away. Allow approximate location, here or in Android’s settings if the button asks nothing; it is read once, never tracked.</string>
+    <string name="tonight_unavailable">Position not found: the whole notebook is suggested, even far away. Turn on the phone’s location, then try again.</string>
+    <string name="tonight_last_position">Position not found: searching from the last known position.</string>
+    <plurals name="tonight_farther">
+        <item quantity="one">%d restaurant is farther away.</item>
+        <item quantity="other">%d restaurants are farther away.</item>
+    </plurals>
+    <string name="diet_vegetarian">Vegetarian</string>
+    <string name="diet_vegan">Vegan</string>
+    <string name="diet_gluten_free">Gluten-free</string>
+    <string name="diet_lactose_free">Lactose-free</string>
+    <string name="diet_nut_free">Nut-free</string>
+    <string name="diet_seafood_free">No seafood</string>
+    <string name="diet_halal">Halal</string>
+    <string name="diet_kosher">Kosher</string>
+    <string name="person_diets">Diets and restrictions</string>
+    <string name="person_diets_help">“Tonight?” takes them into account when you pick this person. They stay in the shared notebook.</string>
+    <string name="restaurant_diets">Suitable for</string>
+    <string name="restaurant_diets_help">Only tick what you’re sure of: “Tonight?” relies on it.</string>
+    <string name="tonight_guests">Diets of who’s coming</string>
+    <string name="tonight_guest">%1$s (%2$s)</string>
+    <string name="tonight_been_with">Been there with</string>
+    <plurals name="tonight_unmarked">
+        <item quantity="one">%d restaurant isn’t marked for these diets.</item>
+        <item quantity="other">%d restaurants aren’t marked for these diets.</item>
+    </plurals>
+    <plurals name="tonight_without_position">
+        <item quantity="one">%d restaurant without a position isn’t suggested.</item>
+        <item quantity="other">%d restaurants without a position aren’t suggested.</item>
+    </plurals>
     <string name="tonight_status">In the mood for</string>
     <string name="tonight_status_all">Anything</string>
     <string name="tonight_status_safe">A safe bet</string>

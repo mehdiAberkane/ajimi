@@ -7,6 +7,7 @@
     <string name="restaurant_price_unknown">Prix inconnu</string>
     <string name="not_rated">Pas encore noté</string>
 
+    <string name="tab_restaurants">Restaurants</string>
     <string name="tab_to_try">À tester</string>
     <string name="tab_tried">Testés</string>
     <string name="tab_tonight">Ce soir ?</string>
@@ -50,6 +51,14 @@
         <item quantity="one">Ça fait plus d\'un an que vous n\'êtes pas retournés chez %2$s (%3$s/10).</item>
         <item quantity="many">Ça fait plus de %1$d ans que vous n\'êtes pas retournés chez %2$s (%3$s/10).</item>
         <item quantity="other">Ça fait plus de %1$d ans que vous n\'êtes pas retournés chez %2$s (%3$s/10).</item>
+    </plurals>
+    <string name="years_ago_setting">Souvenirs du jour</string>
+    <string name="years_ago_explain">Au plus une fois par jour, un resto où vous étiez ce même jour, une autre année.</string>
+    <string name="years_ago_title">Un souvenir</string>
+    <plurals name="years_ago">
+        <item quantity="one">Il y a un an, vous étiez chez %2$s.</item>
+        <item quantity="many">Il y a %1$d ans, vous étiez chez %2$s.</item>
+        <item quantity="other">Il y a %1$d ans, vous étiez chez %2$s.</item>
     </plurals>
     <string name="notify_channel">Changements du carnet</string>
     <string name="notify_channel_description">Fiches ajoutées ou modifiées par les autres membres.</string>
@@ -112,6 +121,7 @@
     <string name="map_hit_approximate">%1$s · position approximative</string>
     <string name="map_focus_approximate">Position approximative, lue dans son lien Google Maps</string>
     <string name="map_approximate">Position approximative (lien Google Maps)</string>
+    <string name="map_group">Plusieurs restos : touche pour zoomer</string>
     <string name="map_open">Ouvrir la fiche</string>
     <string name="map_tried">Testé</string>
     <string name="map_here">Vous, à peu près</string>
@@ -286,6 +296,11 @@
     <string name="firebase_space">Place prise en ligne : %1$s sur 1 Go gratuit.</string>
     <string name="firebase_almost_full">Place prise en ligne : %1$s sur 1 Go gratuit. C\'est presque plein : une fois la limite atteinte, plus rien ne partira. Retire des photos (la place se libère après 30 jours), ou passe le projet Firebase à l\'offre payante.</string>
     <string name="firebase_error_config">L\'identifiant du projet ou la clé d\'API n\'a pas la bonne forme.</string>
+    <plurals name="map_stack">
+        <item quantity="one">%1$d resto ici</item>
+        <item quantity="many">%1$d restos ici</item>
+        <item quantity="other">%1$d restos ici</item>
+    </plurals>
     <plurals name="map_without_position">
         <item quantity="one">%d resto sans position, absent de la carte</item>
         <item quantity="many">%d restos sans position, absents de la carte</item>
@@ -345,6 +360,7 @@
     <string name="widget_preview_details">Bistrot · Lyon 1er · 8,5/10</string>
     <string name="widget_empty">Rien pour l\'instant</string>
     <string name="widget_empty_details">Ajoute des restos dans Ajimi</string>
+    <string name="widget_none_near">Aucun resto ouvert assez près</string>
     <string name="share">Partager</string>
     <string name="share_title">Partager la fiche</string>
     <string name="share_explain">À un ami, par l\'appli de ton choix. Seuls le nom, l\'adresse, la note du carnet et les plats à prendre sont envoyés : pas vos commentaires ni avec qui vous y êtes allés.</string>
@@ -365,6 +381,13 @@
     <string name="visit_price">Prix payé (€)</string>
     <string name="visit_price_help">Facultatif : le total de l\'addition.</string>
     <string name="visit_price_error">Montant invalide. Écris-le comme 42 ou 38,50.</string>
+    <string name="visit_price_in">Prix payé (%1$s)</string>
+    <string name="visit_price_abroad">%1$s (%2$s)</string>
+    <string name="currency_other">En euros · changer de devise</string>
+    <string name="currency_rate">1 € = … %1$s</string>
+    <string name="currency_rate_help">Le taux du jour, à la main. Budget et statistiques comptent en euros.</string>
+    <string name="currency_rate_error">Taux nécessaire : combien pour 1 € ? Par exemple 160 ou 0,94.</string>
+    <string name="currency_euros">Soit %1$s</string>
     <string name="receipt_camera">Photographier le ticket</string>
     <string name="receipt_gallery">Ticket depuis la galerie</string>
     <string name="receipt_reading">Lecture du ticket…</string>
@@ -717,7 +740,28 @@
         <item quantity="many">%1$d photos n\'y sont pas : pas encore reçues sur ce téléphone, ou au-delà des %2$d que prend un livret.</item>
         <item quantity="other">%1$d photos n\'y sont pas : pas encore reçues sur ce téléphone, ou au-delà des %2$d que prend un livret.</item>
     </plurals>
+    <string name="years_title">D\'une année à l\'autre</string>
+    <string name="years_current">%1$d · en cours</string>
+    <string name="years_no_visit">Aucune visite</string>
+    <string name="years_score">Note moyenne : %1$s/10</string>
+    <string name="years_budget">Budget</string>
+    <string name="years_budget_note">Le budget ne compte que les visites avec un prix.</string>
+    <plurals name="years_undated">
+        <item quantity="one">%1$d visite sans date n\'est dans aucune année.</item>
+        <item quantity="many">%1$d visites sans date ne sont dans aucune année.</item>
+        <item quantity="other">%1$d visites sans date ne sont dans aucune année.</item>
+    </plurals>
     <string name="year_share">Partager en image</string>
+    <string name="memories_title">Souvenirs</string>
+    <string name="memories_explain">Toutes les photos du carnet, par mois, par resto ou par liste.</string>
+    <string name="memories_empty">Les photos ajoutées aux visites et aux fiches se retrouveront ici.</string>
+    <string name="memories_by_month">Par mois</string>
+    <string name="memories_by_place">Par resto</string>
+    <string name="memories_by_list">Par liste</string>
+    <string name="memories_no_list">Dans aucune liste</string>
+    <string name="memories_open_visit">Voir la visite</string>
+    <string name="memories_open_place">Voir la fiche</string>
+    <string name="photo_position">%1$d sur %2$d</string>
     <string name="stats_title">Statistiques</string>
     <string name="stats_explain">Le carnet en chiffres : restos, notes, budget, cuisines, top 10.</string>
     <string name="stats_empty">Pas encore de visite : les statistiques arriveront avec les premières.</string>
@@ -738,6 +782,16 @@
     <string name="stats_last_month">Le mois dernier</string>
     <string name="stats_budget_line">%1$s · %2$s</string>
     <string name="stats_budget_unpriced">Visites avec un prix : %1$d / %2$d</string>
+    <string name="cap_left">Il reste %1$s en %2$s</string>
+    <string name="cap_over">Plafond de %2$s dépassé de %1$s</string>
+    <string name="cap_of">%1$s dépensés sur %2$s</string>
+    <string name="cap_set">Fixer un plafond par mois</string>
+    <string name="cap_change">Changer le plafond</string>
+    <string name="cap_title">Plafond du mois</string>
+    <string name="cap_label">Montant (€)</string>
+    <string name="cap_help">Le même pour tous les membres du carnet. Vide : pas de plafond.</string>
+    <string name="stats_per_person">Par personne, en moyenne</string>
+    <string name="stats_per_person_help">Le nombre à table vient de la visite, sinon des membres et de « avec qui ».</string>
     <string name="stats_invitations">Qui a invité</string>
     <string name="stats_cuisines">Restos par cuisine</string>
     <string name="stats_cuisine_line">carnet : %1$d · testés : %2$d</string>
@@ -761,6 +815,12 @@
     <string name="dish_delete_title">Supprimer ce plat ?</string>
     <string name="dish_delete_body">Il disparaîtra du carnet, avec ses notes, sur tous les téléphones. Tu peux le restaurer pendant 30 jours (Réglages → Corbeille).</string>
     <string name="photo">Photo</string>
+    <string name="place_photo_add">Photo du resto</string>
+    <string name="place_photo_help">Sans visite : la devanture ou la salle illustre le resto dans les listes.</string>
+    <string name="place_photo_gallery">Depuis la galerie</string>
+    <string name="photo_kind_place">Lieu</string>
+    <string name="photo_kind_menu">Carte</string>
+    <string name="photo_kind_dish">Plat</string>
     <string name="photo_pending">Photo pas encore arrivée : elle viendra avec la prochaine synchro.</string>
     <string name="photo_gallery">Ajouter une photo</string>
     <string name="photo_camera">Prendre une photo</string>
@@ -793,6 +853,16 @@
     <string name="restaurant_link_maps">Ouvrir dans Maps</string>
     <string name="restaurant_link_no_app">Aucune appli pour ouvrir ce lien.</string>
     <string name="restaurant_position_known">Position connue : elle servira pour la carte.</string>
+    <string name="google_add">Depuis Google Maps</string>
+    <string name="google_add_hint">Lien, identifiant ou nom</string>
+    <string name="google_add_go">Continuer</string>
+    <string name="google_add_shortest">Le plus court : dans Google Maps, « Partager », puis Ajimi. Un lien ou un identifiant (Place ID) se colle ici ; un nom est cherché dans OpenStreetMap.</string>
+    <string name="google_add_needs_key">Un identifiant demande une clé Google Places (Réglages). Sans clé, colle le lien du resto ou cherche son nom.</string>
+    <string name="google_add_link_kept">Lien noté en bas de la fiche. Il ne donne pas le nom du resto : complète-le, ou utilise « Chercher l\'adresse ».</string>
+    <string name="google_add_copy_name">Google ne permet pas de garder son texte : recopie le nom, ou utilise « Chercher l\'adresse ».</string>
+    <string name="restaurant_already_there">Déjà dans le carnet : %1$s</string>
+    <string name="restaurant_maybe_there">Peut-être déjà dans le carnet : %1$s</string>
+    <string name="restaurant_already_open">Voir sa fiche</string>
     <string name="address_search">Chercher l\'adresse</string>
     <string name="address_search_hint">Nom, adresse, ville</string>
     <string name="address_search_go">Chercher</string>
@@ -805,6 +875,42 @@
     <string name="location_unavailable">Position indisponible (localisation coupée ou refusée).</string>
     <string name="tonight_title">Où on mange ce soir ?</string>
     <string name="tonight_reset">Effacer</string>
+    <string name="tonight_radius">À quelle distance</string>
+    <string name="tonight_everywhere">Partout</string>
+    <string name="tonight_locate">Me localiser</string>
+    <string name="tonight_denied">Position refusée : tout le carnet est proposé, même ce qui est loin. Autorise la position approximative, ici ou dans les réglages d\'Android si le bouton ne demande rien ; elle est lue une fois, jamais suivie.</string>
+    <string name="tonight_unavailable">Position introuvable : tout le carnet est proposé, même ce qui est loin. Active la localisation du téléphone, puis réessaie.</string>
+    <string name="tonight_last_position">Position introuvable : la recherche part de la dernière position connue.</string>
+    <plurals name="tonight_farther">
+        <item quantity="one">%d resto est plus loin.</item>
+        <item quantity="many">%d restos sont plus loin.</item>
+        <item quantity="other">%d restos sont plus loin.</item>
+    </plurals>
+    <string name="diet_vegetarian">Végétarien</string>
+    <string name="diet_vegan">Végan</string>
+    <string name="diet_gluten_free">Sans gluten</string>
+    <string name="diet_lactose_free">Sans lactose</string>
+    <string name="diet_nut_free">Sans fruits à coque</string>
+    <string name="diet_seafood_free">Sans fruits de mer</string>
+    <string name="diet_halal">Halal</string>
+    <string name="diet_kosher">Casher</string>
+    <string name="person_diets">Régimes et contraintes</string>
+    <string name="person_diets_help">« Ce soir ? » en tient compte quand tu choisis cette personne. Ils restent dans le carnet partagé.</string>
+    <string name="restaurant_diets">Convient aux régimes</string>
+    <string name="restaurant_diets_help">Coche seulement ce dont tu es sûr : « Ce soir ? » s\'y fie.</string>
+    <string name="tonight_guests">Régimes de qui vient</string>
+    <string name="tonight_guest">%1$s (%2$s)</string>
+    <string name="tonight_been_with">Déjà allés avec</string>
+    <plurals name="tonight_unmarked">
+        <item quantity="one">%d resto n\'est pas marqué pour ces régimes.</item>
+        <item quantity="many">%d restos ne sont pas marqués pour ces régimes.</item>
+        <item quantity="other">%d restos ne sont pas marqués pour ces régimes.</item>
+    </plurals>
+    <plurals name="tonight_without_position">
+        <item quantity="one">%d resto sans position n\'est pas proposé.</item>
+        <item quantity="many">%d restos sans position ne sont pas proposés.</item>
+        <item quantity="other">%d restos sans position ne sont pas proposés.</item>
+    </plurals>
     <string name="tonight_status">Envie de</string>
     <string name="tonight_status_all">Tout</string>
     <string name="tonight_status_safe">Valeur sûre</string>

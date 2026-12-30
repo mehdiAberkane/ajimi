@@ -90,6 +90,8 @@ private data class SavedVisit(
     val opinion: String = "",
     val inviter: Inviter? = null,
     val party: Int? = null,
+    val currency: String = "",
+    val rate: String = "",
 )
 
 @HiltViewModel
@@ -129,7 +131,7 @@ class VisitEditViewModel @Inject constructor(
         if (saved != null) {
             mutable.value = VisitEditState(
                 loaded = true,
-                draft = VisitDraft(saved.day, saved.price, saved.comment, saved.opinion),
+                draft = VisitDraft(saved.day, saved.price, saved.comment, saved.opinion, saved.currency, saved.rate),
                 score = saved.score,
                 criteria = saved.criteria,
                 people = saved.people,
@@ -162,6 +164,8 @@ class VisitEditViewModel @Inject constructor(
         opinion = state.draft.opinion,
         inviter = state.inviter,
         party = state.party,
+        currency = state.draft.currency,
+        rate = state.draft.rate,
     )
 
     private fun load() {
@@ -169,7 +173,15 @@ class VisitEditViewModel @Inject constructor(
             viewModelScope.launch {
                 val visit = repository.get(id)
                 val draft = visit?.let {
-                    VisitDraft(it.dateEpochDay, Shown.moneyInput(it.pricePaidCents), it.comment, repository.myOpinion(id))
+                    val foreign = it.foreign
+                    VisitDraft(
+                        it.dateEpochDay,
+                        Shown.moneyInput(foreign?.localCents ?: it.pricePaidCents),
+                        it.comment,
+                        repository.myOpinion(id),
+                        currency = foreign?.currency.orEmpty(),
+                        rate = foreign?.let { f -> Shown.rateInput(f.perEuro) }.orEmpty(),
+                    )
                 }
                 val people = persons.peopleForVisit(id)
                 // Seulement ce que la visite dit : le ticket et les membres arrivent de leur côté.
@@ -210,6 +222,17 @@ class VisitEditViewModel @Inject constructor(
     }
 
     fun price(cents: Long) = edit { it.copy(price = Shown.moneyInput(cents)) }
+
+    /** Change la devise du prix (AJI-161) ; le taux de la dernière visite payée ainsi est repris, à corriger s'il a bougé. */
+    fun currency(code: String) {
+        if (code == mutable.value.draft.currency) return
+        edit { it.copy(currency = code, rate = "") }
+        if (code.isEmpty()) return
+        viewModelScope.launch {
+            val rate = repository.lastRate(code) ?: return@launch
+            edit { if (it.currency == code && it.rate.isEmpty()) it.copy(rate = Shown.rateInput(rate)) else it }
+        }
+    }
 
     fun score(score: Int?) = mutable.update { it.copy(score = score) }
 

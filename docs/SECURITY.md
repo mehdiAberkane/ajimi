@@ -15,7 +15,7 @@ dépôt le lisent. Décrire la version d'Ajimi, ce qui est exposé et comment le
 | Permission | Pourquoi | Quand |
 |---|---|---|
 | `INTERNET` | Synchro Firebase (AJI-72), mises à jour (AJI-26), recherche d'adresse (AJI-11), fond de carte (AJI-14), Google Places (AJI-104) | Voir « Ce qui sort du téléphone ». Seule la synchro Firebase part en tâche de fond, si l'utilisateur l'a choisie |
-| `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) ; ouvrir la carte là où l'on est (AJI-65) | Demandée au premier appui, ou une seule fois à la première ouverture de la carte, jamais au lancement ; lue une fois, sans suivi, auprès de tous les fournisseurs à la fois (réseau, GPS : AJI-107) ; jamais la position précise, Android arrondit ce qu'il renvoie. Refusée, la carte s'ouvre sur la zone où il y a le plus de restos |
+| `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) ; ouvrir la carte là où l'on est (AJI-65) ; proposer des restos proches dans « Ce soir ? » (AJI-172) | Demandée au premier appui, ou une seule fois à la première ouverture de la carte et de « Ce soir ? », jamais au lancement ; la dernière lue est gardée sur le téléphone, arrondie à un kilomètre environ, pour le widget « Ce soir ? » qui ne la lit pas lui-même, et n'est ni synchronisée ni sauvegardée ; lue une fois, sans suivi, auprès de tous les fournisseurs à la fois (réseau, GPS : AJI-107) ; jamais la position précise, Android arrondit ce qu'il renvoie. Refusée, la carte s'ouvre sur la zone où il y a le plus de restos |
 | `POST_NOTIFICATIONS` | Rappels des sorties prévues (AJI-29) ; fiches ajoutées ou modifiées par les autres membres (AJI-30) ; rappels « ça fait longtemps » (AJI-24) ; nouveaux succès (AJI-58) ; « C'était comment ? » le lendemain d'une sortie (AJI-96) | Demandée en enregistrant une sortie avec rappel, depuis l'agenda, ou en activant « Prévenir des changements », « Rappels “ça fait longtemps” », « C'était comment ? » ou « Nouveaux succès » ; refusée, rien ne s'affiche, rien d'autre ne change |
 | `REQUEST_INSTALL_PACKAGES` | Installer une mise à jour téléchargée et vérifiée | Android la fait accorder dans ses réglages, une fois |
 | `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` | Ajoutées par WorkManager pour la synchro en arrière-plan | Permissions « normales », sans demande à l'utilisateur |
@@ -36,7 +36,11 @@ Pas d'`SCHEDULE_EXACT_ALARM` : un rappel peut arriver quelques minutes en retard
 Retirées ou évitées :
 - `FOREGROUND_SERVICE` (ajoutée par WorkManager, inutilisée) : retirée du manifeste fusionné.
 - Pas de permission de stockage : photos via le sélecteur de photos d'Android ; appareil photo via un fichier temporaire partagé par `FileProvider`, sans permission `CAMERA`.
-- Pas d'accès aux contacts : le carnet de personnes ne contient que des prénoms saisis à la main.
+- Pas d'accès aux contacts : le carnet de personnes ne contient que des prénoms saisis à la main, et leurs régimes.
+- **Régimes et contraintes** (AJI-163) : « végétarien », « sans gluten », « halal »… peuvent dire la santé ou la religion de
+  quelqu'un. Ils sont facultatifs, choisis dans une liste fermée, sans texte libre, et ne servent qu'à « Ce soir ? », sur le
+  téléphone. Ils suivent le sort du reste du carnet : chiffrés avant l'envoi avec Firebase, lisibles par qui ouvre le
+  dossier partagé si l'on synchronise par un dossier. Le tableur de la sauvegarde ne contient que ceux des restos, pas ceux des personnes.
 
 Composants exposés : `MainActivity` (lanceur, lien `ajimi://join`, partage de texte), et ceux de
 WorkManager et ProfileInstaller, protégés par des permissions système (`BIND_JOB_SERVICE`, `DUMP`).
@@ -71,9 +75,11 @@ de l'app et à son retour au premier plan, 15 secondes après une modification, 
    User-Agent générique `Ajimi-Android`, sans position, identifiant ni e-mail ; au plus une
    requête par seconde, sur appui d'un bouton. Pas de géocodage inverse : la position de
    « Je suis ici » reste sur le téléphone.
-4. **Google Places** (AJI-104 à AJI-106), seulement si une clé est réglée sur ce téléphone :
+4. **Google Places** (AJI-104 à AJI-106, AJI-171), seulement si une clé est réglée sur ce téléphone :
    - à l'essai de la clé, un lien et un lieu d'exemple, sans rapport avec le carnet ;
    - à la recherche des lieux, sur appui d'un bouton, les liens Google Maps des fiches, par lots de 100 au plus ;
+   - à l'ajout d'un resto par un lien Google Maps, collé ou partagé vers Ajimi, ce lien ; si la fiche n'a pas de nom, son
+     identifiant, pour montrer ce que Google en dit. Un nom cherché dans « Depuis Google Maps » part à Nominatim, pas à Google ;
    - à chaque ouverture d'une fiche reliée à un lieu, son identifiant Google (Place ID). Google voit donc quelles fiches sont ouvertes.
 
    Chaque demande porte la clé, le nom de paquet de l'app et l'empreinte de sa signature, pour une clé restreinte à Ajimi.

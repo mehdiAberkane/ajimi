@@ -80,6 +80,8 @@ class VisitRepository @Inject constructor(
     /** L'id du membre de ce téléphone. */
     suspend fun me(): String = session.memberId()
 
+    suspend fun lastRate(currency: String): Double? = dao.lastRate(currency)
+
     /** Le resto a une visite datée de [epochDay] ou d'après. */
     suspend fun visitedSince(restaurantId: String, epochDay: Long): Boolean =
         dao.lastVisitDay(restaurantId).let { it != null && it >= epochDay }
@@ -103,6 +105,9 @@ class VisitRepository @Inject constructor(
             comment = fields.comment,
             partySize = fields.partySize,
             invitedBy = fields.invitedBy,
+            currency = fields.foreign?.currency.orEmpty(),
+            localPriceCents = fields.foreign?.localCents,
+            perEuro = fields.foreign?.perEuro,
             inProgress = inProgress ?: base.inProgress,
         )
         session.save(EntityType.VISIT, after.id, before, after, VisitEntity.serializer())

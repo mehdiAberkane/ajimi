@@ -10,9 +10,12 @@ import app.ajimi.data.local.VisitPersonEntity
 import app.ajimi.data.local.VisitPersonName
 import app.ajimi.domain.journal.EntityType
 import app.ajimi.domain.journal.JournalEntry
+import app.ajimi.domain.person.Diet
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.person.PersonName
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -69,6 +72,12 @@ class PersonRepository @Inject constructor(private val dao: PersonDao, private v
         val name = PersonName.clean(rawName) ?: return false
         session.patch(EntityType.PERSON, id, mapOf("name" to JsonPrimitive(name)))
         return true
+    }
+
+    /** Coche ou décoche un régime de la personne (AJI-163). */
+    suspend fun toggleDiet(id: String, diet: Diet) {
+        val person = dao.get(id) ?: return
+        session.patch(EntityType.PERSON, id, mapOf("diets" to JsonArray(Diets.toggle(person.diets, diet).map(::JsonPrimitive))))
     }
 
     /** La personne disparaît du carnet ; les visites restent, sans elle. */

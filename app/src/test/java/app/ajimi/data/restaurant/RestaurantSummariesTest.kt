@@ -8,7 +8,9 @@ import app.ajimi.domain.journal.UuidV7
 import app.ajimi.domain.restaurant.RestaurantFields
 import app.ajimi.domain.visit.Criterion
 import app.ajimi.domain.visit.VisitFields
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -43,7 +45,7 @@ class RestaurantSummariesTest {
         visits.rate(gone, 1)
         visits.delete(gone)
 
-        val all = restaurants.observeLists().first().let { it.toTry + it.tried }.associateBy { it.restaurant.name }
+        val all = restaurants.lists().let { it.toTry + it.tried }.associateBy { it.restaurant.name }
         assertEquals(2, all.getValue("Lu").visitCount)
         assertEquals(7.5, all.getValue("Lu").averageScore)
         assertEquals(20_010L, all.getValue("Lu").lastVisitEpochDay)
@@ -51,9 +53,16 @@ class RestaurantSummariesTest {
         assertNull(all.getValue("Ko").averageScore)
         assertNull(all.getValue("Ko").lastVisitEpochDay)
         assertEquals(ko, all.getValue("Ko").restaurant.id)
+    }
 
-        // Une lecture juste après une écriture voit l'écriture, même avec le flux partagé.
-        restaurants.save(null, fields("Za"))
-        assertEquals(3, restaurants.observeLists().first().let { it.toTry.size + it.tried.size })
+    @Test
+    fun `reading once sees what was just written, even with a screen open`() = runTest {
+        phone.start()
+        val screen = backgroundScope.launch(Dispatchers.Default) { restaurants.observeLists().collect {} }
+        repeat(50) { n ->
+            restaurants.save(null, fields("Resto $n"))
+            assertEquals(n + 1, restaurants.lists().toTry.size)
+        }
+        screen.cancel()
     }
 }

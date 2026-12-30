@@ -87,7 +87,7 @@ jobs:
       - name: Construire l'APK release (non signé)
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: ./gradlew :app:assembleRelease -Pajimi.version="$VERSION" --console=plain
+        run: tools/gradle-retry.sh :app:assembleRelease -Pajimi.version="$VERSION" --console=plain
 
       - name: Notes de version depuis le tag précédent
         env:
@@ -114,7 +114,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          ./gradlew --console=plain -Pajimi.lock --write-locks :app:dependencies --configuration releaseRuntimeClasspath > /dev/null
+          tools/gradle-retry.sh --console=plain -Pajimi.lock --write-locks :app:dependencies --configuration releaseRuntimeClasspath > /dev/null
           tools/install-osv-scanner.sh "$RUNNER_TEMP"
           tools/sbom.sh "$RUNNER_TEMP/osv-scanner" "$VERSION" unsigned/sbom.cdx.json
 

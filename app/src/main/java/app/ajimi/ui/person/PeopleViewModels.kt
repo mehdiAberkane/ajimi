@@ -10,6 +10,7 @@ import app.ajimi.data.local.PersonEntity
 import app.ajimi.data.local.PersonSummary
 import app.ajimi.data.local.PersonVisit
 import app.ajimi.domain.journal.EntityType
+import app.ajimi.domain.person.Diet
 import app.ajimi.ui.navigation.PersonRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +48,10 @@ class PersonViewModel @Inject constructor(
 
     fun rename(name: String, onDone: (Boolean) -> Unit) {
         viewModelScope.launch { onDone(repository.rename(id, name)) }
+    }
+
+    fun toggleDiet(diet: Diet) {
+        viewModelScope.launch { repository.toggleDiet(id, diet) }
     }
 
     fun delete() {

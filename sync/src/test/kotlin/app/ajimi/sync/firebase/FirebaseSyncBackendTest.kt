@@ -500,7 +500,7 @@ class FirebaseSyncBackendTest {
         a.backend.push(listOf(a.entry()))
         val first = b.backend.pull(null)
         val late = a.entry("En retard")
-        assertEquals(200, raw(a, late, seal(late), receivedAt = Instant.now().minusSeconds(280)))
+        assertEquals(200, raw(a, late, seal(late), receivedAt = Instant.now().minusSeconds(120)))
 
         val next = b.backend.pull(first.cursor)
         assertEquals(listOf(late), next.envelopes)

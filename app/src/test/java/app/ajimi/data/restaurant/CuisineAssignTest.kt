@@ -32,7 +32,7 @@ class CuisineAssignTest {
     fun close() = phone.close()
 
     private suspend fun cuisinesByName(): Map<String, String> =
-        restaurants.observeLists().first().let { it.toTry + it.tried }.associate { it.restaurant.name to it.restaurant.cuisine }
+        restaurants.lists().let { it.toTry + it.tried }.associate { it.restaurant.name to it.restaurant.cuisine }
 
     private fun fields(name: String, cuisine: String = "") = RestaurantFields(name, "", "", cuisine, null, emptyList(), "", "")
 
@@ -73,7 +73,7 @@ class CuisineAssignTest {
         TestNotebook(phone.notebookId, UuidV7.generate()).use { other ->
             other.start()
             assertTrue(other.syncRunner(folderOnly(folder)).run())
-            val received = RestaurantRepository(other.db.restaurantDao(), other.session).observeLists().first().toTry
+            val received = RestaurantRepository(other.db.restaurantDao(), other.session).lists().toTry
             assertEquals(50, received.size)
             assertTrue(received.all { it.restaurant.cuisine == "Japonais" })
         }

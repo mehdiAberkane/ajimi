@@ -2,6 +2,7 @@ package app.ajimi.ui.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.ajimi.data.BudgetRepository
 import app.ajimi.data.local.MemberDao
 import app.ajimi.data.local.MemberEntity
 import app.ajimi.data.local.PersonDao
@@ -14,11 +15,13 @@ import app.ajimi.data.local.StatVisitRow
 import app.ajimi.data.local.VisitDao
 import app.ajimi.domain.notebook.NotebookStatus
 import app.ajimi.domain.notebook.ObserveNotebookStatus
+import app.ajimi.domain.stats.MonthlyCap
 import app.ajimi.domain.stats.PersonalStats
 import app.ajimi.domain.stats.PersonalStatsCalculator
 import app.ajimi.domain.stats.StatDish
 import app.ajimi.domain.stats.StatRestaurant
 import app.ajimi.domain.stats.StatVisit
+import app.ajimi.domain.stats.YearComparison
 import app.ajimi.domain.stats.YearReview
 import app.ajimi.domain.stats.YearReviewCalculator
 import app.ajimi.domain.visit.InvitationCount
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -45,10 +49,20 @@ data class StatsState(
 )
 
 /** Les visites avec leurs notes par membre, pour les statistiques et pour « Notre année ». */
-private fun statVisits(rows: List<StatVisitRow>, ratings: List<RatingEntity>): List<StatVisit> {
+private fun statVisits(rows: List<StatVisitRow>, ratings: List<RatingEntity>, members: Int = 0): List<StatVisit> {
     val scores = ratings.groupBy { it.targetId }.mapValues { (_, list) -> list.associate { it.memberId to it.score } }
     return rows.map {
-        StatVisit(it.restaurantId, it.restaurantName, it.cuisine, it.dateEpochDay, it.pricePaidCents, scores[it.visitId].orEmpty())
+        // Sans nombre saisi, on compte comme l'écran d'une visite : les membres du carnet, plus « avec qui ».
+        val party = it.partySize ?: (members + it.people).takeIf { count -> count > 0 }
+        StatVisit(
+            it.restaurantId,
+            it.restaurantName,
+            it.cuisine,
+            it.dateEpochDay,
+            it.pricePaidCents,
+            scores[it.visitId].orEmpty(),
+            party,
+        )
     }
 }
 
@@ -61,7 +75,7 @@ internal fun statsState(
     restaurants: List<StatRestaurantRow> = emptyList(),
     persons: List<PersonNameRow> = emptyList(),
 ): StatsState {
-    val visits = statVisits(rows, ratings)
+    val visits = statVisits(rows, ratings, members.size)
     val others = members.filter { it.id != me }.map { it.name }
     val all = restaurants.map { StatRestaurant(it.id, it.name, it.cuisine) }
     val names = members.associate { it.id to it.name } + persons.associate { it.id to it.name }
@@ -74,7 +88,11 @@ internal fun statsState(
 }
 
 /** « Notre année » : les années qui ont des visites datées, et le bilan de celle choisie (la plus récente par défaut). */
-data class YearReviewState(val years: List<Int> = emptyList(), val review: YearReview? = null)
+data class YearReviewState(
+    val years: List<Int> = emptyList(),
+    val review: YearReview? = null,
+    val comparison: YearComparison = YearComparison(),
+)
 
 internal fun yearReviewState(
     rows: List<StatVisitRow>,
@@ -88,7 +106,7 @@ internal fun yearReviewState(
     val year = selected?.takeIf { it in years } ?: years.firstOrNull() ?: return YearReviewState()
     val dishScores = dishRatings.groupBy { it.targetId }.mapValues { (_, list) -> list.map { it.score } }
     val statDishes = dishes.map { StatDish(it.name, it.restaurantName, it.dateEpochDay, dishScores[it.dishId].orEmpty()) }
-    return YearReviewState(years, YearReviewCalculator.compute(year, visits, statDishes))
+    return YearReviewState(years, YearReviewCalculator.compute(year, visits, statDishes), YearReviewCalculator.compare(visits))
 }
 
 @HiltViewModel
@@ -98,7 +116,15 @@ class StatsViewModel @Inject constructor(
     memberDao: MemberDao,
     personDao: PersonDao,
     observeNotebookStatus: ObserveNotebookStatus,
+    private val budget: BudgetRepository,
 ) : ViewModel() {
+    /** Le plafond du mois ; `null` tant qu'il n'y en a pas. */
+    val cap: StateFlow<MonthlyCap?> = budget.observe().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setCap(cents: Long?) {
+        viewModelScope.launch { budget.setCap(cents) }
+    }
+
     // Les deux plus grosses lectures, faites une fois pour les statistiques et « Notre année » (AJI-136).
     private val visits = visitDao.observeAllForStats().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
     private val visitRatings = visitDao.observeAllVisitRatings().shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)

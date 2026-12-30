@@ -34,3 +34,9 @@ internal data class PinOnScreen(val id: String, val x: Float, val y: Float)
 internal fun nearestPin(pins: List<PinOnScreen>, x: Float, y: Float, reach: Float): String? = pins
     .filter { it.x in x - reach..x + reach && it.y in y - reach..y + reach }
     .minByOrNull { hypot(it.x - x, it.y - y) }?.id
+
+/** Les épingles posées sur [id], à [reach] pixels au plus, elle comprise : la même adresse, qu'aucun zoom ne sépare (AJI-170). */
+internal fun stackedPins(pins: List<PinOnScreen>, id: String, reach: Float): List<String> {
+    val top = pins.firstOrNull { it.id == id } ?: return emptyList()
+    return pins.filter { hypot(it.x - top.x, it.y - top.y) <= reach }.map { it.id }
+}

@@ -88,6 +88,7 @@ class RestaurantFiltersTest {
     fun `the saved sort is read back, and each tab keeps its former order by default`() {
         assertEquals(RestaurantSort.OLDEST, RestaurantSort.of("oldest", tried = true))
         assertEquals(RestaurantSort.NEWEST, RestaurantSort.of(null, tried = false))
+        assertEquals(RestaurantSort.NEWEST, RestaurantSort.of(null, tried = null))
         assertEquals(RestaurantSort.SCORE, RestaurantSort.of("inconnu", tried = true))
     }
 

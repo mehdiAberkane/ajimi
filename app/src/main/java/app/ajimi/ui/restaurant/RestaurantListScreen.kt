@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -76,6 +78,7 @@ import app.ajimi.domain.restaurant.RestaurantSort
 import app.ajimi.domain.search.SearchExcerpt
 import app.ajimi.domain.search.SearchField
 import app.ajimi.ui.components.EmptyState
+import app.ajimi.ui.components.PhotoThumbnail
 import app.ajimi.ui.components.Shown
 import app.ajimi.ui.components.SpokenText
 import app.ajimi.ui.components.announcedAsCheckbox
@@ -83,22 +86,18 @@ import app.ajimi.ui.components.spokenPrice
 import app.ajimi.ui.cuisine.CuisineDialog
 
 /**
- * La liste « À tester » ([tried] faux) ou « Testés » ([tried] vrai).
+ * Tous les restos du carnet, ou seulement « À tester » ou « Testés » (AJI-169).
  * Un appui long coche un resto : on peut alors en cocher d'autres et leur donner un type de cuisine d'un coup (AJI-69).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RestaurantListScreen(
-    tried: Boolean,
-    onOpen: (String) -> Unit,
-    onNearby: () -> Unit = {},
-    viewModel: RestaurantListViewModel = hiltViewModel(),
-) {
+fun RestaurantListScreen(onOpen: (String) -> Unit, onNearby: () -> Unit, viewModel: RestaurantListViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val current = state ?: return
-    val tab = current.tab(tried)
+    val tried = current.tried
+    val tab = current.tab
     val items = tab.items
-    val filtering = tried && current.withPerson != null
+    val filtering = tried == true && current.withPerson != null
 
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
@@ -129,17 +128,18 @@ fun RestaurantListScreen(
         }
         val searching = query.isNotBlank()
         if (current.hasRestaurants) {
+            StatusFilter(tried, viewModel::toggleTried)
             FilterBar(
                 tab = tab,
                 filter = current.filter,
                 // La recherche classe par pertinence, et cherche dans tout le carnet, « avec qui » compris.
                 sortable = !searching,
-                people = if (tried && !searching) current.people else emptyList(),
+                people = if (tried == true && !searching) current.people else emptyList(),
                 withPerson = current.withPerson,
                 tried = tried,
                 viewModel = viewModel,
                 // Les restos à tester autour de moi (AJI-15), sur un écran à part.
-                onNearby = if (!tried && !searching && !selection.active) onNearby else null,
+                onNearby = if (tried != true && !searching && !selection.active) onNearby else null,
             )
         }
         if (current.filter.active && !searching) {
@@ -151,10 +151,12 @@ fun RestaurantListScreen(
         }
         when {
             // Un autre filtre ou un autre tri repart du haut ; au retour d'une fiche, on retrouve sa place.
-            items.isNotEmpty() -> key(current.filter, tab.sort, current.withPerson?.id) { RestaurantList(items, tried, rows) }
+            items.isNotEmpty() -> key(tried, current.filter, tab.sort, current.withPerson?.id) {
+                RestaurantList(items, labelled = tried == null, rows)
+            }
             current.filter.active -> EmptyState(stringResource(R.string.filter_none_match), "")
             filtering -> EmptyState(stringResource(R.string.filter_empty), "")
-            else -> EmptyLists(tried)
+            else -> EmptyLists(tried == true)
         }
     }
 
@@ -188,7 +190,26 @@ fun RestaurantListScreen(
     }
 }
 
-/** Le tri, « avec qui », puis un filtre par champ rempli dans l'onglet (AJI-68), dans une rangée qui défile. */
+/** Les deux filtres principaux, sur toute la largeur : un seul à la fois, et le retoucher montre à nouveau tout le carnet. */
+@Composable
+private fun StatusFilter(tried: Boolean?, onToggle: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            Triple(false, R.string.tab_to_try, Icons.Outlined.Place),
+            Triple(true, R.string.tab_tried, Icons.Outlined.CheckCircle),
+        ).forEach { (value, label, icon) ->
+            FilterChip(
+                selected = tried == value,
+                onClick = { onToggle(value) },
+                label = { Text(stringResource(label), style = MaterialTheme.typography.titleSmall) },
+                leadingIcon = { Icon(icon, contentDescription = null) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            )
+        }
+    }
+}
+
+/** Le tri, « avec qui », puis un filtre par champ rempli dans la liste (AJI-68), dans une rangée qui défile. */
 @Composable
 private fun FilterBar(
     tab: TabView,
@@ -196,7 +217,7 @@ private fun FilterBar(
     sortable: Boolean,
     people: List<PersonSummary>,
     withPerson: PersonSummary?,
-    tried: Boolean,
+    tried: Boolean?,
     viewModel: RestaurantListViewModel,
     onNearby: (() -> Unit)?,
 ) {
@@ -219,7 +240,7 @@ private fun FilterBar(
 }
 
 @Composable
-private fun SortChip(sort: RestaurantSort, tried: Boolean, onSort: (RestaurantSort) -> Unit) {
+private fun SortChip(sort: RestaurantSort, tried: Boolean?, onSort: (RestaurantSort) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         FilterChip(
@@ -229,7 +250,7 @@ private fun SortChip(sort: RestaurantSort, tried: Boolean, onSort: (RestaurantSo
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             // Sans visite, « À tester » n'a pas de note.
-            RestaurantSort.entries.filter { tried || it != RestaurantSort.SCORE }.forEach { choice ->
+            RestaurantSort.entries.filter { tried != false || it != RestaurantSort.SCORE }.forEach { choice ->
                 DropdownMenuItem(
                     text = { Text(stringResource(sortLabel(choice))) },
                     trailingIcon = if (choice == sort) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
@@ -330,7 +351,7 @@ private fun SearchResultList(results: SearchResults, rows: RowActions) {
                 val id = summary.restaurant.id
                 RestaurantRow(
                     summary,
-                    tried = summary.visitCount > 0,
+                    labelled = true,
                     Modifier.restaurantClicks(id, rows),
                     rows.selection?.contains(id),
                     excerpt,
@@ -366,12 +387,12 @@ private fun EmptyLists(tried: Boolean) {
 }
 
 @Composable
-private fun RestaurantList(items: List<RestaurantSummary>, tried: Boolean, rows: RowActions) {
+private fun RestaurantList(items: List<RestaurantSummary>, labelled: Boolean, rows: RowActions) {
     // Place en bas pour que le bouton « + » ne cache pas le dernier resto.
     LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
         items(items, key = { it.restaurant.id }) { summary ->
             val id = summary.restaurant.id
-            RestaurantRow(summary, tried, Modifier.restaurantClicks(id, rows), rows.selection?.contains(id))
+            RestaurantRow(summary, labelled, Modifier.restaurantClicks(id, rows), rows.selection?.contains(id))
             HorizontalDivider()
         }
     }
@@ -402,19 +423,22 @@ private fun PersonFilter(people: List<PersonSummary>, selected: PersonSummary?, 
     }
 }
 
+/** @param labelled la liste mélange les deux : un resto sans visite y porte « À tester », là où les autres ont leur note. */
 @Composable
 internal fun RestaurantRow(
     summary: RestaurantSummary,
-    tried: Boolean,
+    labelled: Boolean,
     modifier: Modifier,
     selected: Boolean?,
     excerpt: SearchExcerpt? = null,
 ) {
     val r = summary.restaurant
+    val tried = summary.visitCount > 0
     ListItem(
         headlineContent = { Text(r.name) },
         // La case n'a pas d'action propre : toute la ligne coche, et la lit pour un lecteur d'écran.
-        leadingContent = selected?.let { checked -> { Checkbox(checked = checked, onCheckedChange = null) } },
+        leadingContent = selected?.let { checked -> { Checkbox(checked = checked, onCheckedChange = null) } }
+            ?: summary.coverSha256?.let { sha -> { PhotoThumbnail(sha, 48.dp) } },
         supportingContent = {
             val details = listOfNotNull(
                 r.cuisine.takeIf { it.isNotEmpty() },
@@ -448,6 +472,8 @@ internal fun RestaurantRow(
         trailingContent = {
             if (tried) {
                 AverageScore(summary.averageScore, MaterialTheme.typography.titleMedium)
+            } else if (labelled) {
+                Text(stringResource(R.string.tab_to_try), style = MaterialTheme.typography.labelMedium)
             }
         },
         modifier = if (selected != null) modifier.announcedAsCheckbox(selected) else modifier,

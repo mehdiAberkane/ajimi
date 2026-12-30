@@ -5,7 +5,9 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.ajimi.domain.hours.Closures
+import app.ajimi.domain.person.Diets
 import app.ajimi.domain.restaurant.PlaceStatus
+import app.ajimi.domain.visit.Foreign
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
@@ -47,6 +49,8 @@ data class RestaurantEntity(
     val deletedAt: Long? = null,
     /** Les jours de fermeture, « 2027-08-01/2027-08-15 » (AJI-97) : voir [Closures]. */
     @ColumnInfo(defaultValue = "[]") val closures: List<String> = emptyList(),
+    /** Les régimes auxquels il convient (AJI-163) : voir [Diets]. */
+    @ColumnInfo(defaultValue = "[]") val diets: List<String> = emptyList(),
 ) {
     val status: PlaceStatus get() = PlaceStatus.of(placeStatus)
 
@@ -70,7 +74,13 @@ data class VisitEntity(
     val partySize: Int? = null,
     /** L'id du membre ou de la personne qui a invité, vide si personne (AJI-102). */
     @ColumnInfo(defaultValue = "") val invitedBy: String = "",
-)
+    /** Payée dans une autre devise (AJI-161) : son code, le montant sur place et le taux. [pricePaidCents] reste en euros. */
+    @ColumnInfo(defaultValue = "") val currency: String = "",
+    val localPriceCents: Long? = null,
+    val perEuro: Double? = null,
+) {
+    val foreign: Foreign? get() = Foreign.of(currency, localPriceCents, perEuro)
+}
 
 @Serializable
 @Entity(tableName = "dish", indices = [Index("visitId")])
@@ -124,7 +134,14 @@ data class VisitOpinionEntity(
 
 @Serializable
 @Entity(tableName = "person", indices = [Index("deletedAt")])
-data class PersonEntity(@PrimaryKey val id: String, val name: String = "", val createdAt: Long = 0, val deletedAt: Long? = null)
+data class PersonEntity(
+    @PrimaryKey val id: String,
+    val name: String = "",
+    val createdAt: Long = 0,
+    val deletedAt: Long? = null,
+    /** Ses régimes et contraintes (AJI-163) : voir [Diets]. */
+    @ColumnInfo(defaultValue = "[]") val diets: List<String> = emptyList(),
+)
 
 /** « Avec qui » : une personne présente à une visite. Id déduit de (visite, personne). */
 @Serializable
@@ -141,7 +158,7 @@ data class VisitPersonEntity(
 }
 
 @Serializable
-@Entity(tableName = "photo", indices = [Index("visitId"), Index("sha256")])
+@Entity(tableName = "photo", indices = [Index("visitId"), Index("sha256"), Index("restaurantId")])
 data class PhotoEntity(
     @PrimaryKey val id: String,
     val visitId: String = "",
@@ -151,6 +168,10 @@ data class PhotoEntity(
     val height: Int = 0,
     val createdAt: Long = 0,
     val deletedAt: Long? = null,
+    /** Le resto d'une photo prise sans visite (AJI-160) ; vide pour celle d'une visite, qui suit [visitId]. */
+    @ColumnInfo(defaultValue = "") val restaurantId: String = "",
+    /** Voir `PhotoKind` ; vide pour la photo d'une visite. */
+    @ColumnInfo(defaultValue = "") val kind: String = "",
 )
 
 /**
@@ -230,6 +251,20 @@ data class ThemeListItemEntity(
     val restaurantId: String = "",
     val deletedAt: Long? = null,
 )
+
+/** Les réglages que tous les membres partagent (AJI-162). Une seule ligne, au même id sur tous les téléphones. */
+@Serializable
+@Entity(tableName = "notebook_settings")
+data class NotebookSettingsEntity(
+    @PrimaryKey val id: String = ID,
+    /** Le plafond des additions du mois ; `null` sans plafond. */
+    val monthlyCapCents: Long? = null,
+    val deletedAt: Long? = null,
+) {
+    companion object {
+        const val ID = "notebook"
+    }
+}
 
 /** Horloge du dernier changement retenu, champ par champ (dernière écriture gagnante). */
 @Entity(tableName = "field_clock", primaryKeys = ["entityType", "entityId", "field"])
