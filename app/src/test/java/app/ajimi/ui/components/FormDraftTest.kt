@@ -124,7 +124,7 @@ class FormDraftTest {
         val form = visitForm(handle)
         form.state.first { it.loaded }
         assertFalse(form.changed)
-        form.edit { it.copy(comment = "Très bon", opinion = "À refaire") }
+        form.edit { it.copy(dateEpochDay = 0, year = 2022, comment = "Très bon", opinion = "À refaire") }
         form.addPerson("Camille")
         form.inviter(Inviter(person = "Camille"))
         form.party(4)
@@ -132,6 +132,7 @@ class FormDraftTest {
         val back = visitForm(handle.afterKill())
         assertTrue(back.state.value.inProgress)
         assertEquals("Très bon", back.state.value.draft.comment)
+        assertEquals(0L to 2022, with(back.state.value.draft) { dateEpochDay to year })
         assertEquals("À refaire", back.state.value.draft.opinion)
         assertEquals(listOf("Camille"), back.state.value.people)
         assertEquals(Inviter(person = "Camille"), back.state.value.inviter)

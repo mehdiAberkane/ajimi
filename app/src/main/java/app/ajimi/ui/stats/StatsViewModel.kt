@@ -62,6 +62,7 @@ private fun statVisits(rows: List<StatVisitRow>, ratings: List<RatingEntity>, me
             it.pricePaidCents,
             scores[it.visitId].orEmpty(),
             party,
+            it.visitYear,
         )
     }
 }
@@ -105,7 +106,7 @@ internal fun yearReviewState(
     val years = YearReviewCalculator.years(visits)
     val year = selected?.takeIf { it in years } ?: years.firstOrNull() ?: return YearReviewState()
     val dishScores = dishRatings.groupBy { it.targetId }.mapValues { (_, list) -> list.map { it.score } }
-    val statDishes = dishes.map { StatDish(it.name, it.restaurantName, it.dateEpochDay, dishScores[it.dishId].orEmpty()) }
+    val statDishes = dishes.map { StatDish(it.name, it.restaurantName, it.dateEpochDay, dishScores[it.dishId].orEmpty(), it.visitYear) }
     return YearReviewState(years, YearReviewCalculator.compute(year, visits, statDishes), YearReviewCalculator.compare(visits))
 }
 

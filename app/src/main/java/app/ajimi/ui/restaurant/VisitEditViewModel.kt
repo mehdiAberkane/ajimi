@@ -15,6 +15,7 @@ import app.ajimi.domain.person.PersonName
 import app.ajimi.domain.receipt.ReceiptReading
 import app.ajimi.domain.visit.Bill
 import app.ajimi.domain.visit.Criterion
+import app.ajimi.domain.visit.VisitDate
 import app.ajimi.domain.visit.VisitDraft
 import app.ajimi.domain.visit.VisitError
 import app.ajimi.domain.visit.VisitForm
@@ -92,6 +93,7 @@ private data class SavedVisit(
     val party: Int? = null,
     val currency: String = "",
     val rate: String = "",
+    val year: Int? = null,
 )
 
 @HiltViewModel
@@ -131,7 +133,7 @@ class VisitEditViewModel @Inject constructor(
         if (saved != null) {
             mutable.value = VisitEditState(
                 loaded = true,
-                draft = VisitDraft(saved.day, saved.price, saved.comment, saved.opinion, saved.currency, saved.rate),
+                draft = VisitDraft(saved.day, saved.price, saved.comment, saved.opinion, saved.currency, saved.rate, saved.year),
                 score = saved.score,
                 criteria = saved.criteria,
                 people = saved.people,
@@ -166,6 +168,7 @@ class VisitEditViewModel @Inject constructor(
         party = state.party,
         currency = state.draft.currency,
         rate = state.draft.rate,
+        year = state.draft.year,
     )
 
     private fun load() {
@@ -181,6 +184,7 @@ class VisitEditViewModel @Inject constructor(
                         repository.myOpinion(id),
                         currency = foreign?.currency.orEmpty(),
                         rate = foreign?.let { f -> Shown.rateInput(f.perEuro) }.orEmpty(),
+                        year = it.visitYear.takeUnless { _ -> VisitDate.isKnown(it.dateEpochDay) },
                     )
                 }
                 val people = persons.peopleForVisit(id)

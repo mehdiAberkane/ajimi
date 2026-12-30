@@ -69,4 +69,18 @@ class LongTimeRemindersTest {
         reminders.check(LocalTime.NOON, today.plusDays(1))
         assertEquals(1, shown().size)
     }
+
+    /** AJI-175 : l'année seule compte depuis sa fin, pour ne pas prévenir trop tôt. */
+    @Test
+    fun `a visit with only its year is reminded three months after that year`() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        phone.start()
+        val lu = restaurants.save(null, RestaurantFields("Chez Lu", "", "", "", null, emptyList(), "", ""))
+        visits.rate(visits.save(null, lu, VisitFields(VisitDate.UNKNOWN, null, "", year = 2026)), 9)
+        val reminders = LongTimeReminders(app, phone.db)
+        listOf(today, LocalDate.of(2027, 3, 30)).forEach { reminders.check(LocalTime.NOON, it) }
+        assertEquals(emptyList(), shown())
+        reminders.check(LocalTime.NOON, LocalDate.of(2027, 3, 31))
+        assertEquals(1, shown().size)
+    }
 }

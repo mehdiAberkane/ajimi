@@ -377,6 +377,13 @@
     <string name="visit_add">Ajouter une visite</string>
     <string name="visit_title">Visite</string>
     <string name="visit_date">Date</string>
+    <string name="visit_date_day">Jour exact</string>
+    <string name="visit_date_year">Année</string>
+    <string name="visit_date_none">Inconnue</string>
+    <string name="visit_date_year_title">En quelle année ?</string>
+    <string name="visit_date_year_help">Comptée dans son année, mais dans aucun mois. Pas de rappel « il y a un an ».</string>
+    <string name="visit_date_none_help">Comptée dans les notes et le total, mais dans aucune année. Pas de rappel.</string>
+    <string name="visit_in_year">En %1$s</string>
     <string name="visit_future">La date ne peut pas être dans le futur.</string>
     <string name="visit_price">Prix payé (€)</string>
     <string name="visit_price_help">Facultatif : le total de l\'addition.</string>

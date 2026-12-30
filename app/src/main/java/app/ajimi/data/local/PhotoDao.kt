@@ -35,7 +35,8 @@ interface PhotoDao {
     @Query(
         """
         SELECT p.id, p.sha256, CASE WHEN p.restaurantId <> '' THEN '' ELSE p.visitId END AS visitId, r.id AS restaurantId,
-            r.name AS restaurantName, CASE WHEN p.restaurantId <> '' THEN p.createdAt / 86400000 ELSE v.dateEpochDay END AS epochDay
+            r.name AS restaurantName, CASE WHEN p.restaurantId <> '' THEN p.createdAt / 86400000 ELSE v.dateEpochDay END AS epochDay,
+            CASE WHEN p.restaurantId <> '' THEN NULL ELSE v.visitYear END AS year
         FROM photo p LEFT JOIN visit v ON v.id = p.visitId AND v.deletedAt IS NULL
             JOIN restaurant r ON r.id = CASE WHEN p.restaurantId <> '' THEN p.restaurantId ELSE v.restaurantId END
         WHERE p.deletedAt IS NULL AND r.deletedAt IS NULL

@@ -1,5 +1,6 @@
 package app.ajimi.ui.restaurant
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import app.ajimi.R
@@ -13,9 +14,20 @@ import java.time.ZoneOffset
 /** Un jour (epoch day) dans la langue de l'app : « 8 déc. 2026 ». */
 fun formatDay(epochDay: Long): String = FieldBounds.day(epochDay).format(Shown.day)
 
-/** Comme [formatDay], avec « Date inconnue » pour une visite importée sans date. */
+/** Quand a eu lieu une visite : « 8 déc. 2026 », « En 2026 » si on n'a que l'année, ou « Date inconnue ». */
 @Composable
-fun visitDay(epochDay: Long): String = if (VisitDate.isKnown(epochDay)) formatDay(epochDay) else stringResource(R.string.visit_date_unknown)
+fun visitDay(epochDay: Long, year: Int?): String = when {
+    VisitDate.isKnown(epochDay) -> formatDay(epochDay)
+    year != null -> stringResource(R.string.visit_in_year, year.toString())
+    else -> stringResource(R.string.visit_date_unknown)
+}
+
+/** Comme l'autre, hors d'un écran. */
+fun visitDay(context: Context, epochDay: Long, year: Int?): String = when {
+    VisitDate.isKnown(epochDay) -> formatDay(epochDay)
+    year != null -> context.getString(R.string.visit_in_year, year.toString())
+    else -> context.getString(R.string.visit_date_unknown)
+}
 
 fun today(): Long = LocalDate.now().toEpochDay()
 

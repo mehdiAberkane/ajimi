@@ -4,6 +4,14 @@ import androidx.room.Dao
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+/** Pour ranger les visites, comme `VisitDate.sortDay` : le jour, sinon le début de l'année seule (AJI-175), sinon nul. */
+internal const val VISIT_SORT_DAY =
+    "CASE WHEN dateEpochDay <> 0 THEN dateEpochDay ELSE CAST(julianday(visitYear || '-01-01') - 2440587.5 AS INTEGER) END"
+
+/** Le dernier jour où la visite a pu avoir lieu : la fin de l'année, pour une année seule. */
+internal const val VISIT_LATEST_DAY =
+    "CASE WHEN dateEpochDay <> 0 THEN dateEpochDay ELSE CAST(julianday(visitYear || '-12-31') - 2440587.5 AS INTEGER) END"
+
 /** Une visite active d'un resto actif, pour les statistiques. */
 data class StatVisitRow(
     val visitId: String,
@@ -17,10 +25,11 @@ data class StatVisitRow(
     val partySize: Int? = null,
     /** Combien de personnes « avec qui ». */
     val people: Int = 0,
+    val visitYear: Int? = null,
 )
 
 /** Un plat d'une visite active d'un resto actif, pour « Notre année ». */
-data class StatDishRow(val dishId: String, val name: String, val restaurantName: String, val dateEpochDay: Long)
+data class StatDishRow(val dishId: String, val name: String, val restaurantName: String, val dateEpochDay: Long, val visitYear: Int? = null)
 
 /** La moyenne d'un critère pour un resto, tous membres et toutes visites confondus. */
 data class CriterionAverageRow(val restaurantId: String, val targetType: String, val average: Double)
@@ -29,7 +38,8 @@ data class CriterionAverageRow(val restaurantId: String, val targetType: String,
 interface VisitDao {
     @Query(
         """
-        SELECT v.id AS visitId, v.restaurantId, r.name AS restaurantName, r.cuisine, v.dateEpochDay, v.pricePaidCents, v.invitedBy, v.partySize,
+        SELECT v.id AS visitId, v.restaurantId, r.name AS restaurantName, r.cuisine, v.dateEpochDay, v.visitYear, v.pricePaidCents,
+            v.invitedBy, v.partySize,
             (SELECT COUNT(*) FROM visit_person vp JOIN person p ON p.id = vp.personId
                 WHERE vp.visitId = v.id AND vp.deletedAt IS NULL AND p.deletedAt IS NULL) AS people
         FROM visit v JOIN restaurant r ON r.id = v.restaurantId
@@ -40,7 +50,7 @@ interface VisitDao {
 
     @Query(
         """
-        SELECT d.id AS dishId, d.name, r.name AS restaurantName, v.dateEpochDay
+        SELECT d.id AS dishId, d.name, r.name AS restaurantName, v.dateEpochDay, v.visitYear
         FROM dish d JOIN visit v ON v.id = d.visitId JOIN restaurant r ON r.id = v.restaurantId
         WHERE d.deletedAt IS NULL AND v.deletedAt IS NULL AND r.deletedAt IS NULL AND d.name != ''
         """,
@@ -55,7 +65,7 @@ interface VisitDao {
     @Query("SELECT * FROM rating WHERE targetType = 'visit' AND deletedAt IS NULL AND score BETWEEN 1 AND 10")
     fun observeAllVisitRatings(): Flow<List<RatingEntity>>
 
-    @Query("SELECT * FROM visit WHERE restaurantId = :restaurantId AND deletedAt IS NULL ORDER BY dateEpochDay DESC, createdAt DESC")
+    @Query("SELECT * FROM visit WHERE restaurantId = :restaurantId AND deletedAt IS NULL ORDER BY $VISIT_SORT_DAY DESC, createdAt DESC")
     fun observeForRestaurant(restaurantId: String): Flow<List<VisitEntity>>
 
     /** Les notes actives des visites actives d'un resto. */

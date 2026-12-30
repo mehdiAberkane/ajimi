@@ -78,4 +78,16 @@ class BookletSourceTest {
         assertEquals(0, year.photos)
         assertEquals(false, "privé" in "$whole $year")
     }
+
+    /** AJI-175 */
+    @Test
+    fun `a visit with only its year is in that year's booklet`() = runTest {
+        phone.start()
+        val zoe = resto("Zoé")
+        visits.save(null, zoe, VisitFields(VisitDate.UNKNOWN, null, "", year = 2022))
+        visit(zoe, LocalDate.of(2023, 2, 1))
+        val only = source.ofYear(2022, "2022").places.single().visits.single()
+        assertEquals(VisitDate.UNKNOWN to 2022, only.epochDay to only.year)
+        assertEquals(1, source.ofYear(2023, "2023").visits)
+    }
 }

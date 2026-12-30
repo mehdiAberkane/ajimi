@@ -87,4 +87,24 @@ class YearReviewTest {
         assertEquals(YearDish("Gyoza", "LU", 10.0, 1), YearReviewCalculator.compute(2026, visits, dishes)!!.dish)
         assertNull(YearReviewCalculator.compute(2026, visits)!!.dish)
     }
+
+    /** AJI-175 */
+    @Test
+    fun `a visit with only its year counts in that year, in no month`() {
+        val yearOnly = visit("yo", 0, "Coréen", 1000, 10).copy(year = 2024)
+        val all = visits + yearOnly
+        assertEquals(listOf(2026, 2025, 2024), YearReviewCalculator.years(all))
+        val review = YearReviewCalculator.compute(2024, all, listOf(StatDish("Bibimbap", "YO", 0, listOf(9), 2024)))!!
+        assertEquals(listOf(1, 1, 1), listOf(review.visits, review.restaurants, review.discoveries))
+        assertEquals(1000L to "Bibimbap", review.totalSpentCents to review.dish?.name)
+        assertNull(review.busiestMonth)
+        val comparison = YearReviewCalculator.compare(all)
+        assertEquals(1, comparison.undated)
+        assertEquals(1, comparison.lines.last { it.year == 2024 }.visits)
+        assertEquals(4, YearReviewCalculator.compute(2026, all)!!.visits)
+
+        val stats = PersonalStatsCalculator.compute(listOf(yearOnly.copy(year = 2026)), null, LocalDate.of(2026, 1, 15))
+        assertEquals(1, stats.totalVisits)
+        assertEquals(0 to 0L, stats.thisMonth.visits to stats.thisMonth.totalCents)
+    }
 }

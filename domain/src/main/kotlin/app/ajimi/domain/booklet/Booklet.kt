@@ -11,6 +11,8 @@ data class BookletVisit(
     val scores: List<Pair<String, Int>> = emptyList(),
     val dishes: List<BookletDish> = emptyList(),
     val photos: List<String> = emptyList(),
+    /** L'année seule, quand le jour est inconnu (AJI-175). */
+    val year: Int? = null,
 )
 
 data class BookletPlace(val name: String, val details: String, val address: String, val visits: List<BookletVisit>) {

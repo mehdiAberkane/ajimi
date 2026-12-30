@@ -78,6 +78,8 @@ data class VisitEntity(
     @ColumnInfo(defaultValue = "") val currency: String = "",
     val localPriceCents: Long? = null,
     val perEuro: Double? = null,
+    /** L'année seule, quand [dateEpochDay] est inconnu (AJI-175) : voir [VisitDate]. */
+    val visitYear: Int? = null,
 ) {
     val foreign: Foreign? get() = Foreign.of(currency, localPriceCents, perEuro)
 }

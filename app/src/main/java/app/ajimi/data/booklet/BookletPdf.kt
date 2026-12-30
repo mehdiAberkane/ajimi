@@ -17,9 +17,8 @@ import app.ajimi.R
 import app.ajimi.domain.booklet.Booklet
 import app.ajimi.domain.booklet.BookletPlace
 import app.ajimi.domain.booklet.BookletVisit
-import app.ajimi.domain.visit.VisitDate
 import app.ajimi.ui.components.Shown
-import app.ajimi.ui.restaurant.formatDay
+import app.ajimi.ui.restaurant.visitDay
 import java.io.Closeable
 import java.io.OutputStream
 import kotlin.math.max
@@ -102,7 +101,7 @@ internal class BookletPdf(private val context: Context, private val paper: Paper
     }
 
     private fun draw(visit: BookletVisit) {
-        val day = if (VisitDate.isKnown(visit.epochDay)) formatDay(visit.epochDay) else context.getString(R.string.visit_date_unknown)
+        val day = visitDay(context, visit.epochDay, visit.year)
         val scores = visit.scores.joinToString(", ") { (name, score) -> context.getString(R.string.score_member, name, score) }
         text(listOf(day, scores).filter { it.isNotEmpty() }.joinToString("  ·  "), 11f, TEXT, bold = true, gap = 8f)
         visit.dishes.filter { it.name.isNotBlank() }.forEach { dish ->

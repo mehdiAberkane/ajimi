@@ -8,7 +8,7 @@ import app.ajimi.domain.visit.VisitDate
 import java.time.Month
 
 /** Un plat noté : où et quand il a été mangé, et les notes reçues (tous membres). */
-data class StatDish(val name: String, val restaurantName: String, val dateEpochDay: Long, val scores: List<Int>)
+data class StatDish(val name: String, val restaurantName: String, val dateEpochDay: Long, val scores: List<Int>, val year: Int? = null)
 
 /** Le plat de l'année : le mieux noté, avec sa moyenne et le nombre de notes. */
 data class YearDish(val name: String, val restaurantName: String, val average: Double, val ratings: Int)
@@ -57,9 +57,9 @@ data class YearComparison(val lines: List<YearLine> = emptyList(), val undated: 
 object YearReviewCalculator {
     const val TOP_SIZE = 5
 
-    private fun year(visit: StatVisit): Int? = visit.dateEpochDay.takeIf(VisitDate::isKnown)?.let { FieldBounds.day(it).year }
+    private fun year(visit: StatVisit): Int? = VisitDate.year(visit.dateEpochDay, visit.year)
 
-    /** Les années qui ont au moins une visite datée, de la plus récente à la plus ancienne. */
+    /** Les années qui ont au moins une visite, au jour ou à l'année près, de la plus récente à la plus ancienne. */
     fun years(visits: List<StatVisit>): List<Int> = visits.mapNotNull(::year).distinct().sortedDescending()
 
     /** Toutes les années, de la première visite datée à la dernière. */
@@ -102,7 +102,8 @@ object YearReviewCalculator {
             TopRestaurant(group.first().restaurantId, group.first().restaurantName, average, group.size)
         }.let { Ranking.byAverage(it, TopRestaurant::average, TopRestaurant::name) }.take(TOP_SIZE)
 
-        val months = inYear.groupBy { FieldBounds.day(it.dateEpochDay).month }
+        // Une année seule ne dit pas le mois.
+        val months = inYear.filter { VisitDate.isKnown(it.dateEpochDay) }.groupBy { FieldBounds.day(it.dateEpochDay).month }
         val busiest = months.entries.sortedWith(compareByDescending<Map.Entry<Month, List<StatVisit>>> { it.value.size }.thenBy { it.key })
             .firstOrNull()
 
@@ -110,7 +111,7 @@ object YearReviewCalculator {
             .sortedWith(compareByDescending<List<StatVisit>> { it.size }.thenBy { TextKey.of(it.first().cuisine) })
             .firstOrNull()?.first()?.cuisine
 
-        val dish = dishes.filter { d -> VisitDate.isKnown(d.dateEpochDay) && FieldBounds.day(d.dateEpochDay).year == year }
+        val dish = dishes.filter { d -> VisitDate.year(d.dateEpochDay, d.year) == year }
             .mapNotNull { d -> Score.average(d.scores)?.let { YearDish(d.name, d.restaurantName, it, d.scores.size) } }
             .sortedWith(
                 compareByDescending<YearDish> { it.average }.thenByDescending { it.ratings }.thenBy { TextKey.of(it.name) },
