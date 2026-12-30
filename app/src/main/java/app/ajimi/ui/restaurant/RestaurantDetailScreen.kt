@@ -49,7 +49,6 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun RestaurantDetailScreen(
-    onEdit: (String) -> Unit,
     onAddVisit: (String) -> Unit,
     onEditVisit: (restaurantId: String, visitId: String) -> Unit,
     onDish: (visitId: String, dishId: String?) -> Unit,
@@ -112,9 +111,9 @@ fun RestaurantDetailScreen(
             LaunchedEffect(Unit) {
                 val visit = current.visits.indexOfFirst { it.visit.id == viewModel.openOn }
                 if (opened || visit < 0) return@LaunchedEffect
-                // Les visites ferment la liste : on compte depuis la fin.
+                // Les visites ferment la liste, juste avant « Supprimer » : on compte depuis la fin.
                 val count = snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > current.visits.size }
-                list.scrollToItem(count - current.visits.size + visit)
+                list.scrollToItem(count - 1 - current.visits.size + visit)
                 opened = true
             }
             LazyColumn(
@@ -137,12 +136,6 @@ fun RestaurantDetailScreen(
                             }
                             OutlinedButton(onClick = { sharing = true }, modifier = Modifier.weight(1f)) {
                                 Text(stringResource(R.string.share))
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { onEdit(id) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.edit)) }
-                            OutlinedButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(1f)) {
-                                Text(stringResource(R.string.delete))
                             }
                         }
                         OutlinedButton(onClick = { addingPhoto = true }, modifier = Modifier.fillMaxWidth()) {
@@ -175,6 +168,15 @@ fun RestaurantDetailScreen(
                         onPhoto = { viewing = it },
                         onDelete = { visitToDelete = visit.visit.id },
                     )
+                }
+                // Tout en bas, à l'écart des autres actions.
+                item(key = "delete") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HorizontalDivider()
+                        TextButton(onClick = { confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.restaurant_delete), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
         }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -164,6 +165,14 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
                             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
                         }
                     }
+                    // Ici et pas dans la fiche, où il descendait avec le contenu (AJI-174).
+                    if (destination.has(RestaurantRoute::class)) {
+                        IconButton(onClick = {
+                            backStackEntry?.let { navController.go(it, RestaurantEditRoute(it.toRoute<RestaurantRoute>().id)) }
+                        }) {
+                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.restaurant_edit))
+                        }
+                    }
                 },
             )
         },
@@ -248,7 +257,6 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
             composable<PersonRoute> { entry -> PersonScreen(onOpenRestaurant = entry::openRestaurant, onGone = entry::leave) }
             composable<RestaurantRoute> { entry ->
                 RestaurantDetailScreen(
-                    onEdit = { id -> entry.go(RestaurantEditRoute(id)) },
                     onAddVisit = { id -> entry.go(VisitEditRoute(id)) },
                     onEditVisit = { id, visitId -> entry.go(VisitEditRoute(id, visitId)) },
                     onDish = { visitId, dishId -> entry.go(DishEditRoute(visitId, dishId)) },

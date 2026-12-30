@@ -318,6 +318,8 @@
     </plurals>
 
     <string name="restaurant_title">Fiche resto</string>
+    <string name="restaurant_edit">Modifier la fiche</string>
+    <string name="restaurant_delete">Supprimer la fiche</string>
     <string name="restaurant_edit_title">Resto</string>
     <string name="restaurant_add">Ajouter un resto</string>
     <string name="restaurant_name">Nom</string>
