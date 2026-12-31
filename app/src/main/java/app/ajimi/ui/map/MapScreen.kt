@@ -112,6 +112,7 @@ private const val TRACK_SOURCE = "ajimi-track"
 private const val TRACK_LAYER = "ajimi-track-layer"
 private const val HERE_SOURCE = "ajimi-here"
 private const val HERE_LAYER = "ajimi-here-layer"
+private const val HERE_IMAGE = "ajimi-here-image"
 private const val FOCUS_SOURCE = "ajimi-focus"
 private const val FOCUS_LAYER = "ajimi-focus-layer"
 private const val FOCUS_PIN_LAYER = "ajimi-focus-pin-layer"
@@ -120,7 +121,6 @@ private const val ID = "id"
 
 private val TRACK_COLOR = Color(0xFF6A3FA0)
 private val TRACK_COLOR_ON_DARK = Color(0xFFC3A2F0)
-private val HERE_COLOR = Color(0xFF1E8E5A)
 private val FOCUS_COLOR = Color(0xFF1B1B1F)
 private val FOCUS_COLOR_ON_DARK = Color(0xFFF4F0EA)
 
@@ -135,6 +135,8 @@ private const val STACK_REACH_DP = 8
 
 /** À l'échelle d'une ville : la position n'est qu'approximative. */
 private const val HERE_ZOOM = 11.0
+
+private const val LEGEND_MARK_DP = 20
 
 @Composable
 fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel()) {
@@ -151,6 +153,7 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
     val trip by viewModel.trip.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val here by viewModel.here.collectAsStateWithLifecycle()
+    val face by viewModel.face.collectAsStateWithLifecycle()
     val locating by viewModel.locating.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val hits by viewModel.hits.collectAsStateWithLifecycle()
@@ -196,6 +199,7 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
                 displayed,
                 trip,
                 here,
+                face,
                 focus.takeIf { chosen != null },
                 frameKey,
                 showAll,
@@ -207,7 +211,7 @@ fun MapScreen(onOpen: (String) -> Unit, viewModel: MapViewModel = hiltViewModel(
                 Modifier.fillMaxSize(),
             )
             // En haut : le bas de la carte garde le logo et l'attribution d'OpenStreetMap, qui doivent rester visibles.
-            Legend(current, here != null, grouped = trip == null, Modifier.align(Alignment.TopStart).padding(12.dp))
+            Legend(current, face.takeIf { here != null }, grouped = trip == null, Modifier.align(Alignment.TopStart).padding(12.dp))
             val found = hits
             if (found != null && showHits) {
                 HitList(found, Modifier.align(Alignment.TopCenter).padding(horizontal = 12.dp)) { hit ->
@@ -444,6 +448,7 @@ private fun PinMap(
     displayed: List<Pin>,
     trip: Trip?,
     here: Here?,
+    face: MapFace,
     focus: MapHit?,
     frameKey: Any,
     /** Augmente à chaque appui sur « Tout voir ». */
@@ -608,6 +613,9 @@ private fun PinMap(
             }
         }
     }
+    LaunchedEffect(style, face) {
+        style.usable()?.addImage(HERE_IMAGE, faceBitmap(context, face))
+    }
     // La position arrive parfois longtemps après la carte : on ne l'impose pas à qui a déjà bougé la carte.
     LaunchedEffect(style, here) {
         val ready = style.usable() ?: return@LaunchedEffect
@@ -653,11 +661,10 @@ private fun focusLayer(dark: Boolean) = CircleLayer(FOCUS_LAYER, FOCUS_SOURCE).w
     PropertyFactory.circleOpacity(0f),
 )
 
-private fun hereLayer() = CircleLayer(HERE_LAYER, HERE_SOURCE).withProperties(
-    PropertyFactory.circleRadius(10f),
-    PropertyFactory.circleStrokeWidth(3f),
-    PropertyFactory.circleStrokeColor(Color.White.toArgb()),
-    PropertyFactory.circleColor(HERE_COLOR.toArgb()),
+private fun hereLayer() = SymbolLayer(HERE_LAYER, HERE_SOURCE).withProperties(
+    PropertyFactory.iconImage(HERE_IMAGE),
+    PropertyFactory.iconAllowOverlap(true),
+    PropertyFactory.iconIgnorePlacement(true),
 )
 
 private fun trackLayer(dark: Boolean) = LineLayer(TRACK_LAYER, TRACK_SOURCE).withProperties(
@@ -701,8 +708,9 @@ private fun frame(map: MapLibreMap, bounds: Bounds?, density: Float) {
     map.moveCamera(update)
 }
 
+/** [face] : l'icône de sa position, ou `null` tant qu'elle n'est pas connue. */
 @Composable
-private fun Legend(pins: MapPins, located: Boolean, grouped: Boolean, modifier: Modifier) {
+private fun Legend(pins: MapPins, face: MapFace?, grouped: Boolean, modifier: Modifier) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Card(modifier) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -710,7 +718,7 @@ private fun Legend(pins: MapPins, located: Boolean, grouped: Boolean, modifier: 
             PinLegendRow(PinKind.TRIED, stringResource(R.string.map_tried))
             PinLegendRow(PinKind.LOVED, stringResource(R.string.map_loved))
             if (grouped) LegendRow(clusterColor(dark), stringResource(R.string.map_group))
-            if (located) LegendRow(HERE_COLOR, stringResource(R.string.map_here))
+            if (face != null) LegendRow(stringResource(R.string.map_here)) { MapFaceIcon(face, LEGEND_MARK_DP.dp) }
             if (pins.pins.any { it.approximate }) {
                 LegendRow(MaterialTheme.colorScheme.onSurfaceVariant, stringResource(R.string.map_approximate), ring = true)
             }
@@ -726,18 +734,21 @@ private fun Legend(pins: MapPins, located: Boolean, grouped: Boolean, modifier: 
 }
 
 @Composable
-private fun LegendRow(color: Color, label: String, ring: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val dot = Modifier.size(12.dp)
-        Box(if (ring) dot.border(2.dp, color, CircleShape) else dot.background(color, CircleShape))
-        Text(label, style = MaterialTheme.typography.bodySmall)
-    }
+private fun LegendRow(color: Color, label: String, ring: Boolean = false) = LegendRow(label) {
+    val dot = Modifier.size(12.dp)
+    Box(if (ring) dot.border(2.dp, color, CircleShape) else dot.background(color, CircleShape))
 }
 
 @Composable
-private fun PinLegendRow(kind: PinKind, label: String) {
+private fun PinLegendRow(kind: PinKind, label: String) = LegendRow(label) {
+    Canvas(Modifier.size(12.dp)) { drawPath(pinPath(kind, size.width / 2, size.width / 2).asComposePath(), kind.color) }
+}
+
+/** Les libellés restent alignés, quelle que soit la taille du dessin. */
+@Composable
+private fun LegendRow(label: String, mark: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Canvas(Modifier.size(12.dp)) { drawPath(pinPath(kind, size.width / 2, size.width / 2).asComposePath(), kind.color) }
+        Box(Modifier.size(LEGEND_MARK_DP.dp), contentAlignment = Alignment.Center) { mark() }
         Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }

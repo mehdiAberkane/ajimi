@@ -7,6 +7,7 @@ import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.TestNotebook
 import app.ajimi.data.ThemeListRepository
 import app.ajimi.data.VisitRepository
+import app.ajimi.data.appearance.AppearanceStore
 import app.ajimi.data.geo.CurrentLocation
 import app.ajimi.data.map.TrackFile
 import app.ajimi.domain.journal.UuidV7
@@ -42,11 +43,13 @@ class MapViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
     }
 
+    private val appearance = AppearanceStore(context)
     private val map = MapViewModel(
         restaurants,
         ThemeListRepository(phone.db.themeListDao(), phone.session),
         TrackFile(context),
         CurrentLocation(context),
+        appearance,
     )
 
     @AfterTest
@@ -112,5 +115,12 @@ class MapViewModelTest {
         map.focus(null)
         map.focus(hit)
         assertNull(map.memory.focused)
+    }
+
+    @Test
+    fun `the icon of my position follows the setting`() = runTest {
+        assertEquals(MapFace.NEUTRAL, map.face.first())
+        appearance.set(appearance.appearance.value.copy(mapFace = MapFace.BEARD))
+        assertEquals(MapFace.BEARD, map.face.first { it != MapFace.NEUTRAL })
     }
 }
