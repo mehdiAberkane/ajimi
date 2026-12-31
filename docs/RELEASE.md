@@ -45,8 +45,8 @@ Il relance ensuite la CI, construit l'APK **sans** les secrets, le signe dans l'
 - `ajimi-X.Y.Z.apk` ;
 - `ajimi-X.Y.Z.apk.sha256` ;
 - `ajimi-X.Y.Z.cdx.json` : l'inventaire (SBOM CycloneDX) des bibliothèques livrées dans l'APK ;
-- `latest.json` (version, `versionCode`, SHA-256, adresse de l'APK, notes) que lit le bouton
-  « Vérifier les mises à jour » de l'app.
+- `latest.json` (version, `versionCode`, SHA-256, adresse de l'APK, notes) que lit l'app,
+  au lancement ou par « Vérifier les mises à jour ».
 
 ### L'essai de l'APK signé
 
@@ -88,4 +88,4 @@ le fichier n'a pas changé depuis la release, l'attestation dit d'où il vient.
 ## Première installation
 
 Télécharger l'APK depuis la page de la release, l'ouvrir sur le téléphone et autoriser l'installation.
-Les versions suivantes s'installent depuis Réglages → « Vérifier les mises à jour ».
+L'app propose les versions suivantes au lancement, dans la journée ; sinon, Réglages → « Vérifier les mises à jour ».

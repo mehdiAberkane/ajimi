@@ -27,6 +27,8 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersionName
+        // Une version construite sans numéro (PC, CI) ne cherche pas de mise à jour d'elle-même (AJI-176).
+        buildConfigField("boolean", "PUBLISHED", providers.gradleProperty("ajimi.version").isPresent.toString())
         // La carte (MapLibre) et la lecture de texte (ML Kit) embarquent du code natif : seulement les téléphones
         // 64 bits (arm64, tous ceux d'Android 10 et après en pratique). Les anciens 32 bits ne l'installent plus,
         // au profit d'un APK bien plus léger (AJI-95).
