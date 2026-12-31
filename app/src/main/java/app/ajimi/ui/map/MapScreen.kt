@@ -741,7 +741,7 @@ private fun LegendRow(color: Color, label: String, ring: Boolean = false) = Lege
 
 @Composable
 private fun PinLegendRow(kind: PinKind, label: String) = LegendRow(label) {
-    Canvas(Modifier.size(12.dp)) { drawPath(pinPath(kind, size.width / 2, size.width / 2).asComposePath(), kind.color) }
+    Canvas(Modifier.size(16.dp)) { drawPath(pinPath(kind, size.width / 2, size.width / 2).asComposePath(), kind.color) }
 }
 
 /** Les libellés restent alignés, quelle que soit la taille du dessin. */

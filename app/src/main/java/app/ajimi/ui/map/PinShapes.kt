@@ -5,19 +5,18 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import app.ajimi.domain.map.PinKind
 
 /*
- * Une forme par catégorie, en plus de la couleur (AJI-134) : rond « à tester », carré « testé », cœur « aimé ». Elles se
- * distinguent ainsi en niveaux de gris. Les mêmes tracés servent à la carte et à sa légende.
+ * Une forme par catégorie, en plus de la couleur (AJI-134) : rond « à tester », pouce levé « testé » (AJI-177), cœur
+ * « aimé ». Elles se distinguent ainsi en niveaux de gris. Les mêmes tracés servent à la carte et à sa légende.
  */
 
 internal val PinKind.color: Color
     get() = when (this) {
-        PinKind.TO_TRY -> Color(0xFFE0892B)
+        PinKind.TO_TRY -> Color(0xFF2E9E4F)
         PinKind.TRIED -> Color(0xFF5B7DB1)
         PinKind.LOVED -> Color(0xFFB7472A)
     }
@@ -27,8 +26,19 @@ internal fun pinPath(kind: PinKind, center: Float, radius: Float): Path = Path()
     fun x(value: Float) = center + value * radius
     when (kind) {
         PinKind.TO_TRY -> addCircle(center, center, radius * 0.9f, Path.Direction.CW)
-        PinKind.TRIED -> RectF(x(-0.8f), x(-0.8f), x(0.8f), x(0.8f)).let {
-            addRoundRect(it, radius * 0.2f, radius * 0.2f, Path.Direction.CW)
+        PinKind.TRIED -> {
+            moveTo(x(-0.95f), x(-0.05f))
+            lineTo(x(-0.5f), x(-0.05f))
+            lineTo(x(-0.05f), x(-0.85f))
+            quadTo(x(0.05f), x(-1.05f), x(0.25f), x(-0.95f))
+            quadTo(x(0.42f), x(-0.85f), x(0.36f), x(-0.62f))
+            lineTo(x(0.22f), x(-0.2f))
+            lineTo(x(0.75f), x(-0.2f))
+            quadTo(x(1.02f), x(-0.2f), x(0.97f), x(0.08f))
+            lineTo(x(0.8f), x(0.68f))
+            quadTo(x(0.72f), x(0.9f), x(0.5f), x(0.9f))
+            lineTo(x(-0.95f), x(0.9f))
+            close()
         }
         PinKind.LOVED -> {
             moveTo(x(0f), x(1f))
