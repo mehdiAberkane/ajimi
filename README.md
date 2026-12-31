@@ -12,7 +12,7 @@ nos plats, nos photos et nos sorties.
 
 - Tous les restos dans une liste, avec recherche, tri et filtres : « À tester », « Testés », cuisine, quartier…
 - Une fiche par resto : visites, notes et avis de chaque membre, plats, photos, horaires, appel et réservation.
-- Une carte des restos, avec recherche, filtres, « Me localiser » et les restos proches d'une trace GPX.
+- Une carte des restos, avec recherche, filtres, « Me localiser » (icône de sa position au choix) et les restos proches d'une trace GPX.
 - « Autour de moi » : les restos à tester dans un rayon choisi.
 - « Ce soir ? », pour choisir où aller ; un agenda des sorties prévues ; des statistiques et des succès.
 - Sur l'écran d'accueil : un widget « Ce soir ? », un widget « Prochaine sortie », et des raccourcis sur l'icône.

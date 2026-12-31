@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.ajimi.data.RestaurantLists
 import app.ajimi.data.RestaurantRepository
 import app.ajimi.data.ThemeListRepository
+import app.ajimi.data.appearance.AppearanceStore
 import app.ajimi.data.geo.CurrentLocation
 import app.ajimi.data.local.RestaurantSummary
 import app.ajimi.data.map.TrackFile
@@ -124,6 +125,7 @@ class MapViewModel @Inject constructor(
     themeLists: ThemeListRepository,
     private val trackFile: TrackFile,
     private val currentLocation: CurrentLocation,
+    appearance: AppearanceStore,
 ) : ViewModel() {
     // Propres à la carte et gardés en mémoire seulement, comme les filtres des listes.
     private val filter = MutableStateFlow(MapFilter())
@@ -237,6 +239,10 @@ class MapViewModel @Inject constructor(
 
     /** `null` tant que la position n'est pas connue. */
     val here: StateFlow<Here?> = mutableHere.asStateFlow()
+
+    /** L'icône choisie pour sa propre position. */
+    val face: StateFlow<MapFace> = appearance.appearance.map { it.mapFace }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), appearance.appearance.value.mapFace)
 
     private val mutableLocating = MutableStateFlow(LocateStatus.IDLE)
     val locating: StateFlow<LocateStatus> = mutableLocating.asStateFlow()

@@ -8,12 +8,14 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -38,6 +40,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ajimi.R
 import app.ajimi.data.appearance.AppearanceStore
+import app.ajimi.ui.map.MapFace
+import app.ajimi.ui.map.MapFaceIcon
 import app.ajimi.ui.theme.Palette
 import app.ajimi.ui.theme.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,6 +52,7 @@ class AppearanceViewModel @Inject constructor(private val store: AppearanceStore
     val appearance = store.appearance
     fun palette(palette: Palette) = store.set(appearance.value.copy(palette = palette))
     fun mode(mode: ThemeMode) = store.set(appearance.value.copy(mode = mode))
+    fun mapFace(face: MapFace) = store.set(appearance.value.copy(mapFace = face))
 }
 
 @Composable
@@ -84,6 +89,16 @@ fun AppearanceScreen(viewModel: AppearanceViewModel = hiltViewModel()) {
             )
         }
 
+        Text(stringResource(R.string.appearance_map_face), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.appearance_map_face_explain),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MapFace.entries.forEach { face -> FaceTile(face, face == current.mapFace) { viewModel.mapFace(face) } }
+        }
+
         Text(stringResource(R.string.appearance_palette), style = MaterialTheme.typography.titleMedium)
         Palette.entries.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -104,6 +119,29 @@ fun AppearanceScreen(viewModel: AppearanceViewModel = hiltViewModel()) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun FaceTile(face: MapFace, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    val border = if (selected) {
+        BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    Column(
+        Modifier
+            .clip(shape)
+            .border(border, shape)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .widthIn(min = 96.dp)
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MapFaceIcon(face, 48.dp)
+        Text(stringResource(face.label), style = MaterialTheme.typography.labelLarge)
     }
 }
 
