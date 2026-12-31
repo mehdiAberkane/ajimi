@@ -170,6 +170,10 @@
     <string name="update_up_to_date">Ajimi is up to date.</string>
     <string name="update_available">Version %1$s available</string>
     <string name="update_install">Download and install</string>
+    <string name="update_install_short">Install</string>
+    <string name="update_later">Later</string>
+    <string name="update_at_launch">Check at launch</string>
+    <string name="update_at_launch_explain">At most once a day, Ajimi asks GitHub whether there is a new version and offers it to you. Nothing is installed without your say.</string>
     <string name="update_needs_permission">To install the update, allow Ajimi to install apps. Android only asks once.</string>
     <string name="update_open_permission">Open the permission</string>
     <string name="update_downloading">Downloading…</string>

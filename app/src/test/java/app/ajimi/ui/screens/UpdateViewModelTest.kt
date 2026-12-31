@@ -3,6 +3,7 @@ package app.ajimi.ui.screens
 import app.ajimi.update.ApkInstaller
 import app.ajimi.update.UpdateChecker
 import app.ajimi.update.UpdateHttp
+import app.ajimi.update.UpdatePrompt
 import app.ajimi.update.UpdateSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,8 +53,8 @@ class UpdateViewModelTest {
         dir.deleteRecursively()
     }
 
-    private fun screen(served: ByteArray? = apk, installed: Int = 100, online: Boolean = true) = UpdateViewModel(
-        UpdateChecker(
+    private fun screen(served: ByteArray? = apk, installed: Int = 100, online: Boolean = true): UpdateViewModel {
+        val checker = UpdateChecker(
             object : UpdateHttp {
                 override suspend fun getText(url: String, maxBytes: Long): String {
                     if (!online) throw IOException("hors ligne")
@@ -65,10 +66,9 @@ class UpdateViewModelTest {
                     destination.writeBytes(served ?: throw IOException("coupure")).also { downloaded.set(true) }
             },
             installed,
-        ),
-        ApkInstaller(context),
-        dir,
-    )
+        )
+        return UpdateViewModel(checker, ApkInstaller(context), dir, UpdatePrompt(context, checker, published = true))
+    }
 
     private suspend fun UpdateViewModel.offer() = check().let { state.filterIsInstance<UpdateUiState.Available>().first().manifest }
 

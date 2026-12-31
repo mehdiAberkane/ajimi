@@ -9,6 +9,7 @@ import app.ajimi.update.InstallEvents
 import app.ajimi.update.InstallStatus
 import app.ajimi.update.UpdateChecker
 import app.ajimi.update.UpdateManifest
+import app.ajimi.update.UpdatePrompt
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,7 @@ class UpdateViewModel @Inject constructor(
     private val checker: UpdateChecker,
     private val installer: ApkInstaller,
     @param:Named("updateDir") private val updateDir: File,
+    private val prompt: UpdatePrompt,
 ) : ViewModel() {
 
     private val mutable = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
@@ -64,6 +66,22 @@ class UpdateViewModel @Inject constructor(
                 CheckResult.InvalidManifest -> UpdateUiState.Error(UpdateError.INVALID_MANIFEST)
             }
         }
+    }
+
+    /** La version proposée au lancement (AJI-176), ou `null`. */
+    val offer: StateFlow<UpdateManifest?> = prompt.offer
+
+    val atLaunch: StateFlow<Boolean> = prompt.enabled
+    fun setAtLaunch(value: Boolean) = prompt.setEnabled(value)
+
+    /** En silence : ni attente ni erreur à l'écran. */
+    fun checkAtLaunch() {
+        viewModelScope.launch { prompt.check() }
+    }
+
+    fun later() {
+        prompt.later()
+        mutable.value = UpdateUiState.Idle
     }
 
     fun permissionIntent() = installer.permissionSettingsIntent()

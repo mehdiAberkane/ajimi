@@ -31,6 +31,8 @@ class UpdateChecker(
     private val currentVersionCode: Int,
     private val manifestUrl: String = UpdateSource.MANIFEST_URL,
 ) {
+    fun isNewer(manifest: UpdateManifest): Boolean = manifest.versionCode > currentVersionCode
+
     suspend fun check(): CheckResult {
         val text = try {
             http.getText(manifestUrl, UpdateSource.MAX_MANIFEST_BYTES)
@@ -38,7 +40,7 @@ class UpdateChecker(
             return CheckResult.NetworkError
         }
         val manifest = parseManifest(text) ?: return CheckResult.InvalidManifest
-        return if (manifest.versionCode > currentVersionCode) CheckResult.Available(manifest) else CheckResult.UpToDate
+        return if (isNewer(manifest)) CheckResult.Available(manifest) else CheckResult.UpToDate
     }
 
     /**

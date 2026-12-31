@@ -14,7 +14,7 @@ dépôt le lisent. Décrire la version d'Ajimi, ce qui est exposé et comment le
 
 | Permission | Pourquoi | Quand |
 |---|---|---|
-| `INTERNET` | Synchro Firebase (AJI-72), mises à jour (AJI-26), recherche d'adresse (AJI-11), fond de carte (AJI-14), Google Places (AJI-104) | Voir « Ce qui sort du téléphone ». Seule la synchro Firebase part en tâche de fond, si l'utilisateur l'a choisie |
+| `INTERNET` | Synchro Firebase (AJI-72), mises à jour (AJI-26), recherche d'adresse (AJI-11), fond de carte (AJI-14), Google Places (AJI-104) | Voir « Ce qui sort du téléphone ». Seule la synchro Firebase part en tâche de fond, si l'utilisateur l'a choisie ; la recherche d'une mise à jour part au lancement (AJI-176) |
 | `ACCESS_COARSE_LOCATION` | « Je suis ici » (AJI-11) ; ouvrir la carte là où l'on est (AJI-65) ; proposer des restos proches dans « Ce soir ? » (AJI-172) | Demandée au premier appui, ou une seule fois à la première ouverture de la carte et de « Ce soir ? », jamais au lancement ; la dernière lue est gardée sur le téléphone, arrondie à un kilomètre environ, pour le widget « Ce soir ? » qui ne la lit pas lui-même, et n'est ni synchronisée ni sauvegardée ; lue une fois, sans suivi, auprès de tous les fournisseurs à la fois (réseau, GPS : AJI-107) ; jamais la position précise, Android arrondit ce qu'il renvoie. Refusée, la carte s'ouvre sur la zone où il y a le plus de restos |
 | `POST_NOTIFICATIONS` | Rappels des sorties prévues (AJI-29) ; fiches ajoutées ou modifiées par les autres membres (AJI-30) ; rappels « ça fait longtemps » (AJI-24) ; nouveaux succès (AJI-58) ; « C'était comment ? » le lendemain d'une sortie (AJI-96) | Demandée en enregistrant une sortie avec rappel, depuis l'agenda, ou en activant « Prévenir des changements », « Rappels “ça fait longtemps” », « C'était comment ? » ou « Nouveaux succès » ; refusée, rien ne s'affiche, rien d'autre ne change |
 | `REQUEST_INSTALL_PACKAGES` | Installer une mise à jour téléchargée et vérifiée | Android la fait accorder dans ses réglages, une fois |
@@ -59,11 +59,12 @@ Rien d'autre que ce qui suit. Chaque serveur voit aussi l'adresse IP du téléph
 | Firebase | `firestore.googleapis.com`, `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Synchro, dès que Firebase est réglé | Oui |
 | Recherche d'adresse | `nominatim.openstreetmap.org` | Appui sur « Chercher », puis sur un résultat sans numéro de rue | Oui |
 | Google Places | `places.googleapis.com`, `mapstools.googleapis.com` | Essai de la clé, recherche des lieux, ouverture d'une fiche | Oui, sans clé rien ne part |
-| Mises à jour | `github.com`, qui renvoie vers son stockage de fichiers | Appui sur « Vérifier les mises à jour », puis sur « Télécharger et installer » | Oui |
+| Mises à jour | `github.com`, qui renvoie vers son stockage de fichiers | Ouverture de l'app, une fois par jour au plus, ou appui sur « Vérifier les mises à jour » ; l'APK seulement sur appui | Oui, « Vérifier au lancement » se coupe |
 | Fond de carte | `tiles.openfreemap.org` | Onglet « Carte » ouvert | Oui |
 
-La **synchro** (dossier ou Firebase) est la seule à partir sans geste de l'utilisateur, une fois réglée : à l'ouverture
-de l'app et à son retour au premier plan, 15 secondes après une modification, et toutes les deux heures en tâche de fond.
+Deux appels partent sans geste de l'utilisateur. La **recherche d'une mise à jour** (AJI-176), à l'ouverture de l'app, une
+fois par jour au plus, sauf si elle est coupée. La **synchro** (dossier ou Firebase), une fois réglée : à l'ouverture de l'app et à son retour
+au premier plan, 15 secondes après une modification, et toutes les deux heures en tâche de fond.
 
 1. **Le dossier de synchro** choisi par l'utilisateur (SAF : Ajimi n'a accès qu'à ce dossier).
    On y écrit le journal des changements du carnet et les photos, **en clair** (voir « Risques restants »). Ajimi n'appelle
@@ -85,8 +86,10 @@ de l'app et à son retour au premier plan, 15 secondes après une modification, 
 
    Chaque demande porte la clé, le nom de paquet de l'app et l'empreinte de sa signature, pour une clé restreinte à Ajimi.
    Ni notes, ni visites, ni commentaires. Ce qui est gardé de la réponse : `docs/GOOGLE_PLACES.md`.
-5. **Les mises à jour** (AJI-26) : lecture de `latest.json`, puis de l'APK, avec le User-Agent générique `Ajimi-Updater`.
+5. **Les mises à jour** (AJI-26, AJI-176) : lecture de `latest.json`, puis de l'APK, avec le User-Agent générique `Ajimi-Updater`.
    Rien du carnet ni de la version installée n'est envoyé : la comparaison se fait sur le téléphone.
+   Au lancement, seul `latest.json` est lu, et l'app propose la nouvelle version ; l'APK attend un appui sur « Installer ».
+   GitHub voit donc l'adresse IP du téléphone, une fois par jour au plus. Réglages → « Vérifier au lancement » la coupe.
 6. **Le fond de carte** (AJI-14, onglet « Carte ») : style, tuiles, polices et icônes demandés à
    OpenFreeMap (`tiles.openfreemap.org`), en HTTPS, sans clé ni compte. Le serveur voit l'adresse IP
    et la zone affichée, jamais les restos, les épingles ni les notes : elles sont dessinées sur le

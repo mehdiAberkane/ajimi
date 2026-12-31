@@ -149,6 +149,12 @@ fun SettingsScreen(
         ListItem(supportingContent = { Text(state.versionName) }) {
             Text(stringResource(R.string.settings_version))
         }
+        val atLaunch by updateViewModel.atLaunch.collectAsStateWithLifecycle()
+        ListItem(
+            supportingContent = { Text(stringResource(R.string.update_at_launch_explain)) },
+            trailingContent = { Switch(checked = atLaunch, onCheckedChange = updateViewModel::setAtLaunch) },
+            modifier = Modifier.clickable { updateViewModel.setAtLaunch(!atLaunch) },
+        ) { Text(stringResource(R.string.update_at_launch)) }
         UpdateSection(
             state = update,
             onCheck = updateViewModel::check,
@@ -216,28 +222,7 @@ private fun UpdateSection(state: UpdateUiState, onCheck: () -> Unit, onInstall: 
                 }
                 Button(onClick = { onInstall(state.manifest) }) { Text(stringResource(R.string.update_install)) }
             }
-            UpdateUiState.NeedsPermission -> {
-                Text(stringResource(R.string.update_needs_permission))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onOpenPermission) { Text(stringResource(R.string.update_open_permission)) }
-                }
-            }
-            is UpdateUiState.Downloading -> {
-                Text(stringResource(R.string.update_downloading))
-                LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-            }
-            UpdateUiState.WaitingForUser -> Text(stringResource(R.string.update_waiting_for_user))
-            is UpdateUiState.Error -> Text(
-                stringResource(
-                    when (state.reason) {
-                        UpdateError.NETWORK -> R.string.update_error_network
-                        UpdateError.INVALID_MANIFEST -> R.string.update_error_manifest
-                        UpdateError.CHECKSUM -> R.string.update_error_checksum
-                        UpdateError.INSTALL -> R.string.update_error_install
-                    },
-                ),
-                color = MaterialTheme.colorScheme.error,
-            )
+            else -> UpdateProgress(state, onOpenPermission)
         }
         val busy = state is UpdateUiState.Checking || state is UpdateUiState.Downloading
         if (!busy && state !is UpdateUiState.Available) {

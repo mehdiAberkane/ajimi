@@ -1,6 +1,7 @@
 package app.ajimi.ui
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -84,6 +85,7 @@ import app.ajimi.ui.restaurant.RestaurantEditScreen
 import app.ajimi.ui.restaurant.RestaurantListScreen
 import app.ajimi.ui.restaurant.VisitEditScreen
 import app.ajimi.ui.screens.SettingsScreen
+import app.ajimi.ui.screens.UpdateBanner
 import app.ajimi.ui.stats.StatsScreen
 import app.ajimi.ui.takeout.TakeoutImportScreen
 import app.ajimi.ui.tonight.TonightScreen
@@ -145,36 +147,39 @@ fun AjimiAppRoot(shareViewModel: ShareViewModel = hiltViewModel()) {
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(stringResource(title)) },
-                navigationIcon = {
-                    if (currentTab == null) {
-                        // Comme le retour du téléphone : un formulaire peut demander avant de perdre la saisie (AJI-129).
-                        IconButton(onClick = {
-                            // Pas pendant le passage d'un écran à l'autre : un second appui fermerait aussi le suivant.
-                            val shown = backStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
-                            if (shown && navController.previousBackStackEntry != null) back?.onBackPressed()
-                        }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+            Column {
+                CenterAlignedTopAppBar(
+                    title = { Text(stringResource(title)) },
+                    navigationIcon = {
+                        if (currentTab == null) {
+                            // Comme le retour du téléphone : un formulaire peut demander avant de perdre la saisie (AJI-129).
+                            IconButton(onClick = {
+                                // Pas pendant le passage d'un écran à l'autre : un second appui fermerait aussi le suivant.
+                                val shown = backStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
+                                if (shown && navController.previousBackStackEntry != null) back?.onBackPressed()
+                            }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                            }
                         }
-                    }
-                },
-                actions = {
-                    if (currentTab != null) {
-                        IconButton(onClick = { navController.navigate(SettingsRoute) { launchSingleTop = true } }) {
-                            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
+                    },
+                    actions = {
+                        if (currentTab != null) {
+                            IconButton(onClick = { navController.navigate(SettingsRoute) { launchSingleTop = true } }) {
+                                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
+                            }
                         }
-                    }
-                    // Ici et pas dans la fiche, où il descendait avec le contenu (AJI-174).
-                    if (destination.has(RestaurantRoute::class)) {
-                        IconButton(onClick = {
-                            backStackEntry?.let { navController.go(it, RestaurantEditRoute(it.toRoute<RestaurantRoute>().id)) }
-                        }) {
-                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.restaurant_edit))
+                        // Ici et pas dans la fiche, où il descendait avec le contenu (AJI-174).
+                        if (destination.has(RestaurantRoute::class)) {
+                            IconButton(onClick = {
+                                backStackEntry?.let { navController.go(it, RestaurantEditRoute(it.toRoute<RestaurantRoute>().id)) }
+                            }) {
+                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.restaurant_edit))
+                            }
                         }
-                    }
-                },
-            )
+                    },
+                )
+                UpdateBanner(visible = currentTab != null)
+            }
         },
         bottomBar = {
             if (currentTab != null) {
